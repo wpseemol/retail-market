@@ -141,6 +141,32 @@
   }
 }
 
+/* Header / mobile nav count badge — soft pop when cart/wishlist count changes. */
+@keyframes nav-badge-pop {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.4;
+  }
+  55% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.nav-count-badge {
+  animation: nav-badge-pop 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-count-badge {
+    animation: none !important;
+  }
+}
+
 /* Home promo slider — autoplay progress on the active pill (WAAPI handles slide content). */
 @keyframes promo-progress {
   from {

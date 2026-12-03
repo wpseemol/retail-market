@@ -9,6 +9,7 @@ import { selectCartItemCount } from "@/store/cartSlice";
 import { selectAuthUser } from "@/store/authSlice";
 import { format } from "@/i18n/config";
 import { cn } from "@/lib/utils";
+import NavCountBadge from "./NavCountBadge";
 
 type Props = {
   /** When true, slide the bar off-screen (shared with sticky header). */
@@ -95,14 +96,11 @@ export default function MobileAppTabBar({ hidden = false }: Props) {
                     strokeWidth={active ? 2.4 : 2}
                     aria-hidden
                   />
-                  {badge > 0 ? (
-                    <span
-                      aria-hidden
-                      className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-hover px-1 text-[9px] font-semibold text-white"
-                    >
-                      {badge > 99 ? "99+" : badge}
-                    </span>
-                  ) : null}
+                  <NavCountBadge
+                    count={badge}
+                    ariaHidden
+                    className="-right-2.5 -top-1.5 h-4.5 min-w-4.5 text-[9px] ring-bg-base"
+                  />
                 </span>
                 <span className="truncate max-w-full">{tab.label}</span>
               </Link>

@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-03
 
+### Header cart count badge polish
+
+- `components/home/NavCountBadge.tsx`: shared count pip (brand primary, ring, tabular nums, 99+, soft pop animation).
+- `Header.tsx` cart + wishlist and `MobileAppTabBar.tsx` cart use it; `globals.css` adds `nav-badge-pop` (respects reduced motion).
+
 ### Fix RxDB DB9 on storefront catalog cache
 
 - `lib/rxdb/database.ts`: drop `ignoreDuplicate: true` (throws DB9 without RxDB dev-mode). Use `closeDuplicates` in development for Next.js HMR; reset `dbPromise` if create fails.

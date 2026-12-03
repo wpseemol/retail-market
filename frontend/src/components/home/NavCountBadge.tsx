@@ -1,0 +1,40 @@
+"use client";
+
+import { cn } from "@/lib/utils";
+
+type Props = {
+  count: number;
+  /** Extra classes for position tweaks (e.g. mobile tab bar). */
+  className?: string;
+  /** Hide from SR when parent already announces the count. */
+  ariaHidden?: boolean;
+  "aria-label"?: string;
+};
+
+/**
+ * Compact count pip for header / mobile nav icons (cart, wishlist).
+ * Caps at 99+; pops briefly when the count changes.
+ */
+export default function NavCountBadge({
+  count,
+  className,
+  ariaHidden,
+  "aria-label": ariaLabel,
+}: Props) {
+  if (count <= 0) return null;
+  const label = count > 99 ? "99+" : String(count);
+
+  return (
+    <span
+      key={label}
+      aria-hidden={ariaHidden || undefined}
+      aria-label={ariaHidden ? undefined : ariaLabel}
+      className={cn(
+        "nav-count-badge pointer-events-none absolute -top-1.5 -right-1.5 z-10 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-primary px-1 text-[10px] font-bold leading-none tracking-tight text-white tabular-nums shadow-[0_1px_4px_rgba(0,178,7,0.4)] ring-2 ring-bg-surface",
+        className,
+      )}
+    >
+      {label}
+    </span>
+  );
+}

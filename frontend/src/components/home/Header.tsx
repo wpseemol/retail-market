@@ -9,6 +9,7 @@ import AccountMenu from "./AccountMenu";
 import CategoryBrowseMenu from "./CategoryBrowseMenu";
 import HeaderSearch from "./HeaderSearch";
 import MobileAppTabBar from "./MobileAppTabBar";
+import NavCountBadge from "./NavCountBadge";
 import { ThemeToggle } from "./theme/ThemeToggle";
 import { useAppSelector } from "@/store/hooks";
 import { formatPrice } from "@/lib/money";
@@ -235,14 +236,7 @@ export default function Header({
                                 style={{ width: 28, height: 28 }}
                                 aria-hidden="true"
                             />
-                            {wishlistCount > 0 ? (
-                                <span
-                                    aria-hidden="true"
-                                    className="absolute -top-1 -right-1 bg-brand-hover text-white text-2.5 font-semibold h-4 min-w-4 px-1 rounded-full border border-white flex items-center justify-center"
-                                >
-                                    {wishlistCount > 99 ? "99+" : wishlistCount}
-                                </span>
-                            ) : null}
+                            <NavCountBadge count={wishlistCount} ariaHidden />
                         </Link>
 
                         <span
@@ -269,16 +263,12 @@ export default function Header({
                                     style={{ width: 28, height: 28 }}
                                     aria-hidden="true"
                                 />
-                                {cartCount > 0 && (
-                                    <span
-                                        aria-label={format(t.header.cartItems, {
-                                            count: cartCount,
-                                        })}
-                                        className="absolute -top-1 -right-1 bg-brand-hover text-white text-2.5 font-semibold h-4 min-w-4 px-1 rounded-full border border-white flex items-center justify-center"
-                                    >
-                                        {cartCount}
-                                    </span>
-                                )}
+                                <NavCountBadge
+                                    count={cartCount}
+                                    aria-label={format(t.header.cartItems, {
+                                        count: cartCount,
+                                    })}
+                                />
                             </div>
                             <div className="hidden md:flex flex-col text-left">
                                 <span className="text-[11px] leading-tight text-text-secondary">
