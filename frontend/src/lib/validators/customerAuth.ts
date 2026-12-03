@@ -364,6 +364,32 @@ export type SetPasswordField =
   | "new_password"
   | "confirm_password";
 
+export type SetPasswordInput = {
+  current_password: string;
+  new_password: string;
+  confirm_password: string;
+};
+
+/** Zod schema for the account password form (shadcn Form + zodResolver). */
+export function createSetPasswordSchema(requireCurrent: boolean) {
+  return z
+    .object({
+      current_password: z.string(),
+      new_password: z.string(),
+      confirm_password: z.string(),
+    })
+    .superRefine((data, ctx) => {
+      const result = validateSetPasswordForm(data, { requireCurrent });
+      if (result.success) return;
+      for (const key of Object.keys(result.errors) as SetPasswordField[]) {
+        const message = result.errors[key];
+        if (message) {
+          ctx.addIssue({ code: "custom", message, path: [key] });
+        }
+      }
+    });
+}
+
 export function validateSetPasswordForm(
   data: {
     current_password: string;

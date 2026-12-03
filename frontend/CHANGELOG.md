@@ -3,6 +3,17 @@
 Every change made to this app is recorded here, newest first.
 Format: date heading, then one bullet per change with the files touched.
 
+## 2026-12-03
+
+### Account page compact layout + avatar popup
+
+- `components/account/AccountProfile.tsx`: slim header; avatar change opens a dialog; personal details use shadcn Form + Zod (`onBlur` / revalidate `onChange`); two-column layout (details | verification + password) with `min-w-0` / `overflow-x-hidden` so the page does not scroll sideways.
+- `components/account/AccountAvatarDialog.tsx`: upload + built-in presets in a popup (size/MIME/magic-byte checks; resize note in copy).
+- `components/account/AccountPassword.tsx` + `AccountVerification.tsx`: denser cards; password form uses shadcn Form + `createSetPasswordSchema`; verification adds safe-input checks on phone/code.
+- `lib/validators/customerAuth.ts`: `createSetPasswordSchema` for zodResolver.
+- `app/account/layout.tsx` + `page.tsx`: tighter padding and matching loading skeleton.
+- `components/account/AccountSidebar.tsx`: narrower sticky rail and smaller promo card so the profile pane fits better in one viewport.
+
 ## 2026-11-18
 
 ### Deploy docs (API cPanel env)

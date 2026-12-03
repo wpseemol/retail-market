@@ -1,48 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import {
-  type ChangeEvent,
-  type FormEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
 import AuthInput from "@/components/auth/AuthInput";
-import { apiFetch, apiUpload, ApiError, type ApiUser } from "@/lib/api";
+import { ApiError, apiFetch, type ApiUser } from "@/lib/api";
 import { useAppDispatch } from "@/store/hooks";
 import { setSessionUser, setUser } from "@/store/authSlice";
 import { logoutSession } from "@/lib/logoutSession";
 import {
-  type UpdateProfileField,
-  validateUpdateProfileField,
-  validateUpdateProfileForm,
+  updateProfileSchema,
+  type UpdateProfileInput,
 } from "@/lib/validators/customerAuth";
-import {
-  AVATAR_ALLOWED_MIMES,
-  AVATAR_MAX_BYTES,
-  validateAvatarFile,
-} from "@/lib/validators/avatarImage";
 import AccountVerification from "@/components/account/AccountVerification";
 import AccountPassword from "@/components/account/AccountPassword";
-import { IdCardDecor } from "@/components/account/AccountDecor";
-import { AccountBannerArt } from "@/components/account/AccountBannerArt";
+import AccountAvatarDialog from "@/components/account/AccountAvatarDialog";
 import {
   BannerArrowIcon,
   BannerCameraIcon,
-  BannerCrownIcon,
   BannerGoogleMark,
   BannerMailIcon,
 } from "@/components/account/AccountBannerIcons";
 import {
-  AVATAR_PRESET_IDS,
   AvatarPresetSvg,
   isAvatarPresetId,
-  type AvatarPresetId,
 } from "@/lib/avatarPresets";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 
 function initials(user: ApiUser) {
   const a = user.first_name?.trim()?.[0] ?? "";
@@ -75,8 +69,6 @@ function providerLabel(provider?: string | null) {
   return `${provider} account`;
 }
 
-type FieldErrors = Partial<Record<UpdateProfileField, string>>;
-
 type AccountProfileProps = {
   /** From Auth.js cookie on the server — no client fetch delay. */
   initialUser: ApiUser;
@@ -101,6 +93,16 @@ function userFingerprint(u: ApiUser) {
   ].join("|");
 }
 
+function profileDefaults(user: ApiUser): UpdateProfileInput {
+  return {
+    first_name: user.first_name ?? "",
+    last_name: user.last_name ?? "",
+    phone: user.phone ?? "",
+    gender: user.gender ?? "",
+    date_of_birth: user.date_of_birth ? user.date_of_birth.slice(0, 10) : "",
+  };
+}
+
 export default function AccountProfile({ initialUser }: AccountProfileProps) {
   const router = useRouter();
   const dispatch = useAppDispatch();
@@ -117,17 +119,22 @@ export default function AccountProfile({ initialUser }: AccountProfileProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [avatarLoading, setAvatarLoading] = useState(false);
-  const [presetSaving, setPresetSaving] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [touched, setTouched] = useState<
-    Partial<Record<UpdateProfileField, boolean>>
-  >({});
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+
+  const form = useForm<UpdateProfileInput>({
+    resolver: zodResolver(updateProfileSchema),
+    defaultValues: profileDefaults(initialUser),
+    mode: "onBlur",
+    reValidateMode: "onChange",
+  });
 
   useEffect(() => {
     dispatch(setSessionUser(initialUser));
   }, [dispatch, nextFingerprint]); // eslint-disable-line react-hooks/exhaustive-deps -- fingerprint tracks meaningful user changes
+
+  useEffect(() => {
+    form.reset(profileDefaults(user));
+  }, [user.id, user.first_name, user.last_name, user.phone, user.gender, user.date_of_birth]); // eslint-disable-line react-hooks/exhaustive-deps -- sync when profile fields change
 
   const applyUser = async (next: ApiUser) => {
     setLocalUser(next);
@@ -135,203 +142,97 @@ export default function AccountProfile({ initialUser }: AccountProfileProps) {
     await updateSession({ backendUser: next });
   };
 
-  const markTouched = (field: UpdateProfileField, value: string) => {
-    setTouched((prev) => ({ ...prev, [field]: true }));
-    setFieldErrors((prev) => ({
-      ...prev,
-      [field]: validateUpdateProfileField(field, value),
-    }));
-  };
-
-  const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
+  const onSubmit = form.handleSubmit(async (values) => {
     setError(null);
     setSuccess(null);
 
-    const checked = await validateAvatarFile(file);
-    if (!checked.ok) {
-      setError(checked.message);
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append("avatar", file);
-
-    setAvatarLoading(true);
-    try {
-      const data = await apiUpload<{ user: ApiUser }>(
-        "/api/auth/me/avatar",
-        formData,
-      );
-      await applyUser(data.user);
-      setSuccess("Profile image updated");
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Image upload failed");
-    } finally {
-      setAvatarLoading(false);
-    }
-  };
-
-  const handlePresetSelect = async (id: AvatarPresetId) => {
-    if (presetSaving || avatarLoading) return;
-    setError(null);
-    setSuccess(null);
-    setPresetSaving(id);
-    try {
-      const data = await apiFetch<{ user: ApiUser }>("/api/auth/me", {
-        method: "PATCH",
-        body: { avatar_preset: id },
-      });
-      await applyUser(data.user);
-      setSuccess("Avatar updated");
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to set avatar");
-    } finally {
-      setPresetSaving(null);
-    }
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-    setSuccess(null);
-
-    const form = new FormData(event.currentTarget);
-    const raw = {
-      first_name: String(form.get("first_name") ?? ""),
-      last_name: String(form.get("last_name") ?? ""),
-      phone: String(form.get("phone") ?? ""),
-      gender: String(form.get("gender") ?? ""),
-      date_of_birth: String(form.get("date_of_birth") ?? ""),
-    };
-
-    const validated = validateUpdateProfileForm(raw);
-    if (!validated.success) {
-      setFieldErrors(validated.errors);
-      setTouched({
-        first_name: true,
-        last_name: true,
-        phone: true,
-        gender: true,
-        date_of_birth: true,
-      });
-      setError("Please fix the highlighted fields");
-      return;
-    }
+    const gender =
+      values.gender === "male" ||
+      values.gender === "female" ||
+      values.gender === "other"
+        ? values.gender
+        : null;
 
     setSaving(true);
     try {
       const data = await apiFetch<{ user: ApiUser }>("/api/auth/me", {
         method: "PATCH",
-        body: validated.data,
+        body: {
+          first_name: values.first_name.trim(),
+          last_name: values.last_name.trim(),
+          phone: values.phone.trim() || null,
+          gender,
+          date_of_birth: values.date_of_birth.trim() || null,
+        },
       });
       await applyUser(data.user);
-      setFieldErrors({});
       setSuccess("Profile updated successfully");
     } catch (err) {
       if (err instanceof ApiError && err.errors) {
-        const next: FieldErrors = {};
-        for (const key of Object.keys(err.errors) as UpdateProfileField[]) {
+        for (const key of Object.keys(err.errors) as (keyof UpdateProfileInput)[]) {
           const msg = err.errors[key]?.[0];
-          if (msg) next[key] = msg;
-        }
-        if (Object.keys(next).length > 0) {
-          setFieldErrors(next);
+          if (msg) form.setError(key, { message: msg });
         }
       }
       setError(err instanceof ApiError ? err.message : "Update failed");
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const fullName = `${user.first_name} ${user.last_name}`.trim();
   const isGoogle = user.provider_name === "google";
 
   return (
-    <main className="min-w-0 flex-1">
+    <main className="min-w-0 flex-1 overflow-x-hidden">
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: "easeOut" }}
-        className="flex flex-col gap-6"
+        transition={{ duration: 0.2, ease: "easeOut" }}
+        className="flex min-w-0 flex-col gap-4"
       >
         <section
           aria-labelledby="account-heading"
-          className="overflow-hidden rounded-5.5 border border-border-default bg-bg-surface shadow-sm"
+          className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-4 shadow-sm sm:p-5"
         >
-          <div className="relative min-h-42 overflow-hidden px-5 pb-14 pt-7 sm:min-h-45 sm:px-8 sm:pb-14 sm:pt-8">
-            <AccountBannerArt className="pointer-events-none absolute inset-0" />
-
-            <div className="relative z-10 flex min-w-0 items-center gap-4 sm:gap-5 sm:max-w-[min(100%,32rem)]">
-              <div className="relative shrink-0">
-                <div
-                  className="flex size-19 sm:size-22 items-center justify-center overflow-hidden rounded-full bg-brand-primary text-xl font-bold text-white ring-4 ring-white/90 shadow-sm dark:ring-white/15"
-                  aria-hidden
-                >
-                  <ProfileAvatarFace user={user} />
-                  {avatarLoading || presetSaving ? (
-                    <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
-                      <span
-                        className="size-6 rounded-full border-2 border-white/30 border-t-white animate-spin"
-                        aria-hidden
-                      />
-                      <span className="sr-only">Updating avatar</span>
-                    </span>
-                  ) : null}
-                </div>
-                <input
-                  ref={avatarInputRef}
-                  type="file"
-                  accept={AVATAR_ALLOWED_MIMES.join(",")}
-                  className="sr-only"
-                  onChange={handleAvatarChange}
-                />
-                <button
-                  type="button"
-                  disabled={avatarLoading || Boolean(presetSaving)}
-                  onClick={() => avatarInputRef.current?.click()}
-                  title={`JPEG, PNG, WebP, or GIF · max ${Math.floor(AVATAR_MAX_BYTES / (1024 * 1024))} MB · always resized on the server`}
-                  aria-label="Upload profile image"
-                  className="absolute -bottom-0.5 -right-0.5 inline-flex size-9 items-center justify-center rounded-full bg-bg-surface text-brand-primary shadow-sm ring-1 ring-border-default transition-colors hover:text-brand-hover disabled:opacity-60 cursor-pointer"
-                >
-                  <BannerCameraIcon className="size-4.5" />
-                </button>
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <div className="relative shrink-0">
+              <div
+                className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-brand-primary text-lg font-bold text-white ring-2 ring-white/90 shadow-sm sm:size-16 dark:ring-white/15"
+                aria-hidden
+              >
+                <ProfileAvatarFace user={user} />
               </div>
+              <button
+                type="button"
+                onClick={() => setAvatarOpen(true)}
+                aria-label="Change profile image"
+                className="absolute -bottom-0.5 -right-0.5 inline-flex size-8 items-center justify-center rounded-full bg-bg-surface text-brand-primary shadow-sm ring-1 ring-border-default transition-colors hover:text-brand-hover cursor-pointer"
+              >
+                <BannerCameraIcon className="size-4" />
+              </button>
+            </div>
 
-              <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-tint px-2.5 py-1 text-2.5 font-bold uppercase tracking-[0.04em] text-brand-hover dark:text-brand-deep">
-                  <BannerCrownIcon className="size-4 text-brand-primary" />
-                  Customer Profile
+            <div className="min-w-0 flex-1">
+              <h1
+                id="account-heading"
+                className="truncate text-lg font-semibold leading-tight text-text-primary sm:text-xl"
+              >
+                {fullName || "My account"}
+              </h1>
+              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-sm text-text-secondary">
+                <BannerMailIcon className="size-3.5 shrink-0 opacity-80" />
+                <span className="truncate">{user.email}</span>
+              </p>
+              <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-medium text-text-secondary">
+                  {isGoogle ? <BannerGoogleMark className="size-3.5 shrink-0" /> : null}
+                  <span className="truncate">{providerLabel(user.provider_name)}</span>
                 </span>
-                <h1
-                  id="account-heading"
-                  className="mt-2 truncate text-2xl sm:text-7 font-semibold leading-tight text-text-primary"
-                >
-                  {fullName || "My account"}
-                </h1>
-                <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-sm text-text-secondary">
-                  <BannerMailIcon className="size-4 shrink-0 opacity-80" />
-                  <span className="truncate">{user.email}</span>
-                </p>
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-bg-surface px-2.5 py-1.5 text-xs font-medium text-text-secondary shadow-sm ring-1 ring-border-default/70">
-                    {isGoogle ? (
-                      <BannerGoogleMark className="size-4" />
-                    ) : null}
-                    {providerLabel(user.provider_name)}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-tint px-2.5 py-1.5 text-xs font-semibold text-brand-hover dark:text-brand-deep">
-                    <span
-                      className="size-2 rounded-full bg-brand-primary"
-                      aria-hidden
-                    />
-                    {user.status === "active" ? "Active" : user.status}
-                  </span>
-                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-tint px-2 py-0.5 text-[11px] font-semibold text-brand-hover dark:text-brand-deep">
+                  <span className="size-1.5 rounded-full bg-brand-primary" aria-hidden />
+                  {user.status === "active" ? "Active" : user.status}
+                </span>
               </div>
             </div>
 
@@ -342,287 +243,210 @@ export default function AccountProfile({ initialUser }: AccountProfileProps) {
                   router.push("/login");
                 });
               }}
-              className="absolute bottom-4 right-4 z-20 inline-flex h-9 items-center gap-1.5 rounded-full bg-bg-surface px-4 text-sm font-semibold text-text-primary shadow-sm ring-1 ring-border-default/80 transition-colors hover:text-brand-primary cursor-pointer sm:bottom-5 sm:right-6"
+              className="hidden shrink-0 items-center gap-1.5 rounded-md border border-border-default bg-bg-surface px-3 py-2 text-sm font-semibold text-text-primary transition-colors hover:text-brand-primary cursor-pointer sm:inline-flex"
             >
               Log out
               <BannerArrowIcon className="size-4" />
             </button>
           </div>
-
-          <div className="border-t border-border-default/60 bg-bg-surface px-5 sm:px-8 py-5 dark:bg-bg-subtle/40">
-            <p className="mb-4 text-sm font-medium text-text-secondary">
-              Or choose a built-in avatar
-            </p>
-            <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12">
-              {AVATAR_PRESET_IDS.map((id) => {
-                const isSelected =
-                  !user.avatar?.path && user.avatar_preset === id;
-                const isSaving = presetSaving === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    title={id}
-                    disabled={Boolean(presetSaving) || avatarLoading}
-                    onClick={() => void handlePresetSelect(id)}
-                    aria-pressed={isSelected}
-                    aria-label={`Use ${id} avatar`}
-                    className={`relative mx-auto flex size-12 sm:size-14 items-center justify-center overflow-hidden rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/60 disabled:opacity-60 cursor-pointer ${
-                      isSelected
-                        ? "ring-2 ring-brand-primary ring-offset-2 ring-offset-bg-surface shadow-[0_4px_12px_rgba(0,178,7,0.25)]"
-                        : "ring-1 ring-border-default/60 hover:ring-brand-primary/40"
-                    }`}
-                  >
-                    <AvatarPresetSvg id={id} className="size-12 sm:size-14" />
-                    {isSaving ? (
-                      <span className="absolute inset-0 flex items-center justify-center rounded-full bg-bg-surface/60">
-                        <span className="size-3.5 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </section>
 
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.04, ease: "easeOut" }}
-          aria-labelledby="details-heading"
-          className="relative overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-5 sm:p-8 shadow-[0_6px_24px_rgba(0,0,0,0.04)]"
-        >
-          <IdCardDecor className="pointer-events-none absolute -right-3 bottom-0 hidden w-37.5 sm:block lg:w-45" />
-
-          <div className="relative mb-6 max-w-2xl">
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.03, ease: "easeOut" }}
+            aria-labelledby="details-heading"
+            className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-4 shadow-sm sm:p-5"
+          >
             <h2
               id="details-heading"
-              className="relative inline-block text-lg sm:text-xl font-semibold text-text-primary pb-2"
+              className="relative m-0 inline-block pb-1.5 text-base font-semibold text-text-primary sm:text-lg"
             >
               Personal details
-              <span className="absolute bottom-0 left-0 w-7 h-0.5 bg-brand-primary" />
+              <span className="absolute bottom-0 left-0 h-0.5 w-6 bg-brand-primary" />
             </h2>
-            <p className="mt-2 text-sm text-text-secondary">
+            <p className="mt-1.5 text-sm text-text-secondary">
               Keep your shopper profile up to date for orders and delivery.
             </p>
-          </div>
 
-          <form
-            onSubmit={handleSubmit}
-            className="relative flex max-w-2xl flex-col gap-4"
-            noValidate
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <AuthInput
-                name="first_name"
-                label="First name"
-                defaultValue={user.first_name}
-                autoComplete="given-name"
-                maxLength={100}
-                required
-                error={
-                  touched.first_name ? fieldErrors.first_name : undefined
-                }
-                onBlur={(e) => markTouched("first_name", e.target.value)}
-                onChange={(e) => {
-                  if (touched.first_name) {
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      first_name: validateUpdateProfileField(
-                        "first_name",
-                        e.target.value,
-                      ),
-                    }));
-                  }
-                }}
-              />
-              <AuthInput
-                name="last_name"
-                label="Last name"
-                defaultValue={user.last_name}
-                autoComplete="family-name"
-                maxLength={100}
-                required
-                error={touched.last_name ? fieldErrors.last_name : undefined}
-                onBlur={(e) => markTouched("last_name", e.target.value)}
-                onChange={(e) => {
-                  if (touched.last_name) {
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      last_name: validateUpdateProfileField(
-                        "last_name",
-                        e.target.value,
-                      ),
-                    }));
-                  }
-                }}
-              />
-            </div>
+            <Form {...form}>
+              <form
+                onSubmit={onSubmit}
+                className="mt-4 flex min-w-0 flex-col gap-3"
+                noValidate
+              >
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="first_name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <AuthInput
+                            {...field}
+                            name="first_name"
+                            label="First name"
+                            autoComplete="given-name"
+                            maxLength={100}
+                            required
+                            error={form.formState.errors.first_name?.message}
+                          />
+                        </FormControl>
+                        <FormMessage className="sr-only" />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="last_name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <AuthInput
+                            {...field}
+                            name="last_name"
+                            label="Last name"
+                            autoComplete="family-name"
+                            maxLength={100}
+                            required
+                            error={form.formState.errors.last_name?.message}
+                          />
+                        </FormControl>
+                        <FormMessage className="sr-only" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
-            <AuthInput
-              name="phone"
-              label="Phone"
-              type="tel"
-              defaultValue={user.phone ?? ""}
-              autoComplete="tel"
-              maxLength={30}
-              placeholder="Optional"
-              error={touched.phone ? fieldErrors.phone : undefined}
-              onBlur={(e) => markTouched("phone", e.target.value)}
-              onChange={(e) => {
-                if (touched.phone) {
-                  setFieldErrors((prev) => ({
-                    ...prev,
-                    phone: validateUpdateProfileField(
-                      "phone",
-                      e.target.value,
-                    ),
-                  }));
-                }
-              }}
-            />
+                <FormField
+                  control={form.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <AuthInput
+                          {...field}
+                          name="phone"
+                          label="Phone"
+                          type="tel"
+                          autoComplete="tel"
+                          maxLength={30}
+                          placeholder="Optional"
+                          error={form.formState.errors.phone?.message}
+                        />
+                      </FormControl>
+                      <FormMessage className="sr-only" />
+                    </FormItem>
+                  )}
+                />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  className="text-sm font-medium text-text-primary"
-                  htmlFor="gender"
-                >
-                  Gender
-                </label>
-                <select
-                  id="gender"
-                  name="gender"
-                  defaultValue={user.gender ?? ""}
-                  aria-invalid={
-                    touched.gender && fieldErrors.gender ? true : undefined
-                  }
-                  aria-describedby={
-                    touched.gender && fieldErrors.gender
-                      ? "gender-error"
-                      : undefined
-                  }
-                  onBlur={(e) => markTouched("gender", e.target.value)}
-                  onChange={(e) => {
-                    if (touched.gender) {
-                      setFieldErrors((prev) => ({
-                        ...prev,
-                        gender: validateUpdateProfileField(
-                          "gender",
-                          e.target.value,
-                        ),
-                      }));
-                    }
-                  }}
-                  className={`h-11 rounded border bg-bg-surface px-3.5 text-sm text-text-primary outline-none transition-colors focus:border-brand-primary ${
-                    touched.gender && fieldErrors.gender
-                      ? "border-rose-500 focus:border-rose-500"
-                      : "border-border-default"
-                  }`}
-                >
-                  <option value="">Prefer not to say</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                </select>
-                {touched.gender && fieldErrors.gender ? (
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="gender"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Gender</FormLabel>
+                        <FormControl>
+                          <select
+                            {...field}
+                            className={`h-11 w-full rounded border bg-bg-surface px-3.5 text-sm text-text-primary outline-none transition-colors focus:border-brand-primary ${
+                              form.formState.errors.gender
+                                ? "border-rose-500 focus:border-rose-500"
+                                : "border-border-default"
+                            }`}
+                          >
+                            <option value="">Prefer not to say</option>
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="date_of_birth"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <AuthInput
+                            {...field}
+                            name="date_of_birth"
+                            label="Date of birth"
+                            type="date"
+                            error={form.formState.errors.date_of_birth?.message}
+                          />
+                        </FormControl>
+                        <FormMessage className="sr-only" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {error ? (
                   <p
-                    id="gender-error"
-                    className="text-sm text-rose-600"
+                    className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-600 dark:text-rose-400"
                     role="alert"
                   >
-                    {fieldErrors.gender}
+                    {error}
                   </p>
                 ) : null}
-              </div>
+                {success ? (
+                  <p
+                    className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
+                    role="status"
+                  >
+                    {success}
+                  </p>
+                ) : null}
 
-              <AuthInput
-                name="date_of_birth"
-                label="Date of birth"
-                type="date"
-                defaultValue={
-                  user.date_of_birth ? user.date_of_birth.slice(0, 10) : ""
-                }
-                error={
-                  touched.date_of_birth
-                    ? fieldErrors.date_of_birth
-                    : undefined
-                }
-                onBlur={(e) => markTouched("date_of_birth", e.target.value)}
-                onChange={(e) => {
-                  if (touched.date_of_birth) {
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      date_of_birth: validateUpdateProfileField(
-                        "date_of_birth",
-                        e.target.value,
-                      ),
-                    }));
-                  }
-                }}
-              />
-            </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex h-10 min-w-32 items-center justify-center gap-2 rounded-md bg-brand-primary px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(0,178,7,0.22)] hover:bg-brand-hover transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {saving ? "Saving…" : "Save details"}
+                  </button>
+                  <Link
+                    href="/"
+                    className="inline-flex h-10 items-center rounded-md border border-border-default bg-bg-surface px-3 text-sm font-semibold text-text-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
+                  >
+                    Back to shop
+                  </Link>
+                </div>
+              </form>
+            </Form>
+          </motion.section>
 
-            {error ? (
-              <p
-                className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-600 dark:text-rose-400"
-                role="alert"
-              >
-                {error}
-              </p>
-            ) : null}
-            {success ? (
-              <p
-                className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
-                role="status"
-              >
-                {success}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-md bg-brand-primary px-6 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(0,178,7,0.28)] hover:bg-brand-hover transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {saving ? (
-                  <>
-                    <span
-                      className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin"
-                      aria-hidden
-                    />
-                    Saving…
-                  </>
-                ) : (
-                  "Save details"
-                )}
-              </button>
-              <Link
-                href="/"
-                className="inline-flex h-11 items-center rounded-md border border-border-default bg-bg-surface px-4 text-sm font-semibold text-text-primary shadow-[0_4px_12px_rgba(0,0,0,0.04)] transition-colors hover:border-brand-primary hover:text-brand-primary"
-              >
-                Back to shop
-              </Link>
-            </div>
-          </form>
-        </motion.section>
-
-        <AccountVerification
-          user={user}
-          onUserChange={async (next) => {
-            await applyUser(next);
-          }}
-        />
-
-        <AccountPassword
-          user={user}
-          onUserChange={async (next) => {
-            await applyUser(next);
-          }}
-        />
+          <div className="flex min-w-0 flex-col gap-4">
+            <AccountVerification
+              user={user}
+              onUserChange={async (next) => {
+                await applyUser(next);
+              }}
+            />
+            <AccountPassword
+              user={user}
+              onUserChange={async (next) => {
+                await applyUser(next);
+              }}
+            />
+          </div>
+        </div>
       </motion.div>
+
+      <AccountAvatarDialog
+        open={avatarOpen}
+        onOpenChange={setAvatarOpen}
+        user={user}
+        onUserChange={applyUser}
+      />
     </main>
   );
 }

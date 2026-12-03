@@ -33,29 +33,29 @@ export default function AccountPage() {
 
   if (!user) {
     return (
-      <main className="min-w-0 flex-1" aria-busy="true" aria-label="Loading account">
-        <div className="space-y-6">
-          <div className="overflow-hidden rounded-2xl border border-border-default bg-bg-surface shadow-sm">
-            <div className="h-28 animate-pulse bg-brand-primary/25" />
-            <div className="space-y-3 p-5 sm:p-8">
-              <div className="h-4 w-48 animate-pulse rounded bg-bg-subtle" />
-              <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="size-10 animate-pulse rounded-full bg-bg-subtle"
-                  />
-                ))}
-              </div>
+      <main className="min-w-0 flex-1 overflow-x-hidden" aria-busy="true" aria-label="Loading account">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex items-center gap-3 rounded-2xl border border-border-default bg-bg-surface p-4 shadow-sm sm:p-5">
+            <div className="size-14 shrink-0 animate-pulse rounded-full bg-bg-subtle sm:size-16" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="h-5 w-40 max-w-full animate-pulse rounded bg-bg-subtle" />
+              <div className="h-4 w-56 max-w-full animate-pulse rounded bg-bg-subtle" />
             </div>
           </div>
-          <div className="space-y-4 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-sm sm:p-8">
-            <div className="h-6 w-40 animate-pulse rounded bg-bg-subtle" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="h-11 animate-pulse rounded bg-bg-subtle" />
-              <div className="h-11 animate-pulse rounded bg-bg-subtle" />
+          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-2xl border border-border-default bg-bg-surface p-4 shadow-sm sm:p-5">
+              <div className="h-5 w-36 animate-pulse rounded bg-bg-subtle" />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="h-10 animate-pulse rounded bg-bg-subtle" />
+                <div className="h-10 animate-pulse rounded bg-bg-subtle" />
+              </div>
+              <div className="h-10 animate-pulse rounded bg-bg-subtle" />
             </div>
-            <div className="h-11 animate-pulse rounded bg-bg-subtle" />
+            <div className="space-y-3 rounded-2xl border border-border-default bg-bg-surface p-4 shadow-sm sm:p-5">
+              <div className="h-5 w-40 animate-pulse rounded bg-bg-subtle" />
+              <div className="h-16 animate-pulse rounded bg-bg-subtle" />
+              <div className="h-16 animate-pulse rounded bg-bg-subtle" />
+            </div>
           </div>
         </div>
       </main>

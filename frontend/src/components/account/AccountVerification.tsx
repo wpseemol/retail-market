@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { apiFetch, ApiError, type ApiUser } from "@/lib/api";
-import { PhoneShieldDecor } from "@/components/account/AccountDecor";
 import {
   normalizePhone,
   phoneSchema,
   verificationCodeSchema,
 } from "@/lib/validators/checkout";
+import { findUnsafeInputReason } from "@/lib/validators/customerAuth";
 
 type Channel = "email" | "phone";
 type PhoneVia = "sms" | "whatsapp";
@@ -62,14 +61,14 @@ function useCountdown() {
 
 function VerifiedBadge({ verified }: { verified: boolean }) {
   return verified ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-brand-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand-primary">
+    <span className="inline-flex items-center gap-1 rounded-full bg-brand-primary/10 px-2 py-0.5 text-[11px] font-semibold text-brand-primary">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
         <polyline points="20 6 9 17 4 12" />
       </svg>
       Verified
     </span>
   ) : (
-    <span className="inline-flex items-center rounded-full bg-warning/10 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+    <span className="inline-flex items-center rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-warning">
       Not verified
     </span>
   );
@@ -140,6 +139,11 @@ function VerifyRow({
     setInfo(null);
     let body: { phone?: string; via?: PhoneVia } | undefined;
     if (channel === "phone") {
+      const unsafe = findUnsafeInputReason(phoneInput);
+      if (unsafe) {
+        setError(unsafe);
+        return;
+      }
       if (!BD_LOCAL_MOBILE.test(phoneInput)) {
         setError("Enter an 11-digit mobile number starting with 01 (e.g. 01712345678)");
         return;
@@ -193,6 +197,11 @@ function VerifyRow({
   const confirm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    const unsafe = findUnsafeInputReason(code);
+    if (unsafe) {
+      setError(unsafe);
+      return;
+    }
     const parsed = verificationCodeSchema.safeParse({ code });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid code");
@@ -231,11 +240,11 @@ function VerifyRow({
   };
 
   return (
-    <div className="rounded-xl border border-border-default bg-bg-base p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="min-w-0 rounded-xl border border-border-default bg-bg-base p-3 sm:p-3.5">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="m-0 text-[13px] font-medium text-text-secondary">{label}</p>
-          <p className="m-0 mt-0.5 truncate text-[15px] font-semibold text-text-primary">
+          <p className="m-0 text-xs font-medium text-text-secondary">{label}</p>
+          <p className="m-0 mt-0.5 truncate text-sm font-semibold text-text-primary">
             {value || "Not added"}
           </p>
         </div>
@@ -243,19 +252,19 @@ function VerifyRow({
       </div>
 
       {!verified && pendingOrders > 0 ? (
-        <p className="m-0 mt-3 rounded-md bg-brand-primary/5 px-3 py-2 text-[12.5px] text-text-primary">
+        <p className="m-0 mt-2 rounded-md bg-brand-primary/5 px-2.5 py-1.5 text-xs text-text-primary">
           {pendingOrders} guest order{pendingOrders > 1 ? "s" : ""} placed with this{" "}
-          {channel === "email" ? "email" : "number"} will be added to your account once verified.
+          {channel === "email" ? "email" : "number"} will be added once verified.
         </p>
       ) : null}
 
       {!verified ? (
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-3 flex min-w-0 flex-col gap-2.5">
           {channel === "phone" && !codeSent ? (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-text-primary">Mobile number</span>
-              <div className="flex h-11 w-full overflow-hidden rounded border border-border-default bg-bg-surface transition-colors focus-within:border-brand-primary">
-                <span className="flex shrink-0 items-center border-r border-border-default bg-bg-base px-3 text-sm font-medium text-text-secondary select-none">
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="text-xs font-medium text-text-primary">Mobile number</span>
+              <div className="flex h-10 w-full min-w-0 overflow-hidden rounded border border-border-default bg-bg-surface transition-colors focus-within:border-brand-primary">
+                <span className="flex shrink-0 items-center border-r border-border-default bg-bg-base px-2.5 text-sm font-medium text-text-secondary select-none">
                   {BD_PREFIX}
                 </span>
                 <input
@@ -267,10 +276,10 @@ function VerifyRow({
                   onChange={(e) => setPhoneInput(e.target.value.replace(/\D/g, "").slice(0, 11))}
                   placeholder="01712345678"
                   aria-describedby="mobile-hint"
-                  className="min-w-0 flex-1 bg-transparent px-3.5 text-sm text-text-primary outline-none"
+                  className="min-w-0 flex-1 bg-transparent px-3 text-sm text-text-primary outline-none"
                 />
               </div>
-              <span id="mobile-hint" className="text-xs text-text-secondary">
+              <span id="mobile-hint" className="text-[11px] text-text-secondary">
                 Bangladesh number, 11 digits starting with 01
               </span>
             </label>
@@ -278,7 +287,7 @@ function VerifyRow({
 
           {showViaPicker && !codeSent ? (
             <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className="mb-1.5 text-[13px] font-medium text-text-primary">
+              <legend className="mb-1 text-xs font-medium text-text-primary">
                 Send code via
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -286,7 +295,7 @@ function VerifyRow({
                   type="button"
                   onClick={() => setViaOverride("whatsapp")}
                   disabled={busy || !whatsappAvailable}
-                  className={`h-9 rounded-md px-3 text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                  className={`h-8 rounded-md px-2.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                     via === "whatsapp"
                       ? "bg-[#25D366] text-white"
                       : "border border-border-default bg-bg-surface text-text-primary hover:border-[#25D366]/60"
@@ -298,7 +307,7 @@ function VerifyRow({
                   type="button"
                   onClick={() => setViaOverride("sms")}
                   disabled={busy || !smsAvailable}
-                  className={`h-9 rounded-md px-3 text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                  className={`h-8 rounded-md px-2.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                     via === "sms"
                       ? "bg-brand-primary text-white"
                       : "border border-border-default bg-bg-surface text-text-primary hover:border-brand-primary/60"
@@ -307,46 +316,43 @@ function VerifyRow({
                   SMS
                 </button>
               </div>
-              <p className="m-0 mt-1.5 text-xs text-text-secondary">
-                WhatsApp works if this number uses WhatsApp. Otherwise choose SMS.
-              </p>
             </fieldset>
           ) : null}
 
           {codeSent ? (
-            <form onSubmit={confirm} className="flex flex-col gap-1.5">
-              <label htmlFor={`verify-code-${channel}`} className="text-[13px] font-medium text-text-primary">
+            <form onSubmit={confirm} className="flex min-w-0 flex-col gap-1">
+              <label htmlFor={`verify-code-${channel}`} className="text-xs font-medium text-text-primary">
                 6-digit code
               </label>
-              <div className="flex w-full items-stretch gap-2">
+              <div className="flex w-full min-w-0 items-stretch gap-2">
                 <input
                   id={`verify-code-${channel}`}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
                   value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   placeholder="000000"
                   aria-label="6-digit verification code"
-                  className="min-w-0 flex-1 h-11 rounded border border-border-default bg-bg-surface px-3 text-center text-base font-semibold tracking-[0.25em] text-text-primary outline-none transition-colors focus:border-brand-primary placeholder:tracking-[0.25em] placeholder:font-normal placeholder:text-text-secondary/50"
+                  className="h-10 min-w-0 flex-1 rounded border border-border-default bg-bg-surface px-3 text-center text-sm font-semibold tracking-[0.2em] text-text-primary outline-none transition-colors focus:border-brand-primary placeholder:tracking-[0.2em] placeholder:font-normal placeholder:text-text-secondary/50"
                 />
                 <button
                   type="submit"
                   disabled={busy || code.length !== 6}
-                  className="h-11 shrink-0 rounded-md bg-brand-primary px-4 text-[13px] font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60 cursor-pointer sm:px-5"
+                  className="h-10 shrink-0 rounded-md bg-brand-primary px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60 cursor-pointer sm:px-4"
                 >
-                  {busy ? "Checking…" : "Verify"}
+                  {busy ? "…" : "Verify"}
                 </button>
               </div>
             </form>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void sendCode(via)}
               disabled={busy || resendIn > 0}
-              className="inline-flex h-11 items-center justify-center rounded-md border border-brand-primary/60 bg-brand-primary/5 px-4 text-[13px] font-semibold text-brand-primary transition-colors hover:bg-brand-primary hover:text-white disabled:opacity-60 disabled:hover:bg-brand-primary/5 disabled:hover:text-brand-primary cursor-pointer"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-brand-primary/60 bg-brand-primary/5 px-3 text-xs font-semibold text-brand-primary transition-colors hover:bg-brand-primary hover:text-white disabled:opacity-60 disabled:hover:bg-brand-primary/5 disabled:hover:text-brand-primary cursor-pointer"
             >
               {sendLabel()}
             </button>
@@ -355,7 +361,7 @@ function VerifyRow({
                 type="button"
                 onClick={() => void sendCode("sms")}
                 disabled={busy || resendIn > 0}
-                className="text-[13px] font-medium text-text-secondary hover:text-brand-primary cursor-pointer disabled:opacity-60"
+                className="text-xs font-medium text-text-secondary hover:text-brand-primary cursor-pointer disabled:opacity-60"
               >
                 Send via SMS instead
               </button>
@@ -368,7 +374,7 @@ function VerifyRow({
                   setSentVia(null);
                   setCode("");
                 }}
-                className="text-[13px] font-medium text-text-secondary hover:text-brand-primary cursor-pointer"
+                className="text-xs font-medium text-text-secondary hover:text-brand-primary cursor-pointer"
               >
                 Change number
               </button>
@@ -378,12 +384,12 @@ function VerifyRow({
       ) : null}
 
       {error ? (
-        <p className="m-0 mt-3 text-[13px] text-error" role="alert">
+        <p className="m-0 mt-2 text-xs text-error" role="alert">
           {error}
         </p>
       ) : null}
       {info && !error ? (
-        <p className="m-0 mt-3 text-[13px] text-brand-primary" aria-live="polite">
+        <p className="m-0 mt-2 text-xs text-brand-primary" aria-live="polite">
           {info}
         </p>
       ) : null}
@@ -431,32 +437,26 @@ export default function AccountVerification({
   const phoneVerified = status?.phone_verified ?? Boolean(user.phone_verified_at);
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: "easeOut", delay: 0.05 }}
+    <section
       aria-labelledby="verification-heading"
-      className="relative overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-5 sm:p-7 shadow-sm"
+      className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-4 shadow-sm sm:p-5"
     >
-      <PhoneShieldDecor className="pointer-events-none absolute -right-2 bottom-2 hidden w-30 sm:block lg:w-37.5" />
-
       <h2
         id="verification-heading"
-        className="relative m-0 inline-block pb-2 text-lg font-semibold text-text-primary"
+        className="relative m-0 inline-block pb-1.5 text-base font-semibold text-text-primary sm:text-lg"
       >
         Verify email &amp; mobile
-        <span className="absolute bottom-0 left-0 h-0.5 w-7 bg-brand-primary" />
+        <span className="absolute bottom-0 left-0 h-0.5 w-6 bg-brand-primary" />
       </h2>
-      <p className="relative m-0 mt-2 max-w-2xl text-sm text-text-secondary">
-        Verified contacts keep your account secure and automatically bring orders you placed as
-        a guest into{" "}
+      <p className="relative m-0 mt-1.5 text-sm text-text-secondary">
+        Verified contacts keep your account secure and bring guest orders into{" "}
         <Link href="/account/orders" className="font-medium text-brand-primary hover:underline">
           My Orders
         </Link>
         .
       </p>
 
-      <div className="relative mt-5 grid max-w-3xl gap-4 sm:grid-cols-2">
+      <div className="relative mt-3 grid min-w-0 gap-3">
         <VerifyRow
           channel="email"
           label="Email"
@@ -475,6 +475,6 @@ export default function AccountVerification({
           onVerified={handleVerified}
         />
       </div>
-    </motion.section>
+    </section>
   );
 }

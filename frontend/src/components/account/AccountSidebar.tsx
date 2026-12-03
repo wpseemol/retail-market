@@ -90,11 +90,11 @@ export default function AccountSidebar() {
     : "";
 
   return (
-    <aside className="flex w-full flex-col gap-4 lg:sticky lg:top-24 lg:w-70 lg:shrink-0">
-      <div className="overflow-hidden rounded-2xl border border-border-default bg-bg-surface shadow-sm">
-        <div className="flex flex-col items-center px-5 pb-5 pt-7 text-center">
+    <aside className="flex w-full min-w-0 flex-col gap-3 lg:sticky lg:top-24 lg:w-64 lg:shrink-0">
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-bg-surface shadow-sm">
+        <div className="flex flex-col items-center px-4 pb-4 pt-5 text-center">
           <div
-            className="mb-3 flex size-22 items-center justify-center overflow-hidden rounded-full bg-brand-primary text-white shadow-sm ring-4 ring-brand-tint"
+            className="mb-2.5 flex size-16 items-center justify-center overflow-hidden rounded-full bg-brand-primary text-white shadow-sm ring-4 ring-brand-tint sm:size-18"
             aria-hidden
           >
             {user ? (
@@ -179,29 +179,25 @@ export default function AccountSidebar() {
         </nav>
       </div>
 
-      <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-primary to-brand-hover px-5 py-6 text-white shadow-sm">
+      <div className="relative min-w-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-primary to-brand-hover px-4 py-4 text-white shadow-sm">
         <div
-          className="pointer-events-none absolute -right-6 -top-6 size-28 rounded-full bg-white/10"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -bottom-8 left-8 size-24 rounded-full bg-white/10"
+          className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-white/10"
           aria-hidden
         />
         <ShoppingBag
-          className="relative mb-3 size-9 opacity-90"
+          className="relative mb-2 size-7 opacity-90"
           strokeWidth={1.6}
           aria-hidden
         />
-        <p className="relative m-0 text-base font-semibold leading-snug">
+        <p className="relative m-0 text-sm font-semibold leading-snug">
           Fresh deals every day
         </p>
-        <p className="relative m-0 mt-1 text-sm text-white/85">
-          Browse the shop for new arrivals and daily offers.
+        <p className="relative m-0 mt-1 text-xs text-white/85">
+          Browse new arrivals and daily offers.
         </p>
         <Link
           href="/shop"
-          className="relative mt-4 inline-flex h-10 items-center justify-center rounded-md bg-white px-4 text-sm font-semibold text-brand-primary transition-colors hover:bg-brand-tint"
+          className="relative mt-3 inline-flex h-9 items-center justify-center rounded-md bg-white px-3 text-sm font-semibold text-brand-primary transition-colors hover:bg-brand-tint"
         >
           Browse Shop
         </Link>

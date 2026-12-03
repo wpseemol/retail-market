@@ -1,21 +1,28 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import AuthInput from "@/components/auth/AuthInput";
 import { LockIcon } from "@/components/auth/icons";
-import { PadlockDecor } from "@/components/account/AccountDecor";
 import { apiFetch, ApiError, type ApiUser } from "@/lib/api";
 import {
-  type SetPasswordField,
+  createSetPasswordSchema,
   validateSetPasswordForm,
+  type SetPasswordInput,
 } from "@/lib/validators/customerAuth";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
 
 type Props = {
   user: ApiUser;
   onUserChange: (user: ApiUser) => void | Promise<void>;
 };
-
-type FieldErrors = Partial<Record<SetPasswordField, string>>;
 
 export default function AccountPassword({ user, onUserChange }: Props) {
   const isSocial = Boolean(user.provider_name);
@@ -26,35 +33,50 @@ export default function AccountPassword({ user, onUserChange }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [formKey, setFormKey] = useState(0);
 
   if (user.has_password !== undefined && requireCurrent !== user.has_password) {
     setRequireCurrent(user.has_password);
   }
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const schema = useMemo(
+    () => createSetPasswordSchema(requireCurrent),
+    [requireCurrent],
+  );
+
+  const form = useForm<SetPasswordInput>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      current_password: "",
+      new_password: "",
+      confirm_password: "",
+    },
+    mode: "onBlur",
+    reValidateMode: "onChange",
+  });
+
+  useEffect(() => {
+    form.reset({
+      current_password: "",
+      new_password: "",
+      confirm_password: "",
+    });
+    setError(null);
+  }, [requireCurrent]); // eslint-disable-line react-hooks/exhaustive-deps -- reset when set vs change mode flips
+
+  const onSubmit = form.handleSubmit(async (values) => {
     setError(null);
     setSuccess(null);
 
-    const form = new FormData(event.currentTarget);
-    const raw = {
-      current_password: String(form.get("current_password") ?? ""),
-      new_password: String(form.get("new_password") ?? ""),
-      confirm_password: String(form.get("confirm_password") ?? ""),
-    };
-
-    const validated = validateSetPasswordForm(raw, {
-      requireCurrent,
-    });
+    const validated = validateSetPasswordForm(values, { requireCurrent });
     if (!validated.success) {
-      setFieldErrors(validated.errors);
+      for (const key of Object.keys(validated.errors) as (keyof SetPasswordInput)[]) {
+        const msg = validated.errors[key];
+        if (msg) form.setError(key, { message: msg });
+      }
       setError("Please fix the highlighted fields");
       return;
     }
 
-    setFieldErrors({});
     setSaving(true);
     try {
       const data = await apiFetch<{ user: ApiUser; message?: string }>(
@@ -72,22 +94,24 @@ export default function AccountPassword({ user, onUserChange }: Props) {
             ? "Password updated"
             : "Password set — you can also sign in with email and password"),
       );
-      setFormKey((k) => k + 1);
+      form.reset({
+        current_password: "",
+        new_password: "",
+        confirm_password: "",
+      });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "CURRENT_PASSWORD_REQUIRED") {
           setRequireCurrent(true);
-          setFieldErrors({
-            current_password: "Current password is required",
+          form.setError("current_password", {
+            message: "Current password is required",
           });
         }
         if (err.errors) {
-          const next: FieldErrors = {};
-          for (const key of Object.keys(err.errors) as SetPasswordField[]) {
+          for (const key of Object.keys(err.errors) as (keyof SetPasswordInput)[]) {
             const msg = err.errors[key]?.[0];
-            if (msg) next[key] = msg;
+            if (msg) form.setError(key, { message: msg });
           }
-          if (Object.keys(next).length > 0) setFieldErrors(next);
         }
         setError(err.message);
       } else {
@@ -96,105 +120,138 @@ export default function AccountPassword({ user, onUserChange }: Props) {
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   return (
     <section
       aria-labelledby="password-heading"
-      className="relative overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-5 sm:p-8 shadow-sm"
+      className="min-w-0 overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-4 shadow-sm sm:p-5"
     >
-      <PadlockDecor className="pointer-events-none absolute -right-2 bottom-1 hidden w-30 sm:block lg:w-37.5" />
-
-      <div className="relative mb-6 max-w-2xl">
-        <h2
-          id="password-heading"
-          className="relative inline-block text-lg sm:text-xl font-semibold text-text-primary pb-2"
-        >
-          {requireCurrent ? "Change password" : "Set a password"}
-          <span className="absolute bottom-0 left-0 w-7 h-0.5 bg-brand-primary" />
-        </h2>
-        <p className="mt-2 text-sm text-text-secondary">
-          {requireCurrent
-            ? isSocial
-              ? "Update your password. You can still sign in with Google (or your other provider)."
-              : "Keep your account secure with a strong password."
-            : "Optional for Google sign-in. After you set one, you can use email and password as well as Google."}
-        </p>
-      </div>
-
-      <form
-        key={formKey}
-        onSubmit={handleSubmit}
-        className="relative flex max-w-xl flex-col gap-4"
-        noValidate
+      <h2
+        id="password-heading"
+        className="relative m-0 inline-block pb-1.5 text-base font-semibold text-text-primary sm:text-lg"
       >
-        {requireCurrent ? (
-          <AuthInput
-            name="current_password"
-            type="password"
-            autoComplete="current-password"
-            label="Current password"
-            placeholder="Enter current password"
-            leadingIcon={<LockIcon />}
-            showPasswordToggle
-            required
-            error={fieldErrors.current_password}
-          />
-        ) : null}
+        {requireCurrent ? "Change password" : "Set a password"}
+        <span className="absolute bottom-0 left-0 h-0.5 w-6 bg-brand-primary" />
+      </h2>
+      <p className="mt-1.5 text-sm text-text-secondary">
+        {requireCurrent
+          ? isSocial
+            ? "Update your password. You can still sign in with Google."
+            : "Use a strong password to keep your account secure."
+          : "Optional for Google sign-in. After you set one, you can use email and password too."}
+      </p>
 
-        <AuthInput
-          name="new_password"
-          type="password"
-          autoComplete="new-password"
-          label={requireCurrent ? "New password" : "Password"}
-          placeholder="At least 8 characters"
-          leadingIcon={<LockIcon />}
-          showPasswordToggle
-          required
-          error={fieldErrors.new_password}
-        />
-
-        <AuthInput
-          name="confirm_password"
-          type="password"
-          autoComplete="new-password"
-          label="Confirm password"
-          placeholder="Re-enter password"
-          leadingIcon={<LockIcon />}
-          showPasswordToggle
-          required
-          error={fieldErrors.confirm_password}
-        />
-
-        {error ? (
-          <p
-            className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-600 dark:text-rose-400"
-            role="alert"
-          >
-            {error}
-          </p>
-        ) : null}
-        {success ? (
-          <p
-            className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
-            role="status"
-          >
-            {success}
-          </p>
-        ) : null}
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex h-11 w-fit min-w-36 items-center justify-center gap-2 rounded-md bg-brand-primary px-6 text-sm font-semibold text-white hover:bg-brand-hover transition-colors cursor-pointer disabled:opacity-60"
+      <Form {...form}>
+        <form
+          onSubmit={onSubmit}
+          className="mt-4 flex min-w-0 flex-col gap-3"
+          noValidate
         >
-          {saving
-            ? "Saving…"
-            : requireCurrent
-              ? "Update password"
-              : "Set password"}
-        </button>
-      </form>
+          {requireCurrent ? (
+            <FormField
+              control={form.control}
+              name="current_password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <AuthInput
+                      {...field}
+                      name="current_password"
+                      type="password"
+                      autoComplete="current-password"
+                      label="Current password"
+                      placeholder="Enter current password"
+                      leadingIcon={<LockIcon />}
+                      showPasswordToggle
+                      required
+                      error={form.formState.errors.current_password?.message}
+                    />
+                  </FormControl>
+                  <FormMessage className="sr-only" />
+                </FormItem>
+              )}
+            />
+          ) : null}
+
+          <FormField
+            control={form.control}
+            name="new_password"
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <AuthInput
+                    {...field}
+                    name="new_password"
+                    type="password"
+                    autoComplete="new-password"
+                    label={requireCurrent ? "New password" : "Password"}
+                    placeholder="At least 8 characters"
+                    leadingIcon={<LockIcon />}
+                    showPasswordToggle
+                    required
+                    error={form.formState.errors.new_password?.message}
+                  />
+                </FormControl>
+                <FormMessage className="sr-only" />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="confirm_password"
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <AuthInput
+                    {...field}
+                    name="confirm_password"
+                    type="password"
+                    autoComplete="new-password"
+                    label="Confirm password"
+                    placeholder="Re-enter password"
+                    leadingIcon={<LockIcon />}
+                    showPasswordToggle
+                    required
+                    error={form.formState.errors.confirm_password?.message}
+                  />
+                </FormControl>
+                <FormMessage className="sr-only" />
+              </FormItem>
+            )}
+          />
+
+          {error ? (
+            <p
+              className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-600 dark:text-rose-400"
+              role="alert"
+            >
+              {error}
+            </p>
+          ) : null}
+          {success ? (
+            <p
+              className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
+              role="status"
+            >
+              {success}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex h-10 w-fit min-w-32 items-center justify-center gap-2 rounded-md bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-hover transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {saving
+              ? "Saving…"
+              : requireCurrent
+                ? "Update password"
+                : "Set password"}
+          </button>
+        </form>
+      </Form>
     </section>
   );
 }
