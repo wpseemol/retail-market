@@ -3,6 +3,14 @@
 Every change made to this app is recorded here, newest first.
 Format: date heading, then one bullet per change with the files touched.
 
+## 2026-12-03
+
+### Stay logged in ~365 days (staff + vendor)
+
+- `lib/secureStorage.ts`: sealed auth keys move to `localStorage` (with one-time migrate from `sessionStorage`) so refresh tokens survive browser restarts.
+- `AuthSessionGuard.tsx`: removed 1h elevated-role idle logout; session length follows API refresh JWT (~365d).
+- `store/auth.ts`, `pages/auth/LoginPage.tsx`, `AGENTS.md`: comments / expired-session copy updated.
+
 ## 2026-11-21
 
 ### Login reCAPTCHA blocked in production

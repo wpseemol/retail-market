@@ -3,6 +3,13 @@
 Every change made to this app is recorded here, newest first.
 Format: date heading, then one bullet per change with the files touched.
 
+## 2026-12-03
+
+### Dashboard + customer login refresh ~365 days
+
+- Refresh JWT defaults: staff (`super_admin` / `admin` / `moderator`) and `vendor` → `365d` (was `1h` / `7d`); customer refresh stays `365d`. Access TTLs unchanged (`15m` staff, `1h` vendor/customer).
+- Updated `lib/env.ts`, `lib/token.ts`, `.env.example`, local `.env` / `.env.dev` / `.env.prod`, and `API.md` session table. Restart the API for env to apply; existing refresh tokens keep their old expiry until re-login.
+
 ## 2026-11-18
 
 ### cPanel npm install (allowScripts)

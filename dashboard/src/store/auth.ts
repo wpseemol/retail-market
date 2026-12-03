@@ -12,9 +12,9 @@ import { readSealedJson, writeSealedJson } from "../lib/secureStorage";
 
 /**
  * Dashboard is Vite (not Next.js) — NextAuth cannot run here.
- * Tokens are kept sealed in sessionStorage (tab-scoped), not localStorage.
+ * Tokens are sealed in localStorage so ~365d refresh JWTs survive browser restarts.
  * The access token is also copied into a same-origin cookie for the API proxy.
- * When refresh token expires/fails → logout (secure staff sessions).
+ * When refresh token expires/fails → logout.
  */
 
 type AuthState = {

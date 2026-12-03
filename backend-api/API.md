@@ -38,9 +38,9 @@ Content-Type: application/json
 
 | Role | Access JWT | Refresh JWT | Notes |
 |------|------------|-------------|--------|
-| `customer` | `JWT_ACCESS_EXPIRES_IN` (default `1h`) | `JWT_REFRESH_EXPIRES_IN` (default `365d`) | Storefront stay logged in ~1 year |
-| `super_admin`, `admin`, `moderator` | `JWT_STAFF_ACCESS_EXPIRES_IN` (default `15m`) | `JWT_STAFF_REFRESH_EXPIRES_IN` (default `1h`) | Secure dashboard — idle past ~1h without refresh → logout |
-| `vendor` | `JWT_VENDOR_ACCESS_EXPIRES_IN` (default `1h`) | `JWT_VENDOR_REFRESH_EXPIRES_IN` (default `7d`) | Store owner dashboard |
+| `customer` | `JWT_ACCESS_EXPIRES_IN` (default `1h`) | `JWT_REFRESH_EXPIRES_IN` (default `365d`) | Storefront stay logged in ~1 year; guest cart cookie also ~365d |
+| `super_admin`, `admin`, `moderator` | `JWT_STAFF_ACCESS_EXPIRES_IN` (default `15m`) | `JWT_STAFF_REFRESH_EXPIRES_IN` (default `365d`) | Dashboard stay logged in ~1 year; access rotates via refresh |
+| `vendor` | `JWT_VENDOR_ACCESS_EXPIRES_IN` (default `1h`) | `JWT_VENDOR_REFRESH_EXPIRES_IN` (default `365d`) | Store owner dashboard stay logged in ~1 year |
 
 ### Common error shape
 

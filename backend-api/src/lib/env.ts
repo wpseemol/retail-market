@@ -81,13 +81,13 @@ export const env = {
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "365d",
   /**
    * Elevated dashboard staff (super_admin / admin / moderator):
-   * short sessions for security — idle ~1h without refresh → logout.
+   * short access JWT; refresh stays logged in ~1 year (rotate via refresh).
    */
   jwtStaffAccessExpiresIn: process.env.JWT_STAFF_ACCESS_EXPIRES_IN ?? "15m",
-  jwtStaffRefreshExpiresIn: process.env.JWT_STAFF_REFRESH_EXPIRES_IN ?? "1h",
-  /** Vendor dashboard sessions (longer than elevated staff). */
+  jwtStaffRefreshExpiresIn: process.env.JWT_STAFF_REFRESH_EXPIRES_IN ?? "365d",
+  /** Vendor dashboard sessions — refresh ~1 year like other dashboard roles. */
   jwtVendorAccessExpiresIn: process.env.JWT_VENDOR_ACCESS_EXPIRES_IN ?? "1h",
-  jwtVendorRefreshExpiresIn: process.env.JWT_VENDOR_REFRESH_EXPIRES_IN ?? "7d",
+  jwtVendorRefreshExpiresIn: process.env.JWT_VENDOR_REFRESH_EXPIRES_IN ?? "365d",
   /** Google OAuth Web Client ID (same as NEXT_PUBLIC_GOOGLE_CLIENT_ID). */
   googleClientId: (process.env.GOOGLE_CLIENT_ID ?? "")
     .trim()

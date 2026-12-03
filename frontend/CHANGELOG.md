@@ -5,6 +5,14 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-03
 
+### Account gender select chevron
+
+- `components/account/AccountProfile.tsx`: native gender `<select>` uses `appearance-none` plus a Lucide `ChevronDown` so the arrow matches AuthInput fields.
+
+### Account profile drop duplicate top header
+
+- `components/account/AccountProfile.tsx` + `app/account/page.tsx`: removed the top name/avatar/email/logout strip (sidebar already shows that); “Change photo” stays on the Personal details card and opens the avatar dialog.
+
 ### Account page compact layout + avatar popup
 
 - `components/account/AccountProfile.tsx`: slim header; avatar change opens a dialog; personal details use shadcn Form + Zod (`onBlur` / revalidate `onChange`); two-column layout (details | verification + password) with `min-w-0` / `overflow-x-hidden` so the page does not scroll sideways.

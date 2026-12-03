@@ -21,9 +21,8 @@ export type TokenTtls = {
 
 /**
  * Role-based JWT lifetimes.
- * - Elevated staff (super_admin / admin / moderator): short access + ~1h refresh
- *   (idle past the refresh window → logout; secure dashboard).
- * - Vendor: longer dashboard session.
+ * - Elevated staff (super_admin / admin / moderator): short access + ~1 year refresh.
+ * - Vendor: short/medium access + ~1 year refresh (dashboard stay logged in).
  * - Customer: long refresh (~1 year) for storefront “stay logged in”.
  */
 export function tokenTtlsForRole(role: UserRole): TokenTtls {

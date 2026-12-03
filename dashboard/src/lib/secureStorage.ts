@@ -1,7 +1,8 @@
 /**
- * Seals sessionStorage values so DevTools does not show plain JWTs / user JSON.
- * Staff auth still uses sessionStorage (tab-scoped) + a short-lived `rm_access`
- * cookie for the API proxy — not httpOnly (Vite SPA). Sealing is defense-in-depth.
+ * Seals localStorage values so DevTools does not show plain JWTs / user JSON.
+ * Staff auth uses localStorage so refresh JWTs (~365d) survive browser restarts,
+ * plus a short-lived `rm_access` cookie for the API proxy — not httpOnly (Vite SPA).
+ * Sealing is defense-in-depth.
  */
 
 const PREFIX = "niy1.";
@@ -65,18 +66,34 @@ function unsealText(raw: string): string | null {
   }
 }
 
-function getSession(): Storage | null {
+function getStore(): Storage | null {
   if (typeof window === "undefined") return null;
   try {
-    return window.sessionStorage;
+    return window.localStorage;
   } catch {
     return null;
   }
 }
 
-/** Read a sealed string; migrates legacy plaintext. */
+/** One-time move of a sealed key from tab-scoped sessionStorage → localStorage. */
+function migrateFromSessionStorage(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const session = window.sessionStorage;
+    const local = window.localStorage;
+    const fromSession = session.getItem(key);
+    if (!fromSession) return;
+    if (!local.getItem(key)) local.setItem(key, fromSession);
+    session.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Read a sealed string; migrates legacy plaintext and sessionStorage. */
 export function readSealedText(key: string): string | null {
-  const store = getSession();
+  migrateFromSessionStorage(key);
+  const store = getStore();
   if (!store) return null;
   try {
     const raw = store.getItem(key);
@@ -90,17 +107,23 @@ export function readSealedText(key: string): string | null {
 }
 
 export function writeSealedText(key: string, value: string): void {
-  const store = getSession();
+  const store = getStore();
   if (!store) return;
   try {
     store.setItem(key, sealText(value));
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
   } catch {
     /* ignore */
   }
 }
 
 export function readSealedJson<T>(key: string): T | null {
-  const store = getSession();
+  migrateFromSessionStorage(key);
+  const store = getStore();
   if (!store) return null;
   try {
     const raw = store.getItem(key);
@@ -119,20 +142,30 @@ export function readSealedJson<T>(key: string): T | null {
 }
 
 export function writeSealedJson(key: string, value: unknown): void {
-  const store = getSession();
+  const store = getStore();
   if (!store) return;
   try {
     store.setItem(key, sealText(JSON.stringify(value)));
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
   } catch {
     /* ignore */
   }
 }
 
 export function removeSealed(key: string): void {
-  const store = getSession();
+  const store = getStore();
   if (!store) return;
   try {
     store.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+  try {
+    window.sessionStorage.removeItem(key);
   } catch {
     /* ignore */
   }
