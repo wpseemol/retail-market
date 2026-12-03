@@ -1171,7 +1171,7 @@ Callback URLs are built from `PUBLIC_API_URL` (not editable in the dashboard). W
 | POST | `/kyc/reveal` | Body `{ password }` · returns decrypted `api_key` |
 | POST | `/recaptcha/reveal` | Body `{ password }` · shared re-auth + rate limit · returns `{ secrets: { site_key, secret_key, version, v3_min_score } }` · history `recaptcha_secrets_revealed` |
 
-**Google reCAPTCHA** (table `recaptcha_settings`, secret AES-256-GCM). When `is_enabled` and both keys are set, storefront login/register and dashboard password login require `captchaToken` (verified via Google `siteverify`). v3 also enforces `v3_min_score` (default `0.5`). Disabled → captcha optional (dev-friendly).
+**Google reCAPTCHA** (table `recaptcha_settings`, secret AES-256-GCM). When `is_enabled` and both keys are set, storefront login/register and dashboard password login require `captchaToken` (verified via Google `siteverify`). v3 also enforces `v3_min_score` (default `0.5`). Disabled → captcha optional (dev-friendly). Local only: `DEV_BYPASS_RECAPTCHA` / `pnpm auth:dev captcha off` skips captcha even if the DB flag is on (ignored in production). Staff 2FA login gate: `DEV_BYPASS_2FA` / `pnpm auth:dev 2fa off` (does not delete enrolled secrets).
 
 | Method | Path | Notes |
 |--------|------|--------|

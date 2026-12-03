@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-03
 
+### Fix RxDB DB9 on storefront catalog cache
+
+- `lib/rxdb/database.ts`: drop `ignoreDuplicate: true` (throws DB9 without RxDB dev-mode). Use `closeDuplicates` in development for Next.js HMR; reset `dbPromise` if create fails.
+
 ### Account gender select chevron
 
 - `components/account/AccountProfile.tsx`: native gender `<select>` uses `appearance-none` plus a Lucide `ChevronDown` so the arrow matches AuthInput fields.

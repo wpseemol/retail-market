@@ -29,6 +29,8 @@ export function loginNeedsTwoFactor(user: {
   two_factor_confirmed_at: Date | null;
   two_factor_secret: string | null;
 }): "none" | "setup" | "challenge" {
+  // Local only — `DEV_BYPASS_2FA` (never honored in production).
+  if (env.devBypass2fa) return "none";
   const enabled = isTwoFactorEnabled(user);
   if (enabled) return "challenge";
   if (roleRequiresTwoFactor(user.role)) return "setup";

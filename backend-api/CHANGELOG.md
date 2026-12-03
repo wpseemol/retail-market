@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-03
 
+### Dev CLI: stop reCAPTCHA + 2FA on local login
+
+- `scripts/dev-auth.ts` + `pnpm auth:dev`: `status` / `captcha|2fa|all off|on` (refuses production). Writes `DEV_BYPASS_RECAPTCHA` / `DEV_BYPASS_2FA` in `.env.dev` + `.env`; captcha also flips `recaptcha_settings.is_enabled`.
+- `lib/env.ts`, `lib/recaptcha.ts`, `lib/totp.ts`: honor those flags only when not production (skip captcha UI/verify + staff 2FA login gate). Restart API after env changes.
+- Documented in `AGENTS.md` and `.env.example`.
+
 ### Dashboard + customer login refresh ~365 days
 
 - Refresh JWT defaults: staff (`super_admin` / `admin` / `moderator`) and `vendor` → `365d` (was `1h` / `7d`); customer refresh stays `365d`. Access TTLs unchanged (`15m` staff, `1h` vendor/customer).

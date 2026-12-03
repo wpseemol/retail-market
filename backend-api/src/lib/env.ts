@@ -16,6 +16,12 @@ function positiveInt(raw: string | undefined, fallback: number) {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
+/** True for 1 / true / yes / on (case-insensitive). */
+function envFlagOn(raw: string | undefined) {
+  const v = (raw ?? "").trim().toLowerCase();
+  return v === "1" || v === "true" || v === "yes" || v === "on";
+}
+
 const LOCAL_ORIGINS = [
   "http://localhost:3000",
   "http://localhost:4173",
@@ -65,6 +71,17 @@ if (isProduction) {
 export const env = {
   port: Number(process.env.PORT) || 8001,
   nodeEnv: process.env.NODE_ENV ?? "development",
+  /**
+   * Local-only: skip Google reCAPTCHA on login/register (storefront + dashboard).
+   * Ignored when NODE_ENV=production. Toggle with `pnpm auth:dev captcha off|on`.
+   */
+  devBypassRecaptcha: !isProduction && envFlagOn(process.env.DEV_BYPASS_RECAPTCHA),
+  /**
+   * Local-only: skip staff TOTP challenge/setup on dashboard login.
+   * Does not wipe enrolled 2FA — only skips the login gate. Ignored in production.
+   * Toggle with `pnpm auth:dev 2fa off|on`.
+   */
+  devBypass2fa: !isProduction && envFlagOn(process.env.DEV_BYPASS_2FA),
   databaseUrl: process.env.DATABASE_URL ?? "",
   jwtSecret: process.env.JWT_SECRET?.trim() || DEV_SECRET,
   /**

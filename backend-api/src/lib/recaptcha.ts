@@ -60,6 +60,9 @@ export function recaptchaReady(row: RecaptchaRow | null | undefined): boolean {
 
 /** Public config for login/register UIs — never includes the secret. */
 export async function getPublicCaptchaConfig(): Promise<RecaptchaPublicConfig> {
+  if (env.devBypassRecaptcha) {
+    return { enabled: false };
+  }
   const row = await loadRow();
   if (!recaptchaReady(row) || !row) {
     return { enabled: false };
@@ -143,6 +146,10 @@ export async function requireCaptchaIfEnabled(
     "token" in (tokenOrOpts as object)
       ? (tokenOrOpts as CaptchaVerifyOptions)
       : { token: tokenOrOpts, remoteIp, expectedAction };
+
+  if (env.devBypassRecaptcha) {
+    return { ok: true };
+  }
 
   const row = await loadRow();
   if (!recaptchaReady(row) || !row) {

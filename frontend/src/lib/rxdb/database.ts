@@ -37,17 +37,23 @@ export function getStorefrontDb(): Promise<StorefrontDatabase> {
     return Promise.reject(new Error("RxDB is browser-only"));
   }
   if (!dbPromise) {
+    // Next.js HMR can re-run this module while an older RxDB instance is still
+    // open. `ignoreDuplicate` throws DB9 outside RxDB dev-mode — use
+    // `closeDuplicates` in development so the previous instance is closed.
     dbPromise = createRxDatabase<CatalogCollections>({
       name: DB_NAME,
       storage: getRxStorageDexie(),
       multiInstance: true,
       eventReduce: true,
-      ignoreDuplicate: true,
+      closeDuplicates: process.env.NODE_ENV !== "production",
     }).then(async (db) => {
       await db.addCollections({
         catalog: { schema: catalogSchema },
       });
       return db;
+    }).catch((err) => {
+      dbPromise = null;
+      throw err;
     });
   }
   return dbPromise;
