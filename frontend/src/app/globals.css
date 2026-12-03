@@ -141,18 +141,19 @@
   }
 }
 
-/* Header / mobile nav count badge — soft pop when cart/wishlist count changes. */
+/* Header / mobile nav count badge — soft pop when cart/wishlist count changes.
+   Keep translate-x/y 1/2 so the pip stays centered on the icon corner. */
 @keyframes nav-badge-pop {
   0% {
-    transform: scale(0.55);
+    transform: translate(50%, -50%) scale(0.55);
     opacity: 0.4;
   }
   55% {
-    transform: scale(1.12);
+    transform: translate(50%, -50%) scale(1.12);
     opacity: 1;
   }
   100% {
-    transform: scale(1);
+    transform: translate(50%, -50%) scale(1);
     opacity: 1;
   }
 }

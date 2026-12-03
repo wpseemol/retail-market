@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-03
 
+### Header cart / wishlist badge alignment
+
+- `NavCountBadge.tsx`: badge sits on the icon corner (`translate-x/y 1/2`).
+- `Header.tsx` + `MobileAppTabBar.tsx`: wrap cart/wishlist icons in a fixed `size-7` / `size-5` box so the badge centers on the icon, not the padded link.
+
 ### Header cart count badge polish
 
 - `components/home/NavCountBadge.tsx`: shared count pip (brand primary, ring, tabular nums, 99+, soft pop animation).

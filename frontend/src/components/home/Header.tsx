@@ -225,18 +225,20 @@ export default function Header({
                                       })
                                     : t.header.viewWishlist
                             }
-                            className="hidden sm:inline-flex relative p-1.5 hover:opacity-80 transition-opacity"
+                            className="hidden sm:inline-flex items-center justify-center p-1.5 hover:opacity-80 transition-opacity"
                         >
-                            <Image
-                                src="/icons/wish.svg"
-                                alt=""
-                                width={28}
-                                height={28}
-                                unoptimized
-                                style={{ width: 28, height: 28 }}
-                                aria-hidden="true"
-                            />
-                            <NavCountBadge count={wishlistCount} ariaHidden />
+                            <span className="relative inline-flex size-7 shrink-0 items-center justify-center">
+                                <Image
+                                    src="/icons/wish.svg"
+                                    alt=""
+                                    width={28}
+                                    height={28}
+                                    unoptimized
+                                    className="size-7"
+                                    aria-hidden="true"
+                                />
+                                <NavCountBadge count={wishlistCount} ariaHidden />
+                            </span>
                         </Link>
 
                         <span
@@ -253,14 +255,14 @@ export default function Header({
                             })}
                             className="flex items-center gap-2 sm:gap-3 hover:opacity-80 transition-opacity"
                         >
-                            <div className="relative">
+                            <span className="relative inline-flex size-7 shrink-0 items-center justify-center">
                                 <Image
                                     src="/icons/cart.svg"
                                     alt=""
                                     width={28}
                                     height={28}
                                     unoptimized
-                                    style={{ width: 28, height: 28 }}
+                                    className="size-7"
                                     aria-hidden="true"
                                 />
                                 <NavCountBadge
@@ -269,7 +271,7 @@ export default function Header({
                                         count: cartCount,
                                     })}
                                 />
-                            </div>
+                            </span>
                             <div className="hidden md:flex flex-col text-left">
                                 <span className="text-[11px] leading-tight text-text-secondary">
                                     {t.header.shoppingCart}

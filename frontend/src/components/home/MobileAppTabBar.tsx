@@ -90,7 +90,7 @@ export default function MobileAppTabBar({ hidden = false }: Props) {
                     : "text-text-secondary hover:text-text-primary",
                 )}
               >
-                <span className="relative inline-flex">
+                <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
                   <Icon
                     className="size-5"
                     strokeWidth={active ? 2.4 : 2}
@@ -99,7 +99,7 @@ export default function MobileAppTabBar({ hidden = false }: Props) {
                   <NavCountBadge
                     count={badge}
                     ariaHidden
-                    className="-right-2.5 -top-1.5 h-4.5 min-w-4.5 text-[9px] ring-bg-base"
+                    className="h-4 min-w-4 text-[9px] ring-bg-base"
                   />
                 </span>
                 <span className="truncate max-w-full">{tab.label}</span>
