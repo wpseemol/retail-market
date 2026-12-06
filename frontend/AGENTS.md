@@ -67,6 +67,7 @@ frontend/src/
 - **Cache tags:** API fetches use tags like `products`, `product:<slug>`, `stores`, `store:<slug>`, `brands`, `brand:<slug>`, `categories`, `pages`, `page:<key>`, `home` / `home-blocks` / `home-hero`, `site-settings`, `reviews`. `POST /api/revalidate` (header `x-revalidate-secret` = `REVALIDATE_SECRET`) accepts that allowlist after dashboard edits.
 - **Showcase pages:** store and brand pages share `components/showcase/`. Wrap them in `ShowcaseTheme` and use the `sc-accent*` tokens for vendor colours, never raw hex.
 - **Content pages:** `/faq` and `/terms` are edited in the dashboard and fetched with `fetchContentPage(key)` (tags `pages`, `page:<key>`). Render admin text with `PlainRichText` (blank line = paragraph, `- ` = bullet), never as HTML. Return `notFound()` when the page is unpublished.
+- **Support:** Account → Help & support (`/account/support`, `/account/support/[id]`) lives in `components/support/`. Channels come from public `GET /api/support/channels` (live chat, ticket, email `mailto:`, phone / WhatsApp). Threads poll `GET /api/support/tickets/:id?after=<lastId>` (4 s chat, 20 s ticket; no websockets). Copy is in the `support` dictionary section (en + bn); topics mirror `SUPPORT_CATEGORIES_BY_ROLE.customer` in the API (`lib/support.ts`).
 - Read `node_modules/next/dist/docs/` before using Next APIs (see block above).
 
 ## Workspace rules

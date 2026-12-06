@@ -3,6 +3,16 @@
 Every change made to this app is recorded here, newest first.
 Format: date heading, then one bullet per change with the files touched.
 
+## 2026-12-06
+
+### Support: vendor help center + staff inbox + channel settings
+
+- `pages/support/`: `SupportTicketsPage` (vendor: pick live chat / ticket / email / phone-WhatsApp, follow conversations), `SupportTicketPage` (thread, close with confirm), `SupportInboxPage` (staff queue: filters, search, summary, 15 s refresh), `SupportInboxTicketPage` (thread, internal notes, status / priority / assign, escalate dialog), `SupportSettingsPage` (shadcn Form: enable channels, contact details, hours; super_admin + admin).
+- `components/support/`: badges, message list + composer (Ctrl+Enter, internal-note switch), `NewSupportDialog` (shadcn Form + Zod), `SupportChannelPicker`, ticket list rows.
+- `hooks/use-support-thread.ts`: loads a thread and polls `?after=<lastId>` (4 s live chat, 20 s ticket, paused when the tab is hidden).
+- `lib/support.ts`, `lib/validators/support.ts`, `lib/rbac.ts` (`SUPPORT_REQUEST_ROLES`, `SUPPORT_INBOX_ROLES`, `SUPPORT_SETTINGS_ROLES`), `App.tsx` routes, `app-sidebar.tsx` (Support links + unread badge).
+- `AGENTS.md`: support conventions.
+
 ## 2026-12-03
 
 ### Stay logged in ~365 days (staff + vendor)

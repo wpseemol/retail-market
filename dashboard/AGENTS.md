@@ -40,7 +40,7 @@ dashboard/
     │   ├── stores/                 # StoresPage, StoreCreatePage, StoreEditPage, StoreDesignPage
     │   ├── marketing/              # SeoSettingsPage (/seo, super_admin + admin)
     │   ├── access/                 # UsersPage, UserEditPage (staff management)
-    │   ├── support/                # ReviewsModerationPage (Support & Quality, all staff, role-limited actions)
+    │   ├── support/                # Reviews, SellerApplications, Support*: vendor help center (/support/tickets), staff inbox (/support/inbox), channel settings (/support/settings)
     │   └── system/settings/        # super_admin only: SiteSettingsLayout + context/tabs, then
     │       ├── storefront/         #   identity, header, footer, home, shop, social share
     │       ├── integrations/       #   credentials: social login, SMS, WhatsApp, email, payment, shipping, reCAPTCHA
@@ -53,6 +53,7 @@ dashboard/
     │   ├── motion.tsx              # LazyMotion `m` + useMotionSafe; pageEnter ≠ login FadeUp
     │   ├── providers/ConfirmProvider.tsx  # useConfirm()
     │   ├── orders/                 # order badges, drawer, status dialog, invoices
+    │   ├── support/                # support badges, thread + composer, NewSupportDialog, channel picker, ticket rows
     │   ├── reviews/                # review stars, status/verified badges, vendor reply dialog
     │   ├── seo/                    # SeoPreview (Google snippet, share card, char counter)
     │   ├── showcase/               # ShowcaseEditor (store + brand page designer), preview, image slot
@@ -97,6 +98,7 @@ dashboard/
   - `prefers-reduced-motion` is handled globally in `index.css`.
 - **Roles:** catalog mutations are for `super_admin | admin | moderator`; hide or disable actions the current role cannot perform and show why (title tooltip). Product create/edit for elevated includes **Niyenin (platform)** (`PRODUCT_PLATFORM_VENDOR_VALUE` → API `vendor_id: null`); vendors only ever work on their own store’s products.
 - **Stores, brands & SEO:** `STORE_ROLES` (list + page design: super_admin, admin, vendor), `STORE_MANAGE_ROLES` (create: super_admin, vendor), `STORE_EDIT_ROLES` (settings page: super_admin, admin, moderator, vendor — helpers/owners via membership), `STORE_TEAM_ROLES` (add/remove helpers: super_admin, admin, moderator), `STORE_FEE_ROLES` (fee plan: super_admin only), `STORE_DELETE_ROLES` (super_admin), `SEO_ROLES` (global SEO: super_admin, admin), `BRAND_SHOWCASE_ROLES` (brand page: super_admin, admin, linked vendor — the API checks the link), `BRAND_OWNER_ROLES` (link a brand to a store: super_admin, admin). Store edit shows Fee plan + Team (`StoreTeamSection`); order detail shows `settlements[]` platform fee vs vendor net. Brand detail returns `permissions { manage, assign_owner, showcase }`; use it instead of guessing from the role. The products list likewise returns `permissions { export, import, bulk_edit, bulk_edit_pricing, bulk_delete, all_stores }` for the CSV and bulk tools.
+- **Support:** vendors raise live chats / tickets from Help & support (`SUPPORT_REQUEST_ROLES`, API `/api/support`); moderator (tier 1), admin (tier 2) and super_admin (tier 3, final appeal) answer in the inbox (`SUPPORT_INBOX_ROLES`, API `/api/dashboard/support`). Channels (live chat, ticket, email, phone / WhatsApp) are toggled in Support channels (`SUPPORT_SETTINGS_ROLES`). Use `useSupportThread` for any conversation view — it polls `?after=<lastId>` (no websockets). Ticket detail returns `permissions { can_act, can_reply, can_escalate, next_tier }`; use it instead of checking the role. Keep `lib/support.ts` categories / limits in sync with `backend-api/src/validators/support.ts`.
 - **Dependencies:** the repo is a pnpm workspace — add packages with `pnpm add <pkg> --filter dashboard` (never `npm install`, it breaks the `.pnpm` links).
 - **Charts:** use the shadcn wrapper in `src/components/ui/chart.tsx` (`ChartContainer`, `ChartTooltipContent`) with Recharts, and colour series with the `--chart-1…6` tokens so light / dark both work.
 - **Content pages:** `pages/content/` holds `FaqPageEditor` (`/content/faq`) and `TermsPageEditor` (`/content/terms`), guarded by `CONTENT_PAGE_ROLES` (super_admin, admin). List items use `useFieldArray({ keyName: "_key" })` because each item has its own `id`. Keep `src/lib/validators/contentPage.ts` in sync with the API schema.

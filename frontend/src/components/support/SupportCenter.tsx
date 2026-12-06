@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Clock, LifeBuoy, Loader2, Mail, MessagesSquare, Phone, RefreshCw, Ticket } from "lucide-react";
@@ -75,21 +75,27 @@ export default function SupportCenter() {
   const [error, setError] = useState<string | null>(null);
   const [dialogChannel, setDialogChannel] = useState<SupportChannel | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await apiFetch<SupportListResponse>(`/api/support/tickets?status=${tab}&page=${page}&limit=10`));
-      setError(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : copy.list.loadFailed);
-    } finally {
-      setLoading(false);
-    }
-  }, [copy.list.loadFailed, page, tab]);
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadFailed = copy.list.loadFailed;
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    apiFetch<SupportListResponse>(`/api/support/tickets?status=${tab}&page=${page}&limit=10`)
+      .then((res) => {
+        if (cancelled) return;
+        setData(res);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof ApiError ? err.message : loadFailed);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadFailed, page, reloadKey, tab]);
 
   useEffect(() => {
     apiFetch<SupportChannels>("/api/support/channels")
@@ -100,10 +106,10 @@ export default function SupportCenter() {
   // Light refresh so a new reply shows without a reload (the API has no websockets).
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (!document.hidden) void load();
+      if (!document.hidden) setReloadKey((k) => k + 1);
     }, 30000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, []);
 
   const c = channels?.channels;
   const phoneOrWhatsapp = c?.whatsapp.enabled ? "whatsapp" : c?.phone.enabled ? "phone" : null;
@@ -197,6 +203,7 @@ export default function SupportCenter() {
                 role="tab"
                 aria-selected={tab === item.key}
                 onClick={() => {
+                  setLoading(true);
                   setTab(item.key);
                   setPage(1);
                 }}
@@ -211,7 +218,10 @@ export default function SupportCenter() {
           </div>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => {
+              setLoading(true);
+              setReloadKey((k) => k + 1);
+            }}
             disabled={loading}
             className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-text-secondary hover:text-brand-primary disabled:opacity-60"
           >
@@ -276,7 +286,10 @@ export default function SupportCenter() {
             <button
               type="button"
               disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => p - 1)}
+              onClick={() => {
+                setLoading(true);
+                setPage((p) => p - 1);
+              }}
               className="h-9 cursor-pointer rounded-md border border-border-default px-4 font-medium text-text-primary disabled:opacity-50"
             >
               {copy.list.previous}
@@ -287,7 +300,10 @@ export default function SupportCenter() {
             <button
               type="button"
               disabled={page >= data.pagination.total_pages || loading}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => {
+                setLoading(true);
+                setPage((p) => p + 1);
+              }}
               className="h-9 cursor-pointer rounded-md border border-border-default px-4 font-medium text-text-primary disabled:opacity-50"
             >
               {copy.list.next}

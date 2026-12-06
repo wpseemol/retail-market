@@ -3,6 +3,17 @@
 Every change made to this app is recorded here, newest first.
 Format: date heading, then one bullet per change with the files touched.
 
+## 2026-12-06
+
+### Support system: live chat, tickets, contact channels
+
+- `prisma/schema.prisma` + migration `20261206120000_support_system`: `SupportTicket` (channel `live_chat`|`ticket`, category, priority, status, `tier` 1–3, requester role, optional store + order, assignee, unread flags), `SupportMessage` (public, `system` event or staff-only `is_internal`), singleton `SupportSettings` (which channels are on + email / phone / WhatsApp contact + hours text). **Run `pnpm db:migrate` / `prisma migrate deploy`.**
+- `routes/support.ts` → `/api/support` (customer + vendor): public `GET /channels`, `unread-count`, ticket list / create / detail (`?after=` polling for live chat) / reply / close. Per-role topic lists, own-order check, one open live chat per account, 10 open tickets cap, rate limits.
+- `routes/dashboardSupport.ts` → `/api/dashboard/support` (super_admin / admin / moderator): tiered inbox (moderator = tier 1, admin = 1–2, super_admin = all), reply + internal notes, status / priority / assign, escalate to the next tier, `GET|PATCH /settings` (super_admin + admin).
+- `lib/support.ts`, `validators/support.ts`: tier rules, shaping (requesters never see internal notes, staff roles or tiers), Zod + `withSafeInput` on every string.
+- `server.ts`: mounted both routers. New notification types `support.ticket.new`, `support.chat.new`, `support.escalated`, `support.reply` (staff and vendors; shoppers use the unread badge).
+- `API.md`: new "Support" section. `AGENTS.md`: support convention.
+
 ## 2026-12-03
 
 ### Dev CLI: stop reCAPTCHA + 2FA on local login

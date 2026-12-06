@@ -56,12 +56,14 @@ export default function SupportThreadView({ ticketId }: { ticketId: string }) {
       const base = replace ? [] : prev;
       const known = new Set(base.map((m) => m.id));
       const fresh = incoming.filter((m) => !known.has(m.id));
-      const next = fresh.length ? [...base, ...fresh] : base;
-      const last = next[next.length - 1];
-      lastId.current = last ? Number(last.id) : 0;
-      return next;
+      return fresh.length ? [...base, ...fresh] : base;
     });
   }, []);
+
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    lastId.current = last ? Number(last.id) : 0;
+  }, [messages]);
 
   const load = useCallback(
     async (mode: "full" | "poll") => {
@@ -83,9 +85,6 @@ export default function SupportThreadView({ ticketId }: { ticketId: string }) {
   );
 
   useEffect(() => {
-    lastId.current = 0;
-    shownCount.current = 0;
-    setLoading(true);
     void load("full");
   }, [load]);
 
@@ -238,7 +237,7 @@ export default function SupportThreadView({ ticketId }: { ticketId: string }) {
           </p>
         ) : (
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSend)} noValidate className="flex flex-col gap-2">
+            <form onSubmit={(event) => void form.handleSubmit(onSend)(event)} noValidate className="flex flex-col gap-2">
               <FormField
                 control={form.control}
                 name="body"

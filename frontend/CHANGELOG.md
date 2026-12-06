@@ -3,6 +3,16 @@
 Every change made to this app is recorded here, newest first.
 Format: date heading, then one bullet per change with the files touched.
 
+## 2026-12-06
+
+### Customer support: Account → Help & support
+
+- `app/account/support/page.tsx` + `[id]/page.tsx`, `components/support/`: channel picker (live chat, ticket, email, phone / WhatsApp from `GET /api/support/channels`), conversation list with status tabs + unread dot, new request dialog (shadcn Form + Zod, topic / subject / optional own order / message), thread with 4 s (chat) / 20 s (ticket) polling, composer, close with a confirm dialog.
+- `lib/support.ts`, `lib/validators/support.ts`: types, shared limits, dictionary-based Zod messages with safe-input checks.
+- `i18n/dictionaries/{en,bn}.ts`: new `support` section (English + Bangla).
+- `AccountSidebar.tsx`: "Help & Support" link.
+- `AGENTS.md`: support convention.
+
 ## 2026-12-03
 
 ### Header cart / wishlist badge alignment
