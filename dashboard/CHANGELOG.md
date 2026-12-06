@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Customer chats inbox for stores (live over WebSocket)
+
+- `pages/chats/StoreChatsPage.tsx` (route `/chats`, `STORE_CHAT_ROLES` = vendor in `lib/rbac.ts`): conversation list + thread with live messages, typing, unread; reply uses shadcn Form + Zod (`lib/validators/storeChat.ts`). Falls back to polling when sockets are blocked.
+- `hooks/use-store-chat-socket.ts`: store-side socket (ticket from `/api/chat/ws-ticket`); while it is open — or the `POST /api/chat/heartbeat` fallback runs — shoppers see the store as Online. `lib/storeChat.ts`: types + helpers.
+- `components/dashboard/app-sidebar.tsx`: "Customer chats" link under Support with unread badge; keeps the store online while the dashboard is open. `App.tsx`: route.
+
 ### Backups: delete with confirmation
 
 - `pages/system/settings/audit/BackupSettingsPage.tsx`: each archive card has a red **Delete** button. It opens the shared `useConfirm` popup (title names the stamp, says the ZIPs + manifest are removed and it cannot be undone; **Delete backup** / **Cancel**). While the request runs the button shows a spinner; on success the card disappears and a toast confirms, errors show as a toast. Calls the new `DELETE /api/dashboard/backups/:stamp`.

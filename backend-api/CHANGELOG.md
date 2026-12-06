@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Store chat: customer ↔ store over WebSocket with online status
+
+- `prisma/schema.prisma` + migration `20261206170000_store_chat`: `StoreChat` (unique per store + customer, unread counters) and `StoreChatMessage`. Applied with `migrate deploy`.
+- `lib/chatSocket.ts`: `ws` server on `/ws/chat` (noServer upgrade, 60 s JWT ticket, Origin check, frame rate limit, ping/pong), store presence (open sockets or `POST /heartbeat`), customer `watch` subscriptions, typing relay. `lib/storeChat.ts`: serializers, access check, `postChatMessage` (saves, bumps unread, pushes events, notifies offline stores).
+- `routes/storeChat.ts` mounted at `/api/chat` (public `GET /stores/:slug` status; everything else behind login), `validators/storeChat.ts` (Zod + safe-input). `server.ts` attaches the socket to the HTTP server (also on Passenger). Added `ws` / `@types/ws`. Documented in `API.md`.
+
 ### Backups: delete an archive
 
 - `lib/backup.ts`: `deleteBackup(stamp)` removes one dated backup folder (stamp-validated, path-escape guard, refuses while a backup holds the lock).

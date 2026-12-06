@@ -135,7 +135,7 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
 
         <section aria-label={dict.storeChat.statusLabel} className="border-b border-border-default bg-bg-surface">
           <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <p className="m-0 text-sm text-text-secondary">{dict.storeChat.dialog.description.split(".")[0]}.</p>
+            <p className="m-0 text-sm text-text-secondary">{dict.storeChat.strip}</p>
             <StoreChatButton storeId={store.id} storeSlug={store.slug} storeName={display.name} />
           </div>
         </section>

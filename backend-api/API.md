@@ -690,6 +690,34 @@ Notifications (`/api/dashboard/notifications`): new ticket / chat → tier-1 sta
 
 ---
 
+## Store chat — customer ↔ store, WebSocket + online status
+
+Shoppers chat with a store (owner or helper) in real time. **Chatting needs a login.** One chat per (store, customer). Messages are plain text (Zod + safe-input), max **2000** chars, no uploads. Everything is also available over plain HTTP, so screens fall back to polling when a host blocks WebSockets.
+
+**Online status.** A store is *online* while any owner/helper has an open store-side WebSocket, or sent `POST /heartbeat` in the last ~75 s (fallback for hosts without sockets; the dashboard does this while open). `last_seen_at` is returned when offline. Presence is held in memory — run one API process, or add Redis pub/sub before scaling out.
+
+REST — `/api/chat` (app keys required as for all `/api`):
+
+| Method | Path | Auth | Notes |
+|--------|------|------|--------|
+| GET | `/stores/:slug` | Public | `{ store, online, last_seen_at }` — drives the badge on the store page (rate limit 120/min) |
+| POST | `/ws-ticket` | Bearer | Body `{ as: "customer"\|"store" }` → `{ ticket, path: "/ws/chat", expires_in: 60 }`. `as=store` needs a store membership (`403 NOT_STORE_MEMBER`) |
+| POST | `/heartbeat` | Bearer, store member | Keeps the store online without sockets. Call every ~30 s |
+| GET | `/unread-count` | Bearer | `?as=customer\|store` → `{ unread_count }` chats with unread messages |
+| GET | `/conversations` | Bearer | `?as=customer\|store&limit=` → `{ chats, unread_count }`; customer chats include `store.online` / `store.last_seen_at` |
+| POST | `/conversations` | Bearer | Body `{ store_slug, message }`. Starts or continues a chat (`201 { chat, message }`). `404 STORE_NOT_FOUND`, `400 OWN_STORE`. Rate limit 20/hour/user |
+| GET | `/conversations/:id` | Bearer | `?as=&after=<messageId>` → `{ chat, messages }` (last 100, or newer than `after`). Marks the viewer's side read; `404` if not a participant |
+| POST | `/conversations/:id/messages` | Bearer | `?as=` + body `{ body }` → `201 { message }`. Rate limit 60 / 5 min / user. Offline stores get a `store_chat` notification (`/chats?c=<id>`) |
+
+WebSocket — `GET /ws/chat?ticket=<jwt>` (ticket lives 60 s; session tokens never go in the URL). Origin must be in `CORS_ORIGINS`. Max frame 2 KB, 40 frames / 10 s.
+
+- Client → server: `{ "type": "watch", "vendor_id": "1" }` (customers; up to 10 stores, replies with current presence), `{ "type": "typing", "chat_id": "5" }`.
+- Server → client: `{ "type": "ready" }`, `{ "type": "message", "chat_id", "message": { id, side, body, created_at } }`, `{ "type": "read", "chat_id", "side" }`, `{ "type": "typing", "chat_id", "side" }`, `{ "type": "presence", "vendor_id", "online", "last_seen_at" }`.
+
+The browser connects straight to the API host (`NEXT_PUBLIC_API_URL` / `VITE_API_URL`, `http→ws`); the Next.js `/api/backend` proxy cannot upgrade sockets. The host must allow WebSocket upgrades (Passenger / some shared hosting does not — the apps then poll and use the heartbeat).
+
+---
+
 ## Customer addresses — `/api/customer/addresses`
 
 Auth: Bearer **`customer`**.
@@ -1873,6 +1901,8 @@ images=<file1>&images=<file2>
 | Icon names | `backend-api/src/data/category-icons.json` |
 | Product routes | `backend-api/src/routes/dashboardProducts.ts` |
 | Upload middleware | `backend-api/src/middleware/upload.ts` |
+| Store chat REST | `backend-api/src/routes/storeChat.ts`, `src/lib/storeChat.ts`, `src/validators/storeChat.ts` |
+| Store chat WebSocket + presence | `backend-api/src/lib/chatSocket.ts` (attached in `src/server.ts`) |
 | Unsafe input guards | `backend-api/src/validators/customerAuth.ts` (`findUnsafeInputReason`) |
 
 When routes change, update this file in the same PR.

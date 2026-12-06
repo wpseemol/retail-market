@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chat with a store (WebSocket, online status, login required) + footer support chat link
+
+- `components/chat/StoreChatButton.tsx` + `StorePresenceBadge.tsx`: store page strip with an Online / Offline (last seen) badge and "Chat with store"; guests get "Log in to chat" → `/login?next=/stores/<slug>`. Logged-in shoppers start the chat from a shadcn Form dialog. `app/stores/[slug]/page.tsx` renders it under the hero.
+- `app/account/messages` + `[id]`: `StoreChatInbox` (conversation list, unread, store online dots) and `StoreChatThread` (live messages, typing, presence; polls every 5 s if the socket is unavailable). Behind the existing `/account` login guard.
+- `hooks/useChatSocket.ts` (ticket via `/api/backend/chat/ws-ticket`, direct `wss://` to `NEXT_PUBLIC_API_URL`, backoff, `polling` status), `hooks/useChatUnread.ts`, `lib/chat.ts`, `lib/validators/storeChat.ts` (Zod + safe-input).
+- `AccountSidebar.tsx`: "Messages" link with unread badge. `Footer.tsx`: "Support chat" link (`/account/support`) always present in Customer Care. Dictionaries (en + bn): `storeChat` section and `footer.links.supportChat`.
+
 ### Select dropdown arrow fixed (live chat topic + two more)
 
 - `components/ui/native-select.tsx` (new): `NativeSelect` hides the browser arrow (it hugged the right border) and draws a `ChevronDown` inset 14 px, with right padding so long labels never run under it.

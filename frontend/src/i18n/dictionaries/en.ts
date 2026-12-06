@@ -627,6 +627,7 @@ const en = {
         offlineHint: "The store team is offline. Leave a message and they will reply when they are back.",
         lastSeen: "Last seen {time}",
         statusLabel: "Store availability",
+        strip: "Questions about a product, stock or delivery? Chat with the store directly.",
         button: "Chat with store",
         buttonLogin: "Log in to chat",
         loginRequired: "You need to log in to chat with this store.",
