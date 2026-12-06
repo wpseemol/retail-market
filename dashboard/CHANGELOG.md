@@ -5,6 +5,15 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Stores page: compact cards + list view
+
+- `components/stores/StoreCard.tsx` (new): grid tile (slim 64 px banner, overlapping logo, name + slug, colour-coded status pill, Owner / Page style, Edit + Design buttons) and a one-line list row with fixed columns. Status colours: active green, pending amber, suspended orange, banned red, inactive grey.
+- `pages/stores/StoresPage.tsx`: uses `StoreCard`; Grid / List toggle in the catalog header (remembered in `localStorage` as `niyenin.stores.view`); grid is 1 / 2 / 3 / 4 columns. The old 16:9 banner cards (about 350 px tall) are gone.
+
+### Product card theme picker: cleaner layout
+
+- `components/settings/ProductCardThemePicker.tsx`: previews are now realistic-size cards (max 13.5 rem, 12 px title, 13 px price) centred on a muted stage instead of stretching to the full tile width; responsive auto-fill grid (15 rem min); one clear selected state (ring, check badge, “Selected” tag) replacing the duplicate pill + radio; neutral gradient image well and a real shadow on the Elevated preview.
+
 ### Product card theme preview: corner ribbon
 
 - `components/settings/ProductCardThemePicker.tsx`, `lib/productCardThemes.ts`: Classic preview now shows the diagonal NEW corner ribbon used by the storefront.

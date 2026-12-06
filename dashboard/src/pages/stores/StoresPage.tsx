@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowUpRight, Palette, Pencil, Plus, Search, Store, Users } from "lucide-react";
+import { ArrowUpRight, LayoutGrid, List, Plus, Search, Store, Users } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { STORE_EDIT_ROLES, STORE_MANAGE_ROLES } from "@/lib/rbac";
 import type { Shop } from "@/lib/shops";
-import { shopStatusLabel } from "@/lib/shops";
+import { StoreCard, type StoreView } from "@/components/stores/StoreCard";
 import { useAuthStore } from "@/store/auth";
 import { PageHeader } from "@/components/dashboard/page-shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+
+const VIEW_KEY = "niyenin.stores.view";
 
 /** Store catalog — routes stay under `/stores`. */
 export function StoresPage() {
@@ -30,6 +31,14 @@ export function StoresPage() {
     const [error, setError] = useState<string | null>(null);
     const [q, setQ] = useState("");
     const [searchDraft, setSearchDraft] = useState("");
+    const [view, setView] = useState<StoreView>(() =>
+        localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
+    );
+
+    function changeView(next: StoreView) {
+        setView(next);
+        localStorage.setItem(VIEW_KEY, next);
+    }
 
     useEffect(() => {
         if (!token) return;
@@ -89,111 +98,21 @@ export function StoresPage() {
 
     function renderStoreCard(store: Shop, mine: boolean) {
         return (
-            <li key={store.id}>
-                <div
-                    className={cn(
-                        "group flex h-full flex-col overflow-hidden rounded-2xl border transition-all hover:shadow-md",
-                        mine
-                            ? "border-brand-primary/40 bg-linear-to-br from-brand-tint/50 to-background ring-1 ring-brand-primary/15 hover:border-brand-primary/55"
-                            : "border-border/80 bg-linear-to-br from-background to-muted/20 hover:border-brand-primary/30",
-                    )}
-                >
-                    <Link
-                        to={
-                            canEditStore
-                                ? `/stores/${store.slug}`
-                                : `/stores/${store.slug}/design`
-                        }
-                        className="relative block aspect-video bg-linear-to-br from-[#002603] via-[#0a4a10] to-brand-primary"
-                    >
-                        {store.banner?.path ? (
-                            <img
-                                src={store.banner.path}
-                                alt=""
-                                className="size-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                            />
-                        ) : (
-                            <div className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-white/10 blur-2xl" />
-                        )}
-                        <div className="absolute bottom-3 left-3 flex size-12 items-center justify-center overflow-hidden rounded-xl border border-white/25 bg-white/15 shadow-lg backdrop-blur-sm">
-                            {store.logo?.path ? (
-                                <img
-                                    src={store.logo.path}
-                                    alt=""
-                                    className="size-full object-cover"
-                                />
-                            ) : (
-                                <Store className="size-5 text-white" />
-                            )}
-                        </div>
-                        <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
-                            {mine ? (
-                                <Badge className="h-6 rounded-full border-transparent bg-brand-primary px-2.5 text-[11px] font-semibold text-white shadow-md hover:bg-brand-primary">
-                                    My store
-                                </Badge>
-                            ) : null}
-                            <Badge
-                                className={cn(
-                                    "h-6 gap-1.5 rounded-full px-2.5 text-[11px] font-semibold capitalize shadow-md",
-                                    store.status === "active"
-                                        ? "border-transparent bg-white text-[#14361c] hover:bg-white dark:bg-white dark:text-[#14361c]"
-                                        : "border-white/20 bg-black/60 text-white backdrop-blur-sm hover:bg-black/60",
-                                )}
-                            >
-                                <span
-                                    aria-hidden
-                                    className={cn(
-                                        "size-1.5 rounded-full",
-                                        store.status === "active"
-                                            ? "bg-brand-primary"
-                                            : "bg-white/70",
-                                    )}
-                                />
-                                {shopStatusLabel(store.status)}
-                            </Badge>
-                        </div>
-                    </Link>
-                    <div className="flex flex-1 flex-col gap-3 p-4">
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold tracking-tight">
-                                {store.shop_name}
-                            </p>
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                                /stores/{store.slug}
-                            </p>
-                        </div>
-                        {seesAll && store.user ? (
-                            <p className="truncate text-[11px] text-muted-foreground">
-                                {mine
-                                    ? "Owned by you"
-                                    : `Owner · ${store.user.first_name} ${store.user.last_name}`}
-                            </p>
-                        ) : null}
-                        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                            {canEditStore ? (
-                                <Button asChild size="sm" variant="outline">
-                                    <Link to={`/stores/${store.slug}`}>
-                                        <Pencil className="size-3" />
-                                        Edit store
-                                    </Link>
-                                </Button>
-                            ) : null}
-                            <Button
-                                asChild
-                                size="sm"
-                                variant={canEditStore ? "ghost" : "outline"}
-                            >
-                                <Link to={`/stores/${store.slug}/design`}>
-                                    <Palette className="size-3" />
-                                    Customize page
-                                </Link>
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            </li>
+            <StoreCard
+                key={store.id}
+                store={store}
+                mine={mine}
+                view={view}
+                canEdit={canEditStore}
+                showOwner={seesAll}
+            />
         );
     }
+
+    const listClass =
+        view === "list"
+            ? "divide-y divide-border/70 overflow-hidden rounded-xl border border-border/80 bg-card"
+            : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
     return (
         <div className="flex flex-col gap-6">
@@ -291,6 +210,35 @@ export function StoresPage() {
                             </p>
                         </div>
                     </div>
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+                    <div
+                        role="group"
+                        aria-label="Store layout"
+                        className="inline-flex shrink-0 rounded-lg border border-border bg-muted/40 p-0.5"
+                    >
+                        {(
+                            [
+                                { id: "grid", label: "Grid", icon: LayoutGrid },
+                                { id: "list", label: "List", icon: List },
+                            ] as const
+                        ).map(({ id, label, icon: Icon }) => (
+                            <button
+                                key={id}
+                                type="button"
+                                aria-pressed={view === id}
+                                onClick={() => changeView(id)}
+                                className={cn(
+                                    "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
+                                    view === id
+                                        ? "bg-card text-foreground shadow-sm"
+                                        : "text-muted-foreground hover:text-foreground",
+                                )}
+                            >
+                                <Icon className="size-3.5" />
+                                {label}
+                            </button>
+                        ))}
+                    </div>
                     {seesAll ? (
                         <form
                             className="flex w-full gap-2 sm:max-w-sm"
@@ -315,6 +263,7 @@ export function StoresPage() {
                             </Button>
                         </form>
                     ) : null}
+                    </div>
                 </div>
 
                 <div className="p-5">
@@ -365,7 +314,7 @@ export function StoresPage() {
                                         </h3>
                                         <span className="h-px flex-1 bg-brand-primary/20" />
                                     </div>
-                                    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                    <ul className={listClass}>
                                         {myStores.map((store) =>
                                             renderStoreCard(store, true),
                                         )}
@@ -383,7 +332,7 @@ export function StoresPage() {
                                             <span className="h-px flex-1 bg-border" />
                                         </div>
                                     ) : null}
-                                    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                    <ul className={listClass}>
                                         {partnerStores.map((store) =>
                                             renderStoreCard(
                                                 store,

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 type PreviewLook = {
     card: string;
     image: string;
+    /** Classes for a flat badge; ignored when `corner` is set. */
     badge: string;
     corner?: boolean;
     center?: boolean;
@@ -17,11 +18,14 @@ type PreviewLook = {
     accentBar?: boolean;
 };
 
+const IMAGE_WELL =
+    "bg-linear-to-br from-white to-zinc-100 dark:from-zinc-800 dark:to-zinc-900";
+
 /** Mini copy of the storefront card styles (see `frontend/src/lib/productCardThemes.ts`). */
 const LOOKS: Record<ProductCardTheme, PreviewLook> = {
     classic: {
         card: "rounded-lg border border-border bg-card",
-        image: "bg-white dark:bg-muted",
+        image: IMAGE_WELL,
         badge: "",
         corner: true,
         title: "font-medium",
@@ -29,34 +33,34 @@ const LOOKS: Record<ProductCardTheme, PreviewLook> = {
         buyBtn: "rounded-lg bg-primary text-primary-foreground",
     },
     minimal: {
-        card: "rounded-none border border-transparent bg-transparent",
-        image: "bg-white dark:bg-muted",
+        card: "rounded-none border border-border/60 bg-card",
+        image: IMAGE_WELL,
         badge: "left-2 top-2 rounded-sm border border-primary bg-card/90 px-1.5 py-0.5 text-primary",
         title: "font-normal",
         cartBtn: "rounded-none border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-none bg-primary text-primary-foreground",
     },
     elevated: {
-        card: "rounded-2xl border border-transparent bg-card shadow-[0_4px_18px_-6px_rgba(0,0,0,0.25)]",
-        image: "bg-white dark:bg-muted",
-        badge: "left-2 top-2 rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground",
+        card: "rounded-2xl border border-border/40 bg-card shadow-[0_10px_28px_-10px_rgba(0,0,0,0.35)]",
+        image: IMAGE_WELL,
+        badge: "left-2.5 top-2.5 rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground",
         title: "font-semibold",
         cartBtn: "rounded-lg border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-lg bg-primary text-primary-foreground",
     },
     soft: {
-        card: "rounded-3xl border border-primary/20 bg-primary/5",
-        image: "bg-white dark:bg-muted",
-        badge: "left-2 top-2 rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground",
+        card: "rounded-3xl border border-primary/25 bg-primary/8",
+        image: IMAGE_WELL,
+        badge: "left-3 top-3 rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground",
         center: true,
         title: "font-medium",
         cartBtn: "rounded-full border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-full bg-primary text-primary-foreground",
     },
     bold: {
-        card: "rounded-none border border-foreground bg-card",
+        card: "rounded-none border border-foreground/70 bg-card",
         image: "bg-muted",
-        badge: "left-0 top-1 bg-foreground px-2.5 py-1 tracking-widest text-background",
+        badge: "left-0 top-1.5 bg-foreground px-2.5 py-1 tracking-widest text-background",
         title: "font-bold uppercase tracking-wide",
         cartBtn: "rounded-none border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-none bg-primary text-primary-foreground",
@@ -69,20 +73,20 @@ function ThemePreviewCard({ theme }: { theme: ProductCardTheme }) {
     return (
         <div
             aria-hidden="true"
-            className={cn("relative flex flex-col overflow-hidden text-[11px]", look.card)}
+            className={cn("relative flex w-full flex-col overflow-hidden", look.card)}
         >
             {look.accentBar ? (
                 <span className="absolute inset-x-0 top-0 z-10 h-1 bg-primary" />
             ) : null}
             <div
                 className={cn(
-                    "relative flex aspect-5/3 items-center justify-center",
+                    "relative flex aspect-5/4 items-center justify-center",
                     look.image,
                 )}
             >
                 {look.corner ? (
-                    <span className="absolute left-0 top-0 z-10 size-12 overflow-hidden">
-                        <span className="absolute -left-5 top-2 w-[4.5rem] -rotate-45 bg-primary py-px text-center text-[8px] font-bold uppercase tracking-wider text-primary-foreground">
+                    <span className="absolute left-0 top-0 z-10 size-14 overflow-hidden">
+                        <span className="absolute -left-6 top-3 w-20 -rotate-45 bg-primary py-0.5 text-center text-[9px] font-bold uppercase tracking-wider text-primary-foreground shadow-sm">
                             New
                         </span>
                     </span>
@@ -96,35 +100,52 @@ function ThemePreviewCard({ theme }: { theme: ProductCardTheme }) {
                         New
                     </span>
                 )}
-                <Smartphone className="size-9 text-muted-foreground/50" strokeWidth={1.25} />
+                <span className="flex size-14 items-center justify-center rounded-full bg-foreground/5">
+                    <Smartphone
+                        className="size-7 text-muted-foreground/70"
+                        strokeWidth={1.25}
+                    />
+                </span>
             </div>
             <div
                 className={cn(
-                    "flex flex-col gap-1 px-3 pb-3 pt-2",
+                    "flex flex-col gap-1.5 px-3 pb-3 pt-2.5",
                     look.center && "items-center text-center",
                 )}
             >
                 <span className="flex items-center gap-0.5 text-[#FF8A00]">
                     {[0, 1, 2, 3].map((i) => (
-                        <Star key={i} className="size-2.5 fill-current" strokeWidth={1.5} />
+                        <Star key={i} className="size-3 fill-current" strokeWidth={1.5} />
                     ))}
-                    <Star className="size-2.5" strokeWidth={1.5} />
+                    <Star className="size-3" strokeWidth={1.5} />
                 </span>
-                <span className={cn("line-clamp-1 text-foreground", look.title)}>
+                <span
+                    className={cn(
+                        "line-clamp-1 text-[12px] leading-snug text-foreground",
+                        look.title,
+                    )}
+                >
                     Apple iPhone 14 Pro Max
                 </span>
-                <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-                    <span className="font-semibold text-primary">BDT 119,880</span>
-                    <del className="text-[9px] text-muted-foreground">BDT 131,880</del>
-                    <span className="rounded-sm bg-destructive/10 px-1 text-[9px] font-semibold text-destructive">
+                <span
+                    className={cn(
+                        "flex flex-wrap items-baseline gap-x-1.5 tabular-nums",
+                        look.center && "justify-center",
+                    )}
+                >
+                    <span className="text-[13px] font-semibold text-primary">
+                        BDT 119,880
+                    </span>
+                    <del className="text-[10px] text-muted-foreground">BDT 131,880</del>
+                    <span className="rounded-sm bg-destructive/10 px-1 text-[10px] font-semibold text-destructive">
                         -9%
                     </span>
                 </span>
-                <span className="mt-1 grid w-full grid-cols-2 gap-1.5 text-[10px] font-semibold">
-                    <span className={cn("flex h-6 items-center justify-center", look.cartBtn)}>
+                <span className="mt-1 grid w-full grid-cols-2 gap-1.5 text-[10.5px] font-semibold">
+                    <span className={cn("flex h-7 items-center justify-center", look.cartBtn)}>
                         Add to Cart
                     </span>
-                    <span className={cn("flex h-6 items-center justify-center", look.buyBtn)}>
+                    <span className={cn("flex h-7 items-center justify-center", look.buyBtn)}>
                         Buy Now
                     </span>
                 </span>
@@ -147,7 +168,7 @@ export function ProductCardThemePicker({
         <div
             role="radiogroup"
             aria-label="Product card theme"
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]"
         >
             {PRODUCT_CARD_THEME_OPTIONS.map((option) => {
                 const selected = option.value === value;
@@ -160,38 +181,42 @@ export function ProductCardThemePicker({
                         disabled={disabled}
                         onClick={() => onChange(option.value)}
                         className={cn(
-                            "group relative flex flex-col gap-3 rounded-xl border bg-background p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                            "group flex flex-col overflow-hidden rounded-xl border bg-card text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                             selected
-                                ? "border-primary ring-2 ring-primary/30"
-                                : "border-border hover:border-primary/50",
+                                ? "border-primary shadow-sm ring-2 ring-primary/25"
+                                : "border-border hover:border-primary/50 hover:shadow-sm",
                         )}
                     >
-                        <ThemePreviewCard theme={option.value} />
-                        <span className="flex items-start justify-between gap-2">
-                            <span className="min-w-0">
-                                <span className="block text-sm font-semibold text-foreground">
-                                    {option.label}
-                                </span>
-                                <span className="mt-0.5 block text-xs text-muted-foreground">
-                                    {option.description}
-                                </span>
+                        <span className="relative block bg-muted/50 p-4">
+                            <span className="mx-auto block max-w-[13.5rem]">
+                                <ThemePreviewCard theme={option.value} />
                             </span>
                             <span
                                 className={cn(
-                                    "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                                    "absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full border transition-colors",
                                     selected
                                         ? "border-primary bg-primary text-primary-foreground"
-                                        : "border-border text-transparent",
+                                        : "border-border bg-card text-transparent group-hover:border-primary/50",
                                 )}
                             >
                                 <Check className="size-3" strokeWidth={3} />
                             </span>
                         </span>
-                        {selected ? (
-                            <span className="absolute right-5 top-5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-sm">
-                                Selected
+                        <span className="flex flex-1 flex-col gap-1 border-t border-border/70 px-4 py-3">
+                            <span className="flex items-center gap-2">
+                                <span className="text-sm font-semibold text-foreground">
+                                    {option.label}
+                                </span>
+                                {selected ? (
+                                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                                        Selected
+                                    </span>
+                                ) : null}
                             </span>
-                        ) : null}
+                            <span className="text-xs leading-relaxed text-muted-foreground">
+                                {option.description}
+                            </span>
+                        </span>
                     </button>
                 );
             })}
