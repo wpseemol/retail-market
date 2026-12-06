@@ -1,4 +1,5 @@
-import { LayoutGrid, Palette } from "lucide-react";
+import { BadgeDollarSign, LayoutGrid, Palette } from "lucide-react";
+import { PriceFormatPicker } from "@/components/settings/PriceFormatPicker";
 import { ProductCardThemePicker } from "@/components/settings/ProductCardThemePicker";
 import {
     SHOP_FACET_VISIBLE_OPTIONS,
@@ -134,6 +135,7 @@ function LabelInput({
 export function ShopSettingsPage() {
     const { form } = useSiteSettings();
     const paginationMode = form.watch("shop_pagination_mode");
+    const cardPriceFormat = form.watch("shop_card_price_format");
 
     return (
         <GeneralSettingsForm>
@@ -290,6 +292,7 @@ export function ShopSettingsPage() {
                                 <ProductCardThemePicker
                                     value={field.value}
                                     disabled={form.formState.isSubmitting}
+                                    priceFormat={cardPriceFormat}
                                     onChange={(next) =>
                                         form.setValue("shop_card_theme", next, {
                                             shouldDirty: true,
@@ -307,6 +310,70 @@ export function ShopSettingsPage() {
                         </FormItem>
                     )}
                 />
+            </SettingsSection>
+
+            <SettingsSection
+                title="Price format"
+                description="How prices are written on the storefront. Pick one look for product cards and, separately, one for the single product page. Cart, checkout and orders keep the standard “BDT 1,234” look."
+                icon={BadgeDollarSign}
+            >
+                <div className="grid gap-6">
+                    <FormField
+                        control={form.control}
+                        name="shop_card_price_format"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Product cards</FormLabel>
+                                <FormControl>
+                                    <PriceFormatPicker
+                                        label="Price format on product cards"
+                                        value={field.value}
+                                        disabled={form.formState.isSubmitting}
+                                        onChange={(next) =>
+                                            form.setValue("shop_card_price_format", next, {
+                                                shouldDirty: true,
+                                                shouldTouch: true,
+                                                shouldValidate: true,
+                                            })
+                                        }
+                                    />
+                                </FormControl>
+                                <FormDescription>
+                                    Shop grid and list, home sections, deals, wishlist and store pages.
+                                </FormDescription>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="shop_page_price_format"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Single product page</FormLabel>
+                                <FormControl>
+                                    <PriceFormatPicker
+                                        large
+                                        label="Price format on the product page"
+                                        value={field.value}
+                                        disabled={form.formState.isSubmitting}
+                                        onChange={(next) =>
+                                            form.setValue("shop_page_price_format", next, {
+                                                shouldDirty: true,
+                                                shouldTouch: true,
+                                                shouldValidate: true,
+                                            })
+                                        }
+                                    />
+                                </FormControl>
+                                <FormDescription>
+                                    The main price at the top of a product page and in quick view.
+                                </FormDescription>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </div>
             </SettingsSection>
         </GeneralSettingsForm>
     );

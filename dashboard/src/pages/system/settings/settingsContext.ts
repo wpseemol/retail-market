@@ -1,6 +1,7 @@
 import { useOutletContext } from "react-router-dom";
 import type { UseFormReturn } from "react-hook-form";
 import { normalizeProductCardTheme } from "@/lib/productCardThemes";
+import { normalizePriceFormat } from "@/lib/priceFormats";
 import type {
     SiteSettingsApiResponse,
     SiteSettingsFormValues,
@@ -55,6 +56,8 @@ export function toSiteSettingsFormValues(
         shop_see_all_label: s.shop_see_all_label ?? "See all",
         shop_show_less_label: s.shop_show_less_label ?? "Show less",
         shop_card_theme: normalizeProductCardTheme(s.shop_card_theme),
+        shop_card_price_format: normalizePriceFormat(s.shop_card_price_format),
+        shop_page_price_format: normalizePriceFormat(s.shop_page_price_format),
     };
 }
 
@@ -86,4 +89,6 @@ export const EMPTY_SITE_SETTINGS_FORM: SiteSettingsFormValues = {
     shop_see_all_label: "See all",
     shop_show_less_label: "Show less",
     shop_card_theme: "classic",
+    shop_card_price_format: "code",
+    shop_page_price_format: "code",
 };

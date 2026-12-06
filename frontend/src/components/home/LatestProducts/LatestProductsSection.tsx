@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatPrice } from "@/lib/money";
+import { useFormatPrice } from "@/components/providers/PriceFormatProvider";
 import LatestItemsSidebar from "./LatestItemsSidebar";
 import BottomBanners from "./BottomBanners";
 
@@ -275,6 +275,7 @@ function StarRating({ rating }: { rating: number }) {
 export default function LatestProductsSection(_props: {
     content?: import("@/lib/homeBlockDefaults").LatestProductsContent;
 } = {}) {
+    const formatPrice = useFormatPrice("card");
     const [activeTab, setActiveTab] = useState<TabOption>("New Arrivals");
     const [tabDir, setTabDir] = useState<1 | -1>(1);
     const [paused, setPaused] = useState(false);

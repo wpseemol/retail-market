@@ -166,6 +166,8 @@ export const updateSiteSettingsSchema = z.object({
   shop_see_all_label: withSafeInput(z.string().trim().min(1).max(40)).optional(),
   shop_show_less_label: withSafeInput(z.string().trim().min(1).max(40)).optional(),
   shop_card_theme: z.enum(["classic", "minimal", "elevated", "soft", "bold"]).optional(),
+  shop_card_price_format: z.enum(["code", "tk", "symbol_after", "symbol_before"]).optional(),
+  shop_page_price_format: z.enum(["code", "tk", "symbol_after", "symbol_before"]).optional(),
 
   topbar_email: z
     .union([withSafeInput(z.string().trim().max(160)), z.literal(""), z.null()])

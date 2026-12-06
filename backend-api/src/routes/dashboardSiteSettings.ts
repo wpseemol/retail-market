@@ -41,6 +41,7 @@ import {
 import {
   ensureSiteSettings,
   normalizeCardTheme,
+  normalizePriceFormat,
   siteSettingsMediaInclude,
   toPublicSiteSettings,
 } from "./publicSiteSettings.js";
@@ -110,6 +111,8 @@ async function toDashboardSettings(
     shop_see_all_label: row.shop_see_all_label,
     shop_show_less_label: row.shop_show_less_label,
     shop_card_theme: normalizeCardTheme(row.shop_card_theme),
+    shop_card_price_format: normalizePriceFormat(row.shop_card_price_format),
+    shop_page_price_format: normalizePriceFormat(row.shop_page_price_format),
     topbar_email: row.topbar_email,
     topbar_phone: row.topbar_phone,
     footer_blurb: row.footer_blurb,
@@ -542,6 +545,9 @@ dashboardSiteSettingsRouter.patch("/", async (req, res) => {
       data.shop_card_theme,
     );
   }
+  for (const key of ["shop_card_price_format", "shop_page_price_format"] as const) {
+    if (data[key] !== undefined) trackChange(changes, key, before[key], data[key]);
+  }
 
   const row = await prisma.siteSettings.update({
     where: { id: 1 },
@@ -596,6 +602,12 @@ dashboardSiteSettingsRouter.patch("/", async (req, res) => {
         : {}),
       ...(data.shop_card_theme !== undefined
         ? { shop_card_theme: data.shop_card_theme }
+        : {}),
+      ...(data.shop_card_price_format !== undefined
+        ? { shop_card_price_format: data.shop_card_price_format }
+        : {}),
+      ...(data.shop_page_price_format !== undefined
+        ? { shop_page_price_format: data.shop_page_price_format }
         : {}),
     },
     include: siteSettingsMediaInclude,

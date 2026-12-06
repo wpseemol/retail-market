@@ -1068,6 +1068,10 @@ model SiteSettings {
   shop_show_less_label    String @default("Show less") @db.VarChar(40)
   /// Storefront product card look: classic | minimal | elevated | soft | bold.
   shop_card_theme         String @default("classic") @db.VarChar(24)
+  /// Price look on product cards: code | tk | symbol_after | symbol_before.
+  shop_card_price_format  String @default("code") @db.VarChar(16)
+  /// Price look on the single product page (same four values).
+  shop_page_price_format  String @default("code") @db.VarChar(16)
 
   /// Delivery charge (BDT) for products without their own shipping fee.
   shipping_default_fee     Decimal  @default(60) @db.Decimal(12, 2)

@@ -260,6 +260,7 @@ export default function QuickViewModal({
                             price={product.priceMin}
                             comparePrice={product.comparePrice}
                             size="lg"
+                            surface="page"
                             priceClassName="sm:text-5.5"
                         />
 

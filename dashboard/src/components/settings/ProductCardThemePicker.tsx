@@ -3,6 +3,7 @@ import {
     PRODUCT_CARD_THEME_OPTIONS,
     type ProductCardTheme,
 } from "@/lib/productCardThemes";
+import { formatPriceAs, type PriceFormat } from "@/lib/priceFormats";
 import { cn } from "@/lib/utils";
 
 type PreviewLook = {
@@ -73,7 +74,13 @@ const LOOKS: Record<ProductCardTheme, PreviewLook> = {
     },
 };
 
-function ThemePreviewCard({ theme }: { theme: ProductCardTheme }) {
+function ThemePreviewCard({
+    theme,
+    priceFormat,
+}: {
+    theme: ProductCardTheme;
+    priceFormat: PriceFormat;
+}) {
     const look = LOOKS[theme];
     return (
         <div
@@ -146,10 +153,10 @@ function ThemePreviewCard({ theme }: { theme: ProductCardTheme }) {
                     )}
                 >
                     <span className="text-[13px] font-semibold text-primary">
-                        BDT 119,880
+                        {formatPriceAs(119880, priceFormat)}
                     </span>
                     <del className="text-[10px] text-muted-foreground">
-                        BDT 131,880
+                        {formatPriceAs(131880, priceFormat)}
                     </del>
                     <span className="rounded-sm bg-destructive/10 px-1 text-[10px] font-semibold text-destructive">
                         -9%
@@ -183,10 +190,13 @@ export function ProductCardThemePicker({
     value,
     onChange,
     disabled,
+    priceFormat = "code",
 }: {
     value: ProductCardTheme;
     onChange: (next: ProductCardTheme) => void;
     disabled?: boolean;
+    /** Previews follow the price format chosen for product cards. */
+    priceFormat?: PriceFormat;
 }) {
     return (
         <div
@@ -213,7 +223,7 @@ export function ProductCardThemePicker({
                     >
                         <span className="relative block bg-muted/50 p-4">
                             <span className="mx-auto block max-w-54">
-                                <ThemePreviewCard theme={option.value} />
+                                <ThemePreviewCard theme={option.value} priceFormat={priceFormat} />
                             </span>
                             <span
                                 className={cn(

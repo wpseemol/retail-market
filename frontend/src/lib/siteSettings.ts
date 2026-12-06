@@ -1,5 +1,6 @@
 import { appKeyHeaders, publicApiUrl } from "@/lib/api";
 import { siteConfig } from "@/config/site";
+import { DEFAULT_PRICE_FORMAT, normalizePriceFormat, type PriceFormat } from "@/lib/money";
 import { withCatalogCache } from "@/lib/rxdb/withCache";
 import {
   DEFAULT_PRODUCT_CARD_THEME,
@@ -78,6 +79,10 @@ export type PublicSiteSettings = {
     show_less_label: string;
     /** Product card look picked by the super admin (Settings → Shop). */
     card_theme: ProductCardTheme;
+    /** Price look on product cards (Settings → Shop). */
+    card_price_format: PriceFormat;
+    /** Price look on the single product page (Settings → Shop). */
+    page_price_format: PriceFormat;
   };
   chrome?: {
     topbar_email: string | null;
@@ -147,6 +152,8 @@ const FALLBACK: PublicSiteSettings = {
     see_all_label: "See all",
     show_less_label: "Show less",
     card_theme: DEFAULT_PRODUCT_CARD_THEME,
+    card_price_format: DEFAULT_PRICE_FORMAT,
+    page_price_format: DEFAULT_PRICE_FORMAT,
   },
   analytics: {
     google_analytics: { enabled: false, id: null },
@@ -191,6 +198,8 @@ function normalizeShopSettings(
         ? shop.show_less_label.trim().slice(0, 40)
         : "Show less",
     card_theme: normalizeProductCardTheme(shop?.card_theme),
+    card_price_format: normalizePriceFormat(shop?.card_price_format),
+    page_price_format: normalizePriceFormat(shop?.page_price_format),
   };
 }
 

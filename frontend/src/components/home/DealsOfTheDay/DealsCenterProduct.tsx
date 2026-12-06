@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatPrice } from "@/lib/money";
+import { useFormatPrice } from "@/components/providers/PriceFormatProvider";
 import {
   DEFAULT_DEALS_OF_DAY,
   type DealsOfDayCenterSlide,
@@ -70,6 +70,7 @@ export default function DealsCenterProduct({
 }: {
   content?: DealsOfDayContent;
 }) {
+  const formatPrice = useFormatPrice("card");
   const slides: DealsOfDayCenterSlide[] =
     content.center_slides?.length
       ? content.center_slides

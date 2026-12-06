@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Price format chosen by the super admin (cards vs product page)
+- `src/lib/money.ts`: `PriceFormat`, `formatPriceAs` (`BDT 82,990` · `Tk 10,800` · `24,999৳` · `৳24,999`), `normalizePriceFormat`.
+- `src/components/providers/PriceFormatProvider.tsx` + `useFormatPrice("card" | "page")`, mounted in `src/app/layout.tsx` from `settings.shop.card_price_format` / `page_price_format` (`src/lib/siteSettings.ts`).
+- `ProductPrice` takes `surface` (default `card`); the product page and quick view use `page`. Home product cards (`LatestProductsSection`, `LatestItemsSidebar`, `DealsCenterProduct`, `DealsRightProduct`) and `ShowcaseProductCard` follow the card format. Cart, checkout, orders, search suggestions and the price slider keep the standard look. Default stays `BDT 82,990`.
+
 ### Security audit: session, redirects, offline cache, proxy and sanitizer
 - `src/lib/safeHtml.ts`: allowlist rebuild of rich HTML (stray `<` / `>` escaped, entity-hidden `javascript:` and `//host` links dropped); the unsafe-input fallback re-escapes text instead of decoding entities into markup.
 - `src/auth.ts`, `src/types/next-auth.d.ts`: the backend access token is no longer on the client-visible session (`/api/auth/session`) (FE-05). `src/lib/sessionToken.ts` adds `readServerSessionToken()`; `src/app/actions/auth.ts` uses it.

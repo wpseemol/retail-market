@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatPrice } from "@/lib/money";
+import { useFormatPrice } from "@/components/providers/PriceFormatProvider";
 
 interface LatestItem {
     id: number;
@@ -127,6 +127,7 @@ const latestProductsPage2: LatestItem[] = [
 const pages = [latestProductsPage1, latestProductsPage2] as const;
 
 export default function LatestItemsSidebar() {
+    const formatPrice = useFormatPrice("card");
     const [page, setPage] = useState(0);
     const [dir, setDir] = useState<1 | -1>(1);
     const [paused, setPaused] = useState(false);

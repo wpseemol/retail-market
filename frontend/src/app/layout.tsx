@@ -29,6 +29,7 @@ import {
 } from "@/config/site";
 import { getSiteSettings } from "@/lib/siteSettings";
 import { ProductCardThemeProvider } from "@/components/providers/ProductCardThemeProvider";
+import { PriceFormatProvider } from "@/components/providers/PriceFormatProvider";
 import { getCategories } from "@/lib/categories";
 import { LocaleProvider } from "@/components/providers/LocaleProvider";
 import { getLocale } from "@/i18n/server";
@@ -254,6 +255,10 @@ export default async function RootLayout({
                         <ProductCardThemeProvider
                             theme={settings.shop.card_theme}
                         >
+                        <PriceFormatProvider
+                            card={settings.shop.card_price_format}
+                            page={settings.shop.page_price_format}
+                        >
                         <StoreProvider
                             siteChrome={chromePayload}
                             authUser={authUser}
@@ -274,6 +279,7 @@ export default async function RootLayout({
                                 <ScrollToTopButton />
                             </AuthSessionProvider>
                         </StoreProvider>
+                        </PriceFormatProvider>
                         </ProductCardThemeProvider>
                     </LocaleProvider>
                 </ThemeProvider>

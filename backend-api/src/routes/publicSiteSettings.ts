@@ -31,6 +31,14 @@ export function normalizeCardTheme(value: unknown): ShopCardTheme {
   return SHOP_CARD_THEMES.includes(value as ShopCardTheme) ? (value as ShopCardTheme) : "classic";
 }
 
+export const SHOP_PRICE_FORMATS = ["code", "tk", "symbol_after", "symbol_before"] as const;
+export type ShopPriceFormat = (typeof SHOP_PRICE_FORMATS)[number];
+
+/** Unknown / legacy values fall back to the original `BDT 82,990` look. */
+export function normalizePriceFormat(value: unknown): ShopPriceFormat {
+  return SHOP_PRICE_FORMATS.includes(value as ShopPriceFormat) ? (value as ShopPriceFormat) : "code";
+}
+
 const DEFAULTS = {
   site_name: "Niyenin",
   site_title: "Niyenin Retail Market | Electronics & Gadgets Online",
@@ -47,6 +55,8 @@ const DEFAULTS = {
   shop_see_all_label: "See all",
   shop_show_less_label: "Show less",
   shop_card_theme: "classic",
+  shop_card_price_format: "code",
+  shop_page_price_format: "code",
   topbar_email: "retailmarket@gmail.com",
   topbar_phone: "+1(213)628-3034",
   footer_blurb:
@@ -134,6 +144,8 @@ export function toPublicSiteSettings(
       see_all_label: row.shop_see_all_label,
       show_less_label: row.shop_show_less_label,
       card_theme: normalizeCardTheme(row.shop_card_theme),
+      card_price_format: normalizePriceFormat(row.shop_card_price_format),
+      page_price_format: normalizePriceFormat(row.shop_page_price_format),
     },
     shipping: {
       default_fee: Number(row.shipping_default_fee),

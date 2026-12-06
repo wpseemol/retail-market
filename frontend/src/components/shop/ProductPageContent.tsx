@@ -433,6 +433,7 @@ export default function ProductPageContent({
                                     price={product.priceMin}
                                     comparePrice={product.comparePrice}
                                     size="lg"
+                                    surface="page"
                                 />
                                 <span
                                     className={`text-[13px] font-medium ${

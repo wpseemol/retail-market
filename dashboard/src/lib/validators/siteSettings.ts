@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { findUnsafeInputReason, validateSafeImageFile, withSafeInput } from "./safeInput";
 import { PRODUCT_CARD_THEMES, type ProductCardTheme } from "@/lib/productCardThemes";
+import { PRICE_FORMATS, type PriceFormat } from "@/lib/priceFormats";
 
 export const OG_IMAGE_MAX_BYTES = 1 * 1024 * 1024;
 
@@ -104,6 +105,8 @@ export const siteSettingsFormSchema = z.object({
     z.string().trim().min(1, "Show less label is required").max(40),
   ),
   shop_card_theme: z.enum(PRODUCT_CARD_THEMES),
+  shop_card_price_format: z.enum(PRICE_FORMATS),
+  shop_page_price_format: z.enum(PRICE_FORMATS),
 });
 
 export type SiteSettingsFormValues = z.infer<typeof siteSettingsFormSchema>;
@@ -164,6 +167,8 @@ export type SiteSettingsApiResponse = {
     shop_see_all_label: string;
     shop_show_less_label: string;
     shop_card_theme: ProductCardTheme;
+    shop_card_price_format: PriceFormat;
+    shop_page_price_format: PriceFormat;
     og_image_id: string | null;
     favicon_id: string | null;
     login_logo_id: string | null;

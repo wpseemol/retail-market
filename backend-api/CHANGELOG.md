@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Settings → Shop: price format for product cards and the product page
+- `prisma/schema.prisma` + migration `20261206210000_shop_price_formats`: `site_settings.shop_card_price_format` and `shop_page_price_format` (`code` | `tk` | `symbol_after` | `symbol_before`, default `code`).
+- `src/validators/siteSettings.ts`, `src/routes/dashboardSiteSettings.ts` (read, save, history), `src/routes/publicSiteSettings.ts` (`shop.card_price_format` / `shop.page_price_format`, `normalizePriceFormat` falls back to `code`).
+- `API.md`: documented both fields.
+
 ### Security audit: fixes across auth, sessions, uploads, orders and reviews
 - `src/routes/dashboardKyc.ts`: `POST /reveal` treated the password check's result object as always "ok", so any password revealed the KYC provider secrets. Now returns the guard's status/body on failure.
 - `src/lib/richHtml.ts`: rich HTML is rebuilt from an allowlist tokenizer (tags + attributes), stray `<` / `>` escaped, entity-hidden `javascript:` and `//host` / `/\host` links rejected (BE-09).

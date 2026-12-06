@@ -2,7 +2,8 @@
 
 import { useI18n } from "@/components/providers/LocaleProvider";
 import { format } from "@/i18n/config";
-import { discountPercent, formatPrice } from "@/lib/money";
+import { useFormatPrice, type PriceSurface } from "@/components/providers/PriceFormatProvider";
+import { discountPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 type PriceSize = "xs" | "sm" | "md" | "lg";
@@ -37,6 +38,8 @@ type ProductPriceProps = {
   /** Original price before the offer. Only shown (struck through) when higher than `price`. */
   comparePrice?: number | null;
   size?: PriceSize;
+  /** Which super-admin format applies: product `card` (default) or the single product `page`. */
+  surface?: PriceSurface;
   /** Show the “-12%” chip next to the old price. */
   showPercent?: boolean;
   align?: "start" | "center";
@@ -53,12 +56,14 @@ export default function ProductPrice({
   price,
   comparePrice,
   size = "md",
+  surface = "card",
   showPercent = true,
   align = "start",
   className,
   priceClassName,
 }: ProductPriceProps) {
   const { t } = useI18n();
+  const formatPrice = useFormatPrice(surface);
   const onSale = comparePrice != null && comparePrice > price;
   const percent = onSale ? discountPercent(price, comparePrice) : 0;
   const s = SIZES[size];

@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { discountPercent, formatPrice } from "@/lib/money";
+import { useFormatPrice } from "@/components/providers/PriceFormatProvider";
+import { discountPercent } from "@/lib/money";
 import type { StorefrontProduct } from "@/lib/stores";
 
 export function ShowcaseProductCard({
@@ -12,6 +15,7 @@ export function ShowcaseProductCard({
     t: Dictionary["showcase"];
     hideBrand?: boolean;
 }) {
+    const formatPrice = useFormatPrice("card");
     const hasCompare = product.compare_at_price != null && product.compare_at_price > product.price;
     const banned = Boolean(product.brand_banned);
     const meta = [hideBrand ? null : product.brand_name, product.category?.name].filter(Boolean).join(" · ");
