@@ -246,9 +246,7 @@ export default function HeroMainSlider({
 
   return (
     <article
-      className={`lg:col-span-8 relative flex flex-col overflow-hidden rounded-2xl bg-bg-surface border border-border-default min-h-90 sm:min-h-105 touch-pan-y select-none ${
-        multi ? "hero-cursor" : ""
-      }`}
+      className="hero-cursor lg:col-span-8 relative flex flex-col overflow-hidden rounded-2xl bg-bg-surface border border-border-default min-h-90 sm:min-h-105 touch-pan-y select-none"
       style={cursorStyle}
       aria-roledescription="carousel"
       aria-label="Featured promotions"
