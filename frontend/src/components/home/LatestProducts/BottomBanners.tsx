@@ -72,7 +72,7 @@ export default function BottomBanners() {
 
                 {/* 25% Rosette Badge */}
                 <div
-                    className="absolute right-[8.5rem] sm:right-[11rem] top-1/2 -translate-y-1/2 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-brand-primary text-white flex flex-col items-center justify-center text-center shadow-md z-20"
+                    className="absolute right-34 sm:right-44 top-1/2 -translate-y-1/2 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-brand-primary text-white flex flex-col items-center justify-center text-center shadow-md z-20"
                     aria-label="25 percent offer"
                 >
                     <span className="text-[11px] sm:text-xs font-black leading-none">

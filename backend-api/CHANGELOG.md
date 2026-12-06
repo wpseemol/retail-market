@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: product line with link, customer avatar preset
+
+- `src/routes/storeChat.ts`: starting a chat from a product page now also saves `About this product: <name>` + the storefront product URL (`FRONTEND_URL/shop/<slug>`) before the shopper's message when the product is new to the chat.
+- `src/lib/storeChat.ts`: `postChatMessage` accepts `contextBody` (saved + pushed first, one unread / one notification); `chat.customer` now includes `avatar_preset` (shoppers with a built-in avatar had no image in the dashboard).
+- `API.md`: documented both.
+
 ### Chat: super admin and admin can see and answer every chat
 
 - `src/lib/storeChat.ts`: new `ChatScope` kind `all` (super admin / admin), `isChatOversight`, `resolveChatAccess(…, role)` now returns `member`; `toPublicChat` adds `oversight` (and reports `unread: 0` for chats the viewer only oversees). Message / read events go to `chatRecipientIds` (team + oversight staff).

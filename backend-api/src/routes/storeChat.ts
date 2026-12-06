@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { env } from "../lib/env.js";
 import { prisma } from "../lib/prisma.js";
 import { rateLimit } from "../lib/rateLimit.js";
 import { recordHeartbeat, signChatTicket, storePresence, CHAT_WS_PATH } from "../lib/chatSocket.js";
@@ -234,7 +235,7 @@ storeChatRouter.post(
     const product = product_id
       ? await prisma.product.findFirst({
           where: { id: BigInt(product_id), status: "active", deleted_at: null },
-          select: { id: true, vendor: { select: { id: true, slug: true, shop_name: true, status: true, deleted_at: true } } },
+          select: { id: true, name: true, slug: true, vendor: { select: { id: true, slug: true, shop_name: true, status: true, deleted_at: true } } },
         })
       : null;
     if (product_id && !product) {
@@ -279,9 +280,17 @@ storeChatRouter.post(
           data: { vendor_id: store ? store.id : null, customer_id: customerId, ...productData },
         });
 
+    // A product question starts with a line naming the product and linking to its storefront page,
+    // so the team sees exactly what it is about even after the chat moves on to another product.
+    const newProduct = product && (!existing || existing.product_id !== product.id);
+    const contextBody = newProduct
+      ? `About this product: ${product.name}\n${env.frontendUrl}/shop/${product.slug}`
+      : undefined;
+
     const user = req.auth!.user;
     const message = await postChatMessage({
       chat,
+      contextBody,
       side: "customer",
       senderId: req.auth!.userId,
       body: parsed.data.message,

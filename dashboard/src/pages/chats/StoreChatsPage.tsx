@@ -2,24 +2,45 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Eye, Loader2, MessageCircle, Package, RefreshCw, SendHorizontal, Store } from "lucide-react";
+import {
+    ArrowLeft,
+    ExternalLink,
+    Eye,
+    Loader2,
+    MessageCircle,
+    Package,
+    RefreshCw,
+    SendHorizontal,
+    Store,
+} from "lucide-react";
 import { useAuthStore } from "@/store/auth";
 import { toast } from "sonner";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
-  CHAT_MESSAGE_MAX,
-  formatChatTime,
-  type ChatEvent,
-  type ChatMessage,
-  type StoreChat,
+    CHAT_MESSAGE_MAX,
+    formatChatTime,
+    productPageUrl,
+    type ChatEvent,
+    type ChatMessage,
+    type StoreChat,
 } from "@/lib/storeChat";
-import { storeChatReplySchema, type StoreChatReplyValues } from "@/lib/validators/storeChat";
+import {
+    storeChatReplySchema,
+    type StoreChatReplyValues,
+} from "@/lib/validators/storeChat";
 import { useStoreChatSocket } from "@/hooks/use-store-chat-socket";
+import { AvatarPresetSvg, isAvatarPresetId } from "@/lib/avatarPresets";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { PageHeader } from "@/components/dashboard/page-shell";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormMessage,
+} from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -32,452 +53,694 @@ const TYPING_SEND_MS = 2_500;
 type ThreadResponse = { chat: StoreChat; messages: ChatMessage[] };
 
 function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((p) => p[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+    return name
+        .split(/\s+/)
+        .map((p) => p[0] ?? "")
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
 }
 
-function CustomerAvatar({ chat, className }: { chat: StoreChat; className?: string }) {
-  return (
-    <Avatar className={className}>
-      {chat.customer.avatar?.path ? <AvatarImage src={chat.customer.avatar.path} alt="" /> : null}
-      <AvatarFallback>{initials(chat.customer.name) || "?"}</AvatarFallback>
-    </Avatar>
-  );
+function CustomerAvatar({
+    chat,
+    className,
+}: {
+    chat: StoreChat;
+    className?: string;
+}) {
+    const preset = chat.customer.avatar_preset;
+    return (
+        <Avatar className={className}>
+            {chat.customer.avatar?.path ? (
+                <AvatarImage src={chat.customer.avatar.path} alt="" />
+            ) : null}
+            {!chat.customer.avatar?.path &&
+            preset &&
+            isAvatarPresetId(preset) ? (
+                <AvatarPresetSvg id={preset} className="size-full" />
+            ) : (
+                <AvatarFallback>
+                    {initials(chat.customer.name) || "?"}
+                </AvatarFallback>
+            )}
+        </Avatar>
+    );
+}
+
+const URL_PATTERN = /(https?:\/\/[^\s<>"']+)/g;
+
+/** Message text with plain http(s) links made clickable (everything else stays text). */
+function MessageText({ text, onDark }: { text: string; onDark: boolean }) {
+    return (
+        <>
+            {text.split(URL_PATTERN).map((part, i) =>
+                i % 2 === 1 ? (
+                    <a
+                        key={i}
+                        href={part}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                            "break-all underline underline-offset-2",
+                            onDark ? "text-white" : "text-brand-primary",
+                        )}
+                    >
+                        {part}
+                    </a>
+                ) : (
+                    part
+                ),
+            )}
+        </>
+    );
 }
 
 /** Store owners / helpers answer shoppers here. Live over WebSocket; polls if sockets are blocked. */
 export default function StoreChatsPage() {
-  const [params, setParams] = useSearchParams();
-  const role = useAuthStore((s) => s.user?.role);
-  const isModerator = role === "moderator";
-  const isPlatformStaff = role === "super_admin" || role === "admin";
-  const activeId = params.get("c");
-  const [chats, setChats] = useState<StoreChat[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [typingChat, setTypingChat] = useState<string | null>(null);
-  const typingTimer = useRef<number | undefined>(undefined);
-  const [incoming, setIncoming] = useState<{ chatId: string; message: ChatMessage; nonce: number } | null>(null);
+    const [params, setParams] = useSearchParams();
+    const role = useAuthStore((s) => s.user?.role);
+    const isModerator = role === "moderator";
+    const isPlatformStaff = role === "super_admin" || role === "admin";
+    const activeId = params.get("c");
+    const [chats, setChats] = useState<StoreChat[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [typingChat, setTypingChat] = useState<string | null>(null);
+    const typingTimer = useRef<number | undefined>(undefined);
+    const [incoming, setIncoming] = useState<{
+        chatId: string;
+        message: ChatMessage;
+        nonce: number;
+    } | null>(null);
 
-  const loadList = useCallback(() => {
-    return apiFetch<{ chats: StoreChat[] }>("/api/chat/conversations?as=store", { method: "GET" })
-      .then((data) => {
-        setChats(data.chats);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load customer chats");
-      });
-  }, []);
+    const loadList = useCallback(() => {
+        return apiFetch<{ chats: StoreChat[] }>(
+            "/api/chat/conversations?as=store",
+            { method: "GET" },
+        )
+            .then((data) => {
+                setChats(data.chats);
+                setError(null);
+            })
+            .catch((err: unknown) => {
+                setError(
+                    err instanceof ApiError
+                        ? err.message
+                        : "Could not load customer chats",
+                );
+            });
+    }, []);
 
-  useEffect(() => {
-    void loadList();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void loadList();
-    }, LIST_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [loadList]);
-
-  const onEvent = useCallback(
-    (event: ChatEvent) => {
-      if (event.type === "message") {
-        setIncoming({ chatId: event.chat_id, message: event.message, nonce: Date.now() });
+    useEffect(() => {
         void loadList();
-      } else if (event.type === "read") {
-        void loadList();
-      } else if (event.type === "typing" && event.side === "customer") {
-        setTypingChat(event.chat_id);
-        window.clearTimeout(typingTimer.current);
-        typingTimer.current = window.setTimeout(() => setTypingChat(null), TYPING_SHOW_MS);
-      }
-    },
-    [loadList],
-  );
-  const { status, send } = useStoreChatSocket(onEvent);
+        const timer = window.setInterval(() => {
+            if (!document.hidden) void loadList();
+        }, LIST_POLL_MS);
+        return () => window.clearInterval(timer);
+    }, [loadList]);
 
-  useEffect(() => () => window.clearTimeout(typingTimer.current), []);
+    const onEvent = useCallback(
+        (event: ChatEvent) => {
+            if (event.type === "message") {
+                setIncoming({
+                    chatId: event.chat_id,
+                    message: event.message,
+                    nonce: Date.now(),
+                });
+                void loadList();
+            } else if (event.type === "read") {
+                void loadList();
+            } else if (event.type === "typing" && event.side === "customer") {
+                setTypingChat(event.chat_id);
+                window.clearTimeout(typingTimer.current);
+                typingTimer.current = window.setTimeout(
+                    () => setTypingChat(null),
+                    TYPING_SHOW_MS,
+                );
+            }
+        },
+        [loadList],
+    );
+    const { status, send } = useStoreChatSocket(onEvent);
 
-  const markedRead = useStableCallback(() => void loadList());
+    useEffect(() => () => window.clearTimeout(typingTimer.current), []);
 
-  async function refresh() {
-    setRefreshing(true);
-    await loadList();
-    setRefreshing(false);
-  }
+    const markedRead = useStableCallback(() => void loadList());
 
-  const active = chats?.find((c) => c.id === activeId) ?? null;
+    async function refresh() {
+        setRefreshing(true);
+        await loadList();
+        setRefreshing(false);
+    }
 
-  return (
-    <div className="flex flex-col gap-5">
-      <PageHeader
-        title="Customer chats"
-        description={
-          isModerator
-            ? "Customers who start a chat without picking a product land here. You show as online to them while this dashboard is open."
-            : isPlatformStaff
-              ? "Every conversation between shoppers and stores — product questions, store chats and support. You can read and answer them all; a reply shows to the shopper as the store's reply."
-              : "Shoppers who message your store or ask about your products appear here. You show as online to them while this dashboard is open."
-        }
-        actions={
-          <>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-                status === "live"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                  : "border-border bg-muted text-muted-foreground",
-              )}
-              role="status"
-            >
-              <span className={cn("size-2 rounded-full", status === "live" ? "bg-emerald-500" : "bg-muted-foreground/50")} />
-              {status === "live" ? "You are online" : status === "polling" ? "Online (fallback mode)" : "Connecting…"}
-            </span>
-            <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={refreshing} className="gap-1.5">
-              <RefreshCw className={refreshing ? "size-4 animate-spin" : "size-4"} /> Refresh
-            </Button>
-          </>
-        }
-      />
+    const active = chats?.find((c) => c.id === activeId) ?? null;
 
-      <div className="grid min-h-[60vh] gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside
-          className={cn(
-            "overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm",
-            activeId && "hidden lg:block",
-          )}
-          aria-label="Conversations"
-        >
-          {chats === null && !error ? (
-            <div className="flex flex-col gap-2 p-3">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-16 w-full" />
-              ))}
-            </div>
-          ) : error && !chats ? (
-            <p className="p-5 text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          ) : chats && chats.length > 0 ? (
-            <ul className="m-0 flex max-h-[70vh] list-none flex-col overflow-y-auto p-0">
-              {chats.map((chat) => (
-                <li key={chat.id}>
-                  <button
-                    type="button"
-                    onClick={() => setParams({ c: chat.id })}
-                    className={cn(
-                      "flex w-full cursor-pointer items-center gap-3 border-b border-border/60 px-3.5 py-3 text-left transition-colors hover:bg-muted/60",
-                      chat.id === activeId && "bg-muted",
-                    )}
-                  >
-                    <CustomerAvatar chat={chat} className="size-10" />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className={cn("truncate text-sm", chat.unread > 0 ? "font-semibold" : "font-medium")}>
-                          {chat.customer.name}
+    return (
+        <div className="flex flex-col gap-5">
+            <PageHeader
+                title="Customer chats"
+                description={
+                    isModerator
+                        ? "Customers who start a chat without picking a product land here. You show as online to them while this dashboard is open."
+                        : isPlatformStaff
+                          ? "Every conversation between shoppers and stores — product questions, store chats and support. You can read and answer them all; a reply shows to the shopper as the store's reply."
+                          : "Shoppers who message your store or ask about your products appear here. You show as online to them while this dashboard is open."
+                }
+                actions={
+                    <>
+                        <span
+                            className={cn(
+                                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
+                                status === "live"
+                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                    : "border-border bg-muted text-muted-foreground",
+                            )}
+                            role="status"
+                        >
+                            <span
+                                className={cn(
+                                    "size-2 rounded-full",
+                                    status === "live"
+                                        ? "bg-emerald-500"
+                                        : "bg-muted-foreground/50",
+                                )}
+                            />
+                            {status === "live"
+                                ? "You are online"
+                                : status === "polling"
+                                  ? "Online (fallback mode)"
+                                  : "Connecting…"}
                         </span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{formatChatTime(chat.last_message_at)}</span>
-                      </span>
-                      {isPlatformStaff ? (
-                        <span className="flex items-center gap-1 truncate text-[11px] text-brand-primary">
-                          {chat.product ? <Package className="size-3 shrink-0" aria-hidden /> : <Store className="size-3 shrink-0" aria-hidden />}
-                          <span className="truncate">{chat.product ? chat.product.name : chat.store.name}</span>
-                        </span>
-                      ) : null}
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs text-muted-foreground">
-                          {typingChat === chat.id ? "typing…" : (chat.preview ?? "")}
-                        </span>
-                        {chat.unread > 0 ? (
-                          <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-semibold text-white">
-                            {chat.unread}
-                          </span>
-                        ) : null}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-              <MessageCircle className="size-8 text-muted-foreground" aria-hidden />
-              <p className="m-0 text-sm font-medium">No customer chats yet</p>
-              <p className="m-0 text-sm text-muted-foreground">
-                {isModerator
-                  ? "When a customer starts a chat without selecting a product, it shows up here."
-                  : "When a shopper chats from your store page or from one of your product pages, the conversation shows up here."}
-              </p>
-            </div>
-          )}
-        </aside>
-
-        <section
-          className={cn(
-            "min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm",
-            !activeId && "hidden lg:flex lg:items-center lg:justify-center",
-          )}
-        >
-          {activeId ? (
-            <ChatThread
-              key={activeId}
-              chatId={activeId}
-              summary={active}
-              socketLive={status === "live"}
-              typing={typingChat === activeId}
-              incoming={incoming && incoming.chatId === activeId ? incoming : null}
-              sendFrame={send}
-              onBack={() => setParams({})}
-              onRead={markedRead}
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void refresh()}
+                            disabled={refreshing}
+                            className="gap-1.5"
+                        >
+                            <RefreshCw
+                                className={
+                                    refreshing
+                                        ? "size-4 animate-spin"
+                                        : "size-4"
+                                }
+                            />{" "}
+                            Refresh
+                        </Button>
+                    </>
+                }
             />
-          ) : (
-            <p className="m-0 px-6 py-16 text-center text-sm text-muted-foreground">Select a conversation to reply.</p>
-          )}
-        </section>
-      </div>
-    </div>
-  );
+
+            <div className="grid min-h-[60vh] gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+                <aside
+                    className={cn(
+                        "overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm",
+                        activeId && "hidden lg:block",
+                    )}
+                    aria-label="Conversations"
+                >
+                    {chats === null && !error ? (
+                        <div className="flex flex-col gap-2 p-3">
+                            {[0, 1, 2, 3].map((i) => (
+                                <Skeleton key={i} className="h-16 w-full" />
+                            ))}
+                        </div>
+                    ) : error && !chats ? (
+                        <p
+                            className="p-5 text-sm text-destructive"
+                            role="alert"
+                        >
+                            {error}
+                        </p>
+                    ) : chats && chats.length > 0 ? (
+                        <ul className="m-0 flex max-h-[70vh] list-none flex-col overflow-y-auto p-0">
+                            {chats.map((chat) => (
+                                <li key={chat.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setParams({ c: chat.id })
+                                        }
+                                        className={cn(
+                                            "flex w-full cursor-pointer items-center gap-3 border-b border-border/60 px-3.5 py-3 text-left transition-colors hover:bg-muted/60",
+                                            chat.id === activeId && "bg-muted",
+                                        )}
+                                    >
+                                        <CustomerAvatar
+                                            chat={chat}
+                                            className="size-10"
+                                        />
+                                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                            <span className="flex items-center justify-between gap-2">
+                                                <span
+                                                    className={cn(
+                                                        "truncate text-sm",
+                                                        chat.unread > 0
+                                                            ? "font-semibold"
+                                                            : "font-medium",
+                                                    )}
+                                                >
+                                                    {chat.customer.name}
+                                                </span>
+                                                <span className="shrink-0 text-[11px] text-muted-foreground">
+                                                    {formatChatTime(
+                                                        chat.last_message_at,
+                                                    )}
+                                                </span>
+                                            </span>
+                                            {isPlatformStaff ? (
+                                                <span className="flex items-center gap-1 truncate text-[11px] text-brand-primary">
+                                                    {chat.product ? (
+                                                        <Package
+                                                            className="size-3 shrink-0"
+                                                            aria-hidden
+                                                        />
+                                                    ) : (
+                                                        <Store
+                                                            className="size-3 shrink-0"
+                                                            aria-hidden
+                                                        />
+                                                    )}
+                                                    <span className="truncate">
+                                                        {chat.product
+                                                            ? chat.product.name
+                                                            : chat.store.name}
+                                                    </span>
+                                                </span>
+                                            ) : null}
+                                            <span className="flex items-center justify-between gap-2">
+                                                <span className="truncate text-xs text-muted-foreground">
+                                                    {typingChat === chat.id
+                                                        ? "typing…"
+                                                        : (chat.preview ?? "")}
+                                                </span>
+                                                {chat.unread > 0 ? (
+                                                    <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-semibold text-white">
+                                                        {chat.unread}
+                                                    </span>
+                                                ) : null}
+                                            </span>
+                                        </span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+                            <MessageCircle
+                                className="size-8 text-muted-foreground"
+                                aria-hidden
+                            />
+                            <p className="m-0 text-sm font-medium">
+                                No customer chats yet
+                            </p>
+                            <p className="m-0 text-sm text-muted-foreground">
+                                {isModerator
+                                    ? "When a customer starts a chat without selecting a product, it shows up here."
+                                    : "When a shopper chats from your store page or from one of your product pages, the conversation shows up here."}
+                            </p>
+                        </div>
+                    )}
+                </aside>
+
+                <section
+                    className={cn(
+                        "min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm",
+                        !activeId &&
+                            "hidden lg:flex lg:items-center lg:justify-center",
+                    )}
+                >
+                    {activeId ? (
+                        <ChatThread
+                            key={activeId}
+                            chatId={activeId}
+                            summary={active}
+                            socketLive={status === "live"}
+                            typing={typingChat === activeId}
+                            incoming={
+                                incoming && incoming.chatId === activeId
+                                    ? incoming
+                                    : null
+                            }
+                            sendFrame={send}
+                            onBack={() => setParams({})}
+                            onRead={markedRead}
+                        />
+                    ) : (
+                        <p className="m-0 px-6 py-16 text-center text-sm text-muted-foreground">
+                            Select a conversation to reply.
+                        </p>
+                    )}
+                </section>
+            </div>
+        </div>
+    );
 }
 
 function ChatThread({
-  chatId,
-  summary,
-  socketLive,
-  typing,
-  incoming,
-  sendFrame,
-  onBack,
-  onRead,
+    chatId,
+    summary,
+    socketLive,
+    typing,
+    incoming,
+    sendFrame,
+    onBack,
+    onRead,
 }: {
-  chatId: string;
-  summary: StoreChat | null;
-  socketLive: boolean;
-  typing: boolean;
-  incoming: { message: ChatMessage; nonce: number } | null;
-  sendFrame: (frame: Record<string, unknown>) => void;
-  onBack: () => void;
-  onRead: () => void;
+    chatId: string;
+    summary: StoreChat | null;
+    socketLive: boolean;
+    typing: boolean;
+    incoming: { message: ChatMessage; nonce: number } | null;
+    sendFrame: (frame: Record<string, unknown>) => void;
+    onBack: () => void;
+    onRead: () => void;
 }) {
-  const [chat, setChat] = useState<StoreChat | null>(summary);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const lastId = useRef(0);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const shown = useRef(0);
-  const typingThrottled = useRef(false);
+    const [chat, setChat] = useState<StoreChat | null>(summary);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const lastId = useRef(0);
+    const bottomRef = useRef<HTMLDivElement>(null);
+    const shown = useRef(0);
+    const typingThrottled = useRef(false);
 
-  const form = useForm<StoreChatReplyValues>({
-    resolver: zodResolver(storeChatReplySchema),
-    defaultValues: { body: "" },
-  });
-  const length = useWatch({ control: form.control, name: "body" })?.length ?? 0;
-
-  const merge = useCallback((list: ChatMessage[], replace = false) => {
-    setMessages((prev) => {
-      const base = replace ? [] : prev;
-      const known = new Set(base.map((m) => m.id));
-      const fresh = list.filter((m) => !known.has(m.id));
-      const next = fresh.length ? [...base, ...fresh] : base;
-      const last = next[next.length - 1];
-      lastId.current = last ? Number(last.id) : 0;
-      return next;
+    const form = useForm<StoreChatReplyValues>({
+        resolver: zodResolver(storeChatReplySchema),
+        defaultValues: { body: "" },
     });
-  }, []);
+    const length =
+        useWatch({ control: form.control, name: "body" })?.length ?? 0;
 
-  // A fresh `onRead` per render would re-create `load` and re-run the load effect forever
-  // (request storm → rate limit → "Could not load this conversation"). Keep it stable.
-  const onReadStable = useStableCallback(onRead);
-
-  const load = useCallback(
-    (mode: "full" | "poll") => {
-      const after = mode === "poll" ? lastId.current : 0;
-      return apiFetch<ThreadResponse>(`/api/chat/conversations/${chatId}?as=store&after=${after}`, { method: "GET" })
-        .then((data) => {
-          setChat(data.chat);
-          merge(data.messages, mode === "full");
-          setError(null);
-          if (mode === "full" || data.messages.length > 0) onReadStable();
-        })
-        .catch((err: unknown) => {
-          if (mode === "full") {
-            setError(err instanceof ApiError && err.status === 404 ? "This conversation was not found." : "Could not load this conversation.");
-          }
-        })
-        .finally(() => {
-          if (mode === "full") setLoading(false);
+    const merge = useCallback((list: ChatMessage[], replace = false) => {
+        setMessages((prev) => {
+            const base = replace ? [] : prev;
+            const known = new Set(base.map((m) => m.id));
+            const fresh = list.filter((m) => !known.has(m.id));
+            const next = fresh.length ? [...base, ...fresh] : base;
+            const last = next[next.length - 1];
+            lastId.current = last ? Number(last.id) : 0;
+            return next;
         });
-    },
-    [chatId, merge, onReadStable],
-  );
+    }, []);
 
-  useEffect(() => {
-    void load("full");
-  }, [load]);
+    // A fresh `onRead` per render would re-create `load` and re-run the load effect forever
+    // (request storm → rate limit → "Could not load this conversation"). Keep it stable.
+    const onReadStable = useStableCallback(onRead);
 
-  const seenNonce = useRef(0);
-  useEffect(() => {
-    if (!incoming || incoming.nonce === seenNonce.current) return;
-    seenNonce.current = incoming.nonce;
-    merge([incoming.message]);
-    // Viewing the thread means it is read; the poll marks it read server-side.
-    if (incoming.message.side === "customer") void load("poll");
-  }, [incoming, load, merge]);
-
-  useEffect(() => {
-    if (socketLive) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void load("poll");
-    }, THREAD_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load, socketLive]);
-
-  useEffect(() => {
-    if (messages.length !== shown.current) {
-      bottomRef.current?.scrollIntoView({ behavior: shown.current === 0 ? "auto" : "smooth", block: "end" });
-      shown.current = messages.length;
-    }
-  }, [messages.length]);
-
-  async function onSubmit(values: StoreChatReplyValues) {
-    try {
-      const data = await apiFetch<{ message: ChatMessage }>(`/api/chat/conversations/${chatId}/messages?as=store`, {
-        method: "POST",
-        body: { body: values.body },
-      });
-      merge([data.message]);
-      form.reset({ body: "" });
-      onReadStable();
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not send the message");
-    }
-  }
-
-  function notifyTyping() {
-    if (typingThrottled.current) return;
-    typingThrottled.current = true;
-    window.setTimeout(() => {
-      typingThrottled.current = false;
-    }, TYPING_SEND_MS);
-    sendFrame({ type: "typing", chat_id: chatId });
-  }
-
-  if (loading) {
-    return <Skeleton className="m-4 h-96 w-full" />;
-  }
-  if (error || !chat) {
-    return (
-      <div className="flex flex-col items-start gap-3 p-6">
-        <p className="m-0 text-sm text-destructive" role="alert">
-          {error ?? "Conversation not found."}
-        </p>
-        <Button variant="outline" size="sm" onClick={onBack}>
-          Back
-        </Button>
-      </div>
+    const load = useCallback(
+        (mode: "full" | "poll") => {
+            const after = mode === "poll" ? lastId.current : 0;
+            return apiFetch<ThreadResponse>(
+                `/api/chat/conversations/${chatId}?as=store&after=${after}`,
+                { method: "GET" },
+            )
+                .then((data) => {
+                    setChat(data.chat);
+                    merge(data.messages, mode === "full");
+                    setError(null);
+                    if (mode === "full" || data.messages.length > 0)
+                        onReadStable();
+                })
+                .catch((err: unknown) => {
+                    if (mode === "full") {
+                        setError(
+                            err instanceof ApiError && err.status === 404
+                                ? "This conversation was not found."
+                                : "Could not load this conversation.",
+                        );
+                    }
+                })
+                .finally(() => {
+                    if (mode === "full") setLoading(false);
+                });
+        },
+        [chatId, merge, onReadStable],
     );
-  }
 
-  return (
-    <div className="flex w-full min-w-0 flex-col">
-      <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
-        <Button variant="ghost" size="icon" className="lg:hidden" onClick={onBack} aria-label="Back to conversations">
-          <ArrowLeft className="size-4" />
-        </Button>
-        <CustomerAvatar chat={chat} className="size-10" />
-        <div className="min-w-0">
-          <h2 className="m-0 truncate text-base font-semibold">{chat.customer.name}</h2>
-          <p className="m-0 text-xs text-muted-foreground">{typing ? "typing…" : "Customer"}</p>
+    useEffect(() => {
+        void load("full");
+    }, [load]);
+
+    const seenNonce = useRef(0);
+    useEffect(() => {
+        if (!incoming || incoming.nonce === seenNonce.current) return;
+        seenNonce.current = incoming.nonce;
+        merge([incoming.message]);
+        // Viewing the thread means it is read; the poll marks it read server-side.
+        if (incoming.message.side === "customer") void load("poll");
+    }, [incoming, load, merge]);
+
+    useEffect(() => {
+        if (socketLive) return;
+        const timer = window.setInterval(() => {
+            if (!document.hidden) void load("poll");
+        }, THREAD_POLL_MS);
+        return () => window.clearInterval(timer);
+    }, [load, socketLive]);
+
+    useEffect(() => {
+        if (messages.length !== shown.current) {
+            bottomRef.current?.scrollIntoView({
+                behavior: shown.current === 0 ? "auto" : "smooth",
+                block: "end",
+            });
+            shown.current = messages.length;
+        }
+    }, [messages.length]);
+
+    async function onSubmit(values: StoreChatReplyValues) {
+        try {
+            const data = await apiFetch<{ message: ChatMessage }>(
+                `/api/chat/conversations/${chatId}/messages?as=store`,
+                {
+                    method: "POST",
+                    body: { body: values.body },
+                },
+            );
+            merge([data.message]);
+            form.reset({ body: "" });
+            onReadStable();
+        } catch (err) {
+            toast.error(
+                err instanceof ApiError
+                    ? err.message
+                    : "Could not send the message",
+            );
+        }
+    }
+
+    function notifyTyping() {
+        if (typingThrottled.current) return;
+        typingThrottled.current = true;
+        window.setTimeout(() => {
+            typingThrottled.current = false;
+        }, TYPING_SEND_MS);
+        sendFrame({ type: "typing", chat_id: chatId });
+    }
+
+    if (loading) {
+        return <Skeleton className="m-4 h-96 w-full" />;
+    }
+    if (error || !chat) {
+        return (
+            <div className="flex flex-col items-start gap-3 p-6">
+                <p className="m-0 text-sm text-destructive" role="alert">
+                    {error ?? "Conversation not found."}
+                </p>
+                <Button variant="outline" size="sm" onClick={onBack}>
+                    Back
+                </Button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex w-full min-w-0 flex-col">
+            <header className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="lg:hidden"
+                    onClick={onBack}
+                    aria-label="Back to conversations"
+                >
+                    <ArrowLeft className="size-4" />
+                </Button>
+                <CustomerAvatar chat={chat} className="size-10" />
+                <div className="min-w-0">
+                    <h2 className="m-0 truncate text-base font-semibold">
+                        {chat.customer.name}
+                    </h2>
+                    <p className="m-0 text-xs text-muted-foreground">
+                        {typing ? "typing…" : "Customer"}
+                    </p>
+                </div>
+            </header>
+
+            {chat.oversight ? (
+                <div className="flex items-center gap-2 border-b border-border/60 bg-amber-500/10 px-4 py-2 text-xs">
+                    <Eye
+                        className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                        aria-hidden
+                    />
+                    <span className="text-muted-foreground">
+                        {chat.kind === "support"
+                            ? "Support chat"
+                            : "Store chat"}{" "}
+                        ·
+                    </span>
+                    <span className="truncate font-medium">
+                        {chat.store.name}
+                    </span>
+                    <span className="text-muted-foreground">
+                        — you see it as platform staff; your reply shows to the
+                        shopper as the store's reply.
+                    </span>
+                </div>
+            ) : null}
+
+            {chat.product ? (
+                <div className="flex items-center gap-3 border-b border-border/60 bg-brand-tint/30 px-4 py-2.5 text-xs">
+                    {chat.product.thumbnail?.path ? (
+                        <img
+                            src={chat.product.thumbnail.path}
+                            alt=""
+                            className="size-10 shrink-0 rounded-md border border-border/60 bg-background object-contain"
+                        />
+                    ) : (
+                        <Package
+                            className="size-4 shrink-0 text-brand-primary"
+                            aria-hidden
+                        />
+                    )}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-muted-foreground">
+                            Asking about
+                        </span>
+                        <span className="truncate text-sm font-medium">
+                            {chat.product.name}
+                        </span>
+                    </span>
+                    <a
+                        href={productPageUrl(chat.product.slug)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1.5 font-medium text-brand-primary transition-colors hover:bg-muted"
+                    >
+                        Open product{" "}
+                        <ExternalLink className="size-3" aria-hidden />
+                    </a>
+                </div>
+            ) : null}
+
+            <div className="max-h-[52vh] min-h-64 flex-1 overflow-y-auto bg-muted/30 p-4">
+                <ol
+                    className="m-0 flex list-none flex-col gap-3 p-0"
+                    aria-live="polite"
+                >
+                    {messages.map((m) => (
+                        <li
+                            key={m.id}
+                            className={cn(
+                                "flex flex-col gap-1",
+                                m.side === "store"
+                                    ? "items-end"
+                                    : "items-start",
+                            )}
+                        >
+                            <div
+                                className={cn(
+                                    "max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
+                                    m.side === "store"
+                                        ? "rounded-br-sm bg-brand-primary text-white"
+                                        : "rounded-bl-sm border border-border bg-card text-foreground",
+                                )}
+                            >
+                                <MessageText
+                                    text={m.body}
+                                    onDark={m.side === "store"}
+                                />
+                            </div>
+                            <span className="px-1 text-[11px] text-muted-foreground">
+                                {m.side === "store"
+                                    ? chat.oversight
+                                        ? "Store (platform reply)"
+                                        : chat.kind === "support"
+                                          ? "Support team"
+                                          : "Your store"
+                                    : chat.customer.name}{" "}
+                                · {formatChatTime(m.created_at)}
+                            </span>
+                        </li>
+                    ))}
+                    <div ref={bottomRef} />
+                </ol>
+            </div>
+
+            <Form {...form}>
+                <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="flex flex-col gap-2 border-t border-border/60 p-4"
+                    noValidate
+                >
+                    <FormField
+                        control={form.control}
+                        name="body"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormControl>
+                                    <Textarea
+                                        {...field}
+                                        rows={3}
+                                        maxLength={CHAT_MESSAGE_MAX}
+                                        placeholder="Write a reply…"
+                                        aria-label="Reply"
+                                        className="resize-none"
+                                        onChange={(event) => {
+                                            field.onChange(event);
+                                            notifyTyping();
+                                        }}
+                                        onKeyDown={(event) => {
+                                            if (
+                                                event.key === "Enter" &&
+                                                (event.metaKey || event.ctrlKey)
+                                            ) {
+                                                event.preventDefault();
+                                                void form.handleSubmit(
+                                                    onSubmit,
+                                                )();
+                                            }
+                                        }}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                            {length}/{CHAT_MESSAGE_MAX}{" "}
+                            <span className="ml-2 hidden sm:inline">
+                                Ctrl + Enter to send
+                            </span>
+                        </span>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            disabled={form.formState.isSubmitting}
+                            className="gap-2"
+                        >
+                            {form.formState.isSubmitting ? (
+                                <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                                <SendHorizontal className="size-4" />
+                            )}
+                            Send
+                        </Button>
+                    </div>
+                </form>
+            </Form>
         </div>
-      </header>
-
-      {chat.oversight ? (
-        <div className="flex items-center gap-2 border-b border-border/60 bg-amber-500/10 px-4 py-2 text-xs">
-          <Eye className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-          <span className="text-muted-foreground">
-            {chat.kind === "support" ? "Support chat" : "Store chat"} ·
-          </span>
-          <span className="truncate font-medium">{chat.store.name}</span>
-          <span className="text-muted-foreground">— you see it as platform staff; your reply shows to the shopper as the store's reply.</span>
-        </div>
-      ) : null}
-
-      {chat.product ? (
-        <div className="flex items-center gap-2 border-b border-border/60 bg-brand-tint/30 px-4 py-2 text-xs">
-          <Package className="size-3.5 shrink-0 text-brand-primary" aria-hidden />
-          <span className="text-muted-foreground">Asking about</span>
-          <span className="truncate font-medium">{chat.product.name}</span>
-        </div>
-      ) : null}
-
-      <div className="max-h-[52vh] min-h-64 flex-1 overflow-y-auto bg-muted/30 p-4">
-        <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-live="polite">
-          {messages.map((m) => (
-            <li key={m.id} className={cn("flex flex-col gap-1", m.side === "store" ? "items-end" : "items-start")}>
-              <div
-                className={cn(
-                  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
-                  m.side === "store"
-                    ? "rounded-br-sm bg-brand-primary text-white"
-                    : "rounded-bl-sm border border-border bg-card text-foreground",
-                )}
-              >
-                {m.body}
-              </div>
-              <span className="px-1 text-[11px] text-muted-foreground">
-                {m.side === "store" ? (chat.oversight ? "Store (platform reply)" : chat.kind === "support" ? "Support team" : "Your store") : chat.customer.name} · {formatChatTime(m.created_at)}
-              </span>
-            </li>
-          ))}
-          <div ref={bottomRef} />
-        </ol>
-      </div>
-
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-2 border-t border-border/60 p-4" noValidate>
-          <FormField
-            control={form.control}
-            name="body"
-            render={({ field }) => (
-              <FormItem>
-                <FormControl>
-                  <Textarea
-                    {...field}
-                    rows={3}
-                    maxLength={CHAT_MESSAGE_MAX}
-                    placeholder="Write a reply…"
-                    aria-label="Reply"
-                    className="resize-none"
-                    onChange={(event) => {
-                      field.onChange(event);
-                      notifyTyping();
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                        event.preventDefault();
-                        void form.handleSubmit(onSubmit)();
-                      }
-                    }}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {length}/{CHAT_MESSAGE_MAX} <span className="ml-2 hidden sm:inline">Ctrl + Enter to send</span>
-            </span>
-            <Button type="submit" size="sm" disabled={form.formState.isSubmitting} className="gap-2">
-              {form.formState.isSubmitting ? <Loader2 className="size-4 animate-spin" /> : <SendHorizontal className="size-4" />}
-              Send
-            </Button>
-          </div>
-        </form>
-      </Form>
-    </div>
-  );
+    );
 }

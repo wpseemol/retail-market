@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Customer chats: avatars, product card and links
+
+- `src/pages/chats/StoreChatsPage.tsx`: the shopper avatar now shows the built-in avatar (`avatar_preset`) when no photo was uploaded, instead of initials. The "Asking about" bar is a product card (thumbnail, name, **Open product** link to the storefront page). Message text turns http(s) links clickable (`MessageText`, opens in a new tab with `noopener noreferrer`).
+- `src/lib/storeChat.ts`: `customer.avatar_preset`, `STOREFRONT_URL`, `productPageUrl(slug)`.
+
 ### Customer chats: super admin / admin inbox, load-loop fix, WebSocket proxy
 
 - `src/pages/chats/StoreChatsPage.tsx`: **fixed "Could not load this conversation"** — the page passed a fresh `onRead` every render, which re-created `load` and re-ran the load effect in a loop (request storm, then rate limit). `onRead` is now stable (`useStableCallback`). Super admin / admin see store / product names in the list, an "overview" banner in the thread, and a clearer sender label.

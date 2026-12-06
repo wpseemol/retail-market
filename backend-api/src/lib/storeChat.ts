@@ -39,7 +39,7 @@ const chatInclude = {
     },
   },
   customer: {
-    select: { id: true, first_name: true, last_name: true, avatar: true },
+    select: { id: true, first_name: true, last_name: true, avatar: true, avatar_preset: true },
   },
   product: {
     select: { id: true, name: true, name_bn: true, slug: true, thumbnail: true },
@@ -93,6 +93,8 @@ export function toPublicChat(
       id: chat.customer.id.toString(),
       name: `${chat.customer.first_name} ${chat.customer.last_name}`.trim(),
       avatar: toPublicMedia(chat.customer.avatar),
+      /** Built-in avatar id, used when the shopper has not uploaded a photo. */
+      avatar_preset: chat.customer.avatar_preset ?? null,
     },
     preview: chat.last_message_preview,
     /** Platform staff overseeing someone else's chat. Their view never clears or shows the team's unread. */
@@ -171,9 +173,15 @@ export async function postChatMessage(params: {
   body: string;
   senderName: string;
   storeName: string;
+  /** Optional line saved just before the message (e.g. "About this product: …" + its link). */
+  contextBody?: string;
 }): Promise<PublicChatMessage> {
-  const { chat, side, senderId, body } = params;
+  const { chat, side, senderId, body, contextBody } = params;
   const wasStoreUnread = chat.store_unread;
+
+  const context = contextBody
+    ? await prisma.storeChatMessage.create({ data: { chat_id: chat.id, sender_id: senderId, side, body: contextBody } })
+    : null;
 
   const [message] = await prisma.$transaction([
     prisma.storeChatMessage.create({ data: { chat_id: chat.id, sender_id: senderId, side, body } }),
@@ -189,9 +197,12 @@ export async function postChatMessage(params: {
 
   const publicMessage = toPublicChatMessage(message);
   const members = await storeMemberIds(chat.vendor_id);
-  const event = { type: "message" as const, chat_id: chat.id.toString(), message: publicMessage };
-  emitToUsers([chat.customer_id], event, "customer");
-  emitToUsers(await chatRecipientIds(chat.vendor_id), event, "store");
+  const recipients = await chatRecipientIds(chat.vendor_id);
+  for (const m of context ? [toPublicChatMessage(context), publicMessage] : [publicMessage]) {
+    const event = { type: "message" as const, chat_id: chat.id.toString(), message: m };
+    emitToUsers([chat.customer_id], event, "customer");
+    emitToUsers(recipients, event, "store");
+  }
 
   if (side === "customer" && wasStoreUnread === 0) {
     const presence = await storePresence(chat.vendor_id);

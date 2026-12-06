@@ -12,7 +12,7 @@ export type StoreChat = {
   store: { id: string; name: string; slug?: string };
   /** Super admin / admin looking at a chat that belongs to another store (or to support). */
   oversight?: boolean;
-  customer: { id: string; name: string; avatar: { id: string; path: string } | null };
+  customer: { id: string; name: string; avatar: { id: string; path: string } | null; avatar_preset?: string | null };
   preview: string | null;
   unread: number;
   last_message_at: string;
@@ -49,4 +49,12 @@ export function formatChatTime(iso: string) {
   return date.toLocaleString(undefined, sameDay
     ? { hour: "numeric", minute: "2-digit" }
     : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** Public storefront page of a product (`/shop/<slug>`). */
+export const STOREFRONT_URL =
+  (import.meta.env.VITE_STOREFRONT_URL as string | undefined)?.replace(/\/$/, "") ?? "http://localhost:3000";
+
+export function productPageUrl(slug: string) {
+  return `${STOREFRONT_URL}/shop/${encodeURIComponent(slug)}`;
 }
