@@ -135,6 +135,9 @@ const nextConfig: NextConfig = {
         : [toPattern(productionApiUrl, "/uploads/**")]),
       ...(mediaUrl ? [toPattern(mediaUrl, mediaPathname(mediaUrl))] : []),
     ],
+    // Every `quality` used on <Image> must be listed here, or Next warns in dev.
+    // 90/92 are used by the Deals of the Day blocks (DealsLeftPromo, DealsCenterProduct, DealsRightProduct).
+    qualities: [75, 90, 92],
     // `next start` is production, but a local API is still on loopback.
     // Public image hosts stay blocked. remotePatterns still limit the path.
     dangerouslyAllowLocalIP:

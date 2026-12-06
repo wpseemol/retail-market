@@ -5,6 +5,9 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Remove "quality not configured" dev warnings on Deals images
+- `next.config.ts`: added `images.qualities: [75, 90, 92]`. The Deals of the Day blocks (`DealsLeftPromo.tsx`, `DealsCenterProduct.tsx`, `DealsRightProduct.tsx`) pass `quality={90}` / `quality={92}`, and Next.js warned on every page load because those values were not in the allowed list. Image quality is unchanged.
+
 ### Price format chosen by the super admin (cards vs product page)
 - `src/lib/money.ts`: `PriceFormat`, `formatPriceAs` (`BDT 82,990` · `Tk 10,800` · `24,999৳` · `৳24,999`), `normalizePriceFormat`.
 - `src/components/providers/PriceFormatProvider.tsx` + `useFormatPrice("card" | "page")`, mounted in `src/app/layout.tsx` from `settings.shop.card_price_format` / `page_price_format` (`src/lib/siteSettings.ts`).
