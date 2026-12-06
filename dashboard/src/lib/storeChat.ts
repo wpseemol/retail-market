@@ -9,7 +9,9 @@ export type StoreChat = {
   /** `support` = chat started without a product (moderators answer). */
   kind?: "store" | "support";
   product?: { id: string; name: string; slug: string; thumbnail: { path: string } | null } | null;
-  store: { id: string; name: string };
+  store: { id: string; name: string; slug?: string };
+  /** Super admin / admin looking at a chat that belongs to another store (or to support). */
+  oversight?: boolean;
   customer: { id: string; name: string; avatar: { id: string; path: string } | null };
   preview: string | null;
   unread: number;
@@ -31,8 +33,13 @@ export type ChatEvent =
   | { type: "typing"; chat_id: string; side: ChatSide }
   | { type: "presence"; vendor_id: string; online: boolean; last_seen_at: string | null };
 
+/**
+ * Where the browser opens the chat socket. Local dev / preview: this origin (`/ws` is proxied by
+ * Vite to the API). On Vercel (no WebSocket proxying): straight to the API host (`VITE_WS_URL`).
+ */
 export function chatSocketUrl(path: string, ticket: string) {
-  return `${API_URL.replace(/^http/i, "ws")}${path}?ticket=${encodeURIComponent(ticket)}`;
+  const base = (import.meta.env.VITE_WS_URL as string | undefined) || API_URL || window.location.origin;
+  return `${base.replace(/\/$/, "").replace(/^http/i, "ws")}${path}?ticket=${encodeURIComponent(ticket)}`;
 }
 
 export function formatChatTime(iso: string) {

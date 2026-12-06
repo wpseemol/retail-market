@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, MessageCircle, Package, RefreshCw, SendHorizontal } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, MessageCircle, Package, RefreshCw, SendHorizontal, Store } from "lucide-react";
 import { useAuthStore } from "@/store/auth";
 import { toast } from "sonner";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/storeChat";
 import { storeChatReplySchema, type StoreChatReplyValues } from "@/lib/validators/storeChat";
 import { useStoreChatSocket } from "@/hooks/use-store-chat-socket";
+import { useStableCallback } from "@/hooks/use-stable-callback";
 import { PageHeader } from "@/components/dashboard/page-shell";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,9 @@ function CustomerAvatar({ chat, className }: { chat: StoreChat; className?: stri
 /** Store owners / helpers answer shoppers here. Live over WebSocket; polls if sockets are blocked. */
 export default function StoreChatsPage() {
   const [params, setParams] = useSearchParams();
-  const isModerator = useAuthStore((s) => s.user?.role === "moderator");
+  const role = useAuthStore((s) => s.user?.role);
+  const isModerator = role === "moderator";
+  const isPlatformStaff = role === "super_admin" || role === "admin";
   const activeId = params.get("c");
   const [chats, setChats] = useState<StoreChat[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +101,8 @@ export default function StoreChatsPage() {
 
   useEffect(() => () => window.clearTimeout(typingTimer.current), []);
 
+  const markedRead = useStableCallback(() => void loadList());
+
   async function refresh() {
     setRefreshing(true);
     await loadList();
@@ -113,7 +118,9 @@ export default function StoreChatsPage() {
         description={
           isModerator
             ? "Customers who start a chat without picking a product land here. You show as online to them while this dashboard is open."
-            : "Shoppers who message your store or ask about your products appear here. You show as online to them while this dashboard is open."
+            : isPlatformStaff
+              ? "Every conversation between shoppers and stores — product questions, store chats and support. You can read and answer them all; a reply shows to the shopper as the store's reply."
+              : "Shoppers who message your store or ask about your products appear here. You show as online to them while this dashboard is open."
         }
         actions={
           <>
@@ -174,6 +181,12 @@ export default function StoreChatsPage() {
                         </span>
                         <span className="shrink-0 text-[11px] text-muted-foreground">{formatChatTime(chat.last_message_at)}</span>
                       </span>
+                      {isPlatformStaff ? (
+                        <span className="flex items-center gap-1 truncate text-[11px] text-brand-primary">
+                          {chat.product ? <Package className="size-3 shrink-0" aria-hidden /> : <Store className="size-3 shrink-0" aria-hidden />}
+                          <span className="truncate">{chat.product ? chat.product.name : chat.store.name}</span>
+                        </span>
+                      ) : null}
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-xs text-muted-foreground">
                           {typingChat === chat.id ? "typing…" : (chat.preview ?? "")}
@@ -218,7 +231,7 @@ export default function StoreChatsPage() {
               incoming={incoming && incoming.chatId === activeId ? incoming : null}
               sendFrame={send}
               onBack={() => setParams({})}
-              onRead={() => void loadList()}
+              onRead={markedRead}
             />
           ) : (
             <p className="m-0 px-6 py-16 text-center text-sm text-muted-foreground">Select a conversation to reply.</p>
@@ -275,6 +288,10 @@ function ChatThread({
     });
   }, []);
 
+  // A fresh `onRead` per render would re-create `load` and re-run the load effect forever
+  // (request storm → rate limit → "Could not load this conversation"). Keep it stable.
+  const onReadStable = useStableCallback(onRead);
+
   const load = useCallback(
     (mode: "full" | "poll") => {
       const after = mode === "poll" ? lastId.current : 0;
@@ -283,7 +300,7 @@ function ChatThread({
           setChat(data.chat);
           merge(data.messages, mode === "full");
           setError(null);
-          if (mode === "full" || data.messages.length > 0) onRead();
+          if (mode === "full" || data.messages.length > 0) onReadStable();
         })
         .catch((err: unknown) => {
           if (mode === "full") {
@@ -294,7 +311,7 @@ function ChatThread({
           if (mode === "full") setLoading(false);
         });
     },
-    [chatId, merge, onRead],
+    [chatId, merge, onReadStable],
   );
 
   useEffect(() => {
@@ -333,7 +350,7 @@ function ChatThread({
       });
       merge([data.message]);
       form.reset({ body: "" });
-      onRead();
+      onReadStable();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not send the message");
     }
@@ -377,6 +394,17 @@ function ChatThread({
         </div>
       </header>
 
+      {chat.oversight ? (
+        <div className="flex items-center gap-2 border-b border-border/60 bg-amber-500/10 px-4 py-2 text-xs">
+          <Eye className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+          <span className="text-muted-foreground">
+            {chat.kind === "support" ? "Support chat" : "Store chat"} ·
+          </span>
+          <span className="truncate font-medium">{chat.store.name}</span>
+          <span className="text-muted-foreground">— you see it as platform staff; your reply shows to the shopper as the store's reply.</span>
+        </div>
+      ) : null}
+
       {chat.product ? (
         <div className="flex items-center gap-2 border-b border-border/60 bg-brand-tint/30 px-4 py-2 text-xs">
           <Package className="size-3.5 shrink-0 text-brand-primary" aria-hidden />
@@ -400,7 +428,7 @@ function ChatThread({
                 {m.body}
               </div>
               <span className="px-1 text-[11px] text-muted-foreground">
-                {m.side === "store" ? (chat.kind === "support" ? "Support team" : "Your store") : chat.customer.name} · {formatChatTime(m.created_at)}
+                {m.side === "store" ? (chat.oversight ? "Store (platform reply)" : chat.kind === "support" ? "Support team" : "Your store") : chat.customer.name} · {formatChatTime(m.created_at)}
               </span>
             </li>
           ))}

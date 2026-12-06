@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Customer chats: super admin / admin inbox, load-loop fix, WebSocket proxy
+
+- `src/pages/chats/StoreChatsPage.tsx`: **fixed "Could not load this conversation"** — the page passed a fresh `onRead` every render, which re-created `load` and re-ran the load effect in a loop (request storm, then rate limit). `onRead` is now stable (`useStableCallback`). Super admin / admin see store / product names in the list, an "overview" banner in the thread, and a clearer sender label.
+- `src/lib/rbac.ts`: `STORE_CHAT_ROLES` now includes `super_admin` and `admin` (route, sidebar link, unread badge, socket).
+- `src/lib/storeChat.ts`: `StoreChat.oversight`; `chatSocketUrl` no longer builds a relative URL — it uses `VITE_WS_URL`, else this origin.
+- `vite.config.ts`: proxies `/ws` (`ws: true`) to the API for dev / preview; on Vercel sets `VITE_WS_URL` to the API host (set it explicitly if the API lives elsewhere). Before, the socket never connected locally and the page stayed on "Connecting…".
+
 ### Side promo: search a product to fill the link, headline and image
 
 - `src/components/settings/HeroBannerSettingsPanel.tsx`: the side card "CTA link" now uses `PromoProductLinkField` (product search). Picking a product fills the link and headline in the form, then (after a confirm, because the current image is replaced and deleted) calls the new `from-product` endpoint so the product photo becomes the side product image, fitted to the card size. The side product image row shows a tip, and after a pick a notice saying what was filled and at what size. `HeroImageSlot` got an optional `notice`.

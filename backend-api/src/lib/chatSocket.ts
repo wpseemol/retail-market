@@ -54,6 +54,7 @@ const lastBroadcast = new Map<string, boolean>();
 const memberCache = new Map<string, { ids: string[]; at: number }>();
 /** Presence / team key for platform chats (no store): the active moderators answer them. */
 export const PLATFORM_CHAT_ID = "0";
+const OVERSIGHT_KEY = "oversight";
 
 export function signChatTicket(userId: bigint, side: ChatSide) {
   const payload: TicketPayload = { typ: "chat_ws", sub: userId.toString(), as: side };
@@ -100,6 +101,29 @@ export async function storeMemberIds(vendorId: bigint | null): Promise<string[]>
   const list = [...ids];
   memberCache.set(key, { ids: list, at: Date.now() });
   return list;
+}
+
+/**
+ * Platform staff who oversee every chat (super admins and admins). They are never counted for
+ * presence — only the store team makes a store "online" — but they receive live events and may
+ * read and answer any conversation from the dashboard inbox.
+ */
+export async function oversightIds(): Promise<string[]> {
+  const cached = memberCache.get(OVERSIGHT_KEY);
+  if (cached && Date.now() - cached.at < 30_000) return cached.ids;
+  const staff = await prisma.user.findMany({
+    where: { role: { in: ["super_admin", "admin"] }, status: "active", deleted_at: null },
+    select: { id: true },
+  });
+  const ids = staff.map((u) => u.id.toString());
+  memberCache.set(OVERSIGHT_KEY, { ids, at: Date.now() });
+  return ids;
+}
+
+/** Everyone who should receive live events for a chat on the store side: the team + oversight staff. */
+export async function chatRecipientIds(vendorId: bigint | null): Promise<string[]> {
+  const [members, oversight] = await Promise.all([storeMemberIds(vendorId), oversightIds()]);
+  return [...new Set([...members, ...oversight])];
 }
 
 export function forgetStoreMembers(vendorId: bigint) {
@@ -249,9 +273,9 @@ async function relayTyping(client: Client, chatId: bigint) {
   const event: ChatEvent = { type: "typing", chat_id: chat.id.toString(), side: client.side };
   if (client.side === "customer") {
     if (chat.customer_id.toString() !== client.userId) return;
-    emitToUsers(await storeMemberIds(chat.vendor_id), event, "store");
+    emitToUsers(await chatRecipientIds(chat.vendor_id), event, "store");
   } else {
-    const members = await storeMemberIds(chat.vendor_id);
+    const members = await chatRecipientIds(chat.vendor_id);
     if (!members.includes(client.userId)) return;
     emitToUsers([chat.customer_id], event, "customer");
   }

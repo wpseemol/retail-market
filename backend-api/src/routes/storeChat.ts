@@ -110,7 +110,7 @@ async function requireStoreSide(req: Request, res: Response) {
   const scope = await chatScopeFor(req.auth!.userId, req.auth!.user.role);
   if (!scope) {
     res.status(403).json({
-      message: "Only store owners, store helpers and moderators can use the chat inbox",
+      message: "Only store owners, store helpers, moderators, admins and super admins can use the chat inbox",
       code: "NOT_STORE_MEMBER",
     });
     return null;
@@ -118,8 +118,23 @@ async function requireStoreSide(req: Request, res: Response) {
   return scope;
 }
 
-function scopeWhere(scope: NonNullable<Awaited<ReturnType<typeof chatScopeFor>>>): Prisma.StoreChatWhereInput {
+type Scope = NonNullable<Awaited<ReturnType<typeof chatScopeFor>>>;
+
+/** Chats the user can open: super admin / admin → every chat, store team → their store, moderator → platform chats. */
+function scopeWhere(scope: Scope): Prisma.StoreChatWhereInput {
+  if (scope.kind === "all") return {};
   return scope.kind === "store" ? { vendor_id: scope.vendorId } : { vendor_id: null };
+}
+
+/** Chats that count toward the user's own unread badge (platform staff only count their own store). */
+function unreadWhere(scope: Scope): Prisma.StoreChatWhereInput {
+  if (scope.kind === "all") return scope.ownVendorId ? { vendor_id: scope.ownVendorId } : { id: BigInt(0) };
+  return scopeWhere(scope);
+}
+
+/** `true` when a super admin / admin looks at a chat that is not their own store's. */
+function isOversight(scope: Scope, chat: { vendor_id: bigint | null }) {
+  return scope.kind === "all" && (chat.vendor_id === null || chat.vendor_id !== scope.ownVendorId);
 }
 
 storeChatRouter.post(
@@ -157,7 +172,7 @@ storeChatRouter.get(
       const scope = await chatScopeFor(req.auth!.userId, req.auth!.user.role);
       if (!scope) return res.json({ unread_count: 0 });
       const unread_count = await prisma.storeChat.count({
-        where: { ...scopeWhere(scope), store_unread: { gt: 0 } },
+        where: { ...unreadWhere(scope), store_unread: { gt: 0 } },
       });
       return res.json({ unread_count });
     }
@@ -184,8 +199,9 @@ storeChatRouter.get(
         take: limit,
         include: chatInclude,
       });
-      const unread = rows.reduce((n, c) => n + (c.store_unread > 0 ? 1 : 0), 0);
-      return res.json({ chats: rows.map((c) => toPublicChat(c, "store")), unread_count: unread });
+      const publicChats = rows.map((c) => toPublicChat(c, "store", undefined, isOversight(scope, c)));
+      const unread = publicChats.reduce((n, c) => n + (c.unread > 0 ? 1 : 0), 0);
+      return res.json({ chats: publicChats, unread_count: unread });
     }
 
     const rows = await prisma.storeChat.findMany({
@@ -288,9 +304,9 @@ storeChatRouter.get(
     if (!parsed.success) return validationError(res, parsed.error, "Invalid query");
     const { as, after } = parsed.data;
 
-    const access = await resolveChatAccess(id, req.auth!.userId, as);
+    const access = await resolveChatAccess(id, req.auth!.userId, as, req.auth!.role);
     if (!access) return res.status(404).json({ message: "Conversation not found" });
-    const { chat, side } = access;
+    const { chat, side, member } = access;
 
     const messages = await prisma.storeChatMessage.findMany({
       where: { chat_id: chat.id, ...(after ? { id: { gt: BigInt(after) } } : {}) },
@@ -299,11 +315,17 @@ storeChatRouter.get(
     });
     if (!after) messages.reverse();
 
-    await markChatRead(chat, side);
+    // Platform staff peeking at someone else's chat must not clear the team's unread badge.
+    if (member) await markChatRead(chat, side);
     const presence = side === "customer" ? await storePresence(chat.vendor_id) : undefined;
     res.setHeader("Cache-Control", "no-store");
     return res.json({
-      chat: toPublicChat({ ...chat, ...(side === "customer" ? { customer_unread: 0 } : { store_unread: 0 }) }, side, presence),
+      chat: toPublicChat(
+        { ...chat, ...(!member ? {} : side === "customer" ? { customer_unread: 0 } : { store_unread: 0 }) },
+        side,
+        presence,
+        !member,
+      ),
       messages: messages.map(toPublicChatMessage),
     });
   }),
@@ -320,7 +342,7 @@ storeChatRouter.post(
     const parsed = sendChatSchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error);
 
-    const access = await resolveChatAccess(id, req.auth!.userId, as.data.as);
+    const access = await resolveChatAccess(id, req.auth!.userId, as.data.as, req.auth!.role);
     if (!access) return res.status(404).json({ message: "Conversation not found" });
     const { chat, side } = access;
 

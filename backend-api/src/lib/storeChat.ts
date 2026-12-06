@@ -2,7 +2,7 @@ import type { Prisma, StoreChat, StoreChatMessage } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { toPublicMedia } from "./user.js";
 import { notifyUsers } from "./notifications.js";
-import { emitToUsers, PLATFORM_CHAT_ID, storeMemberIds, storePresence, type ChatSide } from "./chatSocket.js";
+import { chatRecipientIds, emitToUsers, PLATFORM_CHAT_ID, storeMemberIds, storePresence, type ChatSide } from "./chatSocket.js";
 
 export const CHAT_PAGE_SIZE = 100;
 
@@ -55,6 +55,8 @@ export function toPublicChat(
   chat: ChatWithRelations,
   side: ChatSide,
   extra?: { online?: boolean; last_seen_at?: string | null },
+  /** Store side only: `true` when the viewer is platform staff watching a chat that is not theirs. */
+  oversight = false,
 ) {
   const presence = extra ? { online: extra.online ?? false, last_seen_at: extra.last_seen_at ?? null } : {};
   return {
@@ -93,38 +95,55 @@ export function toPublicChat(
       avatar: toPublicMedia(chat.customer.avatar),
     },
     preview: chat.last_message_preview,
-    unread: side === "customer" ? chat.customer_unread : chat.store_unread,
+    /** Platform staff overseeing someone else's chat. Their view never clears or shows the team's unread. */
+    oversight,
+    unread: side === "customer" ? chat.customer_unread : oversight ? 0 : chat.store_unread,
     last_message_at: chat.last_message_at.toISOString(),
     created_at: chat.created_at.toISOString(),
   };
 }
 
+/** Roles that can read and answer every chat from the dashboard (store-side). */
+export const CHAT_OVERSIGHT_ROLES = ["super_admin", "admin"] as const;
+export function isChatOversight(role: string) {
+  return (CHAT_OVERSIGHT_ROLES as readonly string[]).includes(role);
+}
+
 /**
  * Which side of a chat the user is on for this request.
  * `as=store` needs a membership (owner / helper) of the chat's store — or, for platform chats
- * (no store), an active moderator account; `as=customer` the chat's customer.
+ * (no store), an active moderator account. Super admins and admins may open any chat
+ * (`member: false` → they see it, but it never marks the team's unread messages as read).
+ * `as=customer` is the chat's customer.
  */
 export async function resolveChatAccess(
   chatId: bigint,
   userId: bigint,
   as: ChatSide,
-): Promise<{ chat: ChatWithRelations; side: ChatSide } | null> {
+  role = "",
+): Promise<{ chat: ChatWithRelations; side: ChatSide; member: boolean } | null> {
   const chat = await prisma.storeChat.findUnique({ where: { id: chatId }, include: chatInclude });
   if (!chat) return null;
   if (as === "customer") {
-    return chat.customer_id === userId ? { chat, side: "customer" } : null;
+    return chat.customer_id === userId ? { chat, side: "customer", member: true } : null;
   }
   const members = await storeMemberIds(chat.vendor_id);
-  return members.includes(userId.toString()) ? { chat, side: "store" } : null;
+  if (members.includes(userId.toString())) return { chat, side: "store", member: true };
+  if (isChatOversight(role)) return { chat, side: "store", member: false };
+  return null;
 }
 
 /**
  * What a signed-in user answers in the dashboard inbox:
  * their store's chats, or — for moderators without a store — the platform chats.
  */
-export type ChatScope = { kind: "store"; vendorId: bigint } | { kind: "support" };
+export type ChatScope =
+  | { kind: "all"; ownVendorId: bigint | null }
+  | { kind: "store"; vendorId: bigint }
+  | { kind: "support" };
 
 export async function chatScopeFor(userId: bigint, role: string): Promise<ChatScope | null> {
+  if (isChatOversight(role)) return { kind: "all", ownVendorId: await userStoreId(userId) };
   const vendorId = await userStoreId(userId);
   if (vendorId) return { kind: "store", vendorId };
   return role === "moderator" ? { kind: "support" } : null;
@@ -172,7 +191,7 @@ export async function postChatMessage(params: {
   const members = await storeMemberIds(chat.vendor_id);
   const event = { type: "message" as const, chat_id: chat.id.toString(), message: publicMessage };
   emitToUsers([chat.customer_id], event, "customer");
-  emitToUsers(members, event, "store");
+  emitToUsers(await chatRecipientIds(chat.vendor_id), event, "store");
 
   if (side === "customer" && wasStoreUnread === 0) {
     const presence = await storePresence(chat.vendor_id);
@@ -201,6 +220,6 @@ export async function markChatRead(chat: StoreChat, side: ChatSide) {
     data: side === "customer" ? { customer_unread: 0 } : { store_unread: 0 },
   });
   const event = { type: "read" as const, chat_id: chat.id.toString(), side };
-  if (side === "customer") emitToUsers(await storeMemberIds(chat.vendor_id), event, "store");
+  if (side === "customer") emitToUsers(await chatRecipientIds(chat.vendor_id), event, "store");
   else emitToUsers([chat.customer_id], event, "customer");
 }

@@ -718,6 +718,8 @@ Shoppers chat in real time. **Chatting needs a login.** The server decides who a
 - **No product selected** → the **moderators** (platform "support" chat, `kind: "support"`, `store.id` = `"0"`, `vendor_id` NULL). Only moderators can read or answer these (`as=store` resolves to them when they have no store); store teams never see them.
 - `store_slug` alone (the button on a store page) → that store.
 
+**Who sees what on the store side (`as=store`).** A store's owner / helpers see their store's chats; moderators see the support chats; **`super_admin` and `admin` see every chat** (product, store and support) and can answer them — a reply shows to the shopper as the store's reply. For chats that are not their own store's, `chat.oversight` is `true`, `unread` is `0`, and opening the thread does **not** mark the team's messages read (so the owner keeps their unread badge). Admins' own-store chats behave like a normal team member's. Live events (`message`, `typing`, `read`) go to the store team **and** to every active super admin / admin, but only the store team counts for *online* status.
+
 One chat per (store, customer) and one support chat per customer; a later start with a product re-points the chat's `product`. Messages are plain text (Zod + safe-input), max **2000** chars, no uploads. Everything is also available over plain HTTP, so screens fall back to polling when a host blocks WebSockets.
 
 **Online status.** A store is *online* while any owner/helper has an open store-side WebSocket, or sent `POST /heartbeat` in the last ~75 s (fallback for hosts without sockets; the dashboard does this while open). `last_seen_at` is returned when offline. Presence is held in memory — run one API process, or add Redis pub/sub before scaling out.
@@ -728,7 +730,7 @@ REST — `/api/chat` (app keys required as for all `/api`):
 |--------|------|------|--------|
 | GET | `/support` | Public | `{ online, last_seen_at }` — are any moderators online (badge in the new-chat dialog) |
 | GET | `/stores/:slug` | Public | `{ store, online, last_seen_at }` — drives the badge on the store page (rate limit 120/min) |
-| POST | `/ws-ticket` | Bearer | Body `{ as: "customer"\|"store" }` → `{ ticket, path: "/ws/chat", expires_in: 60 }`. `as=store` needs a store membership or the `moderator` role (`403 NOT_STORE_MEMBER`) |
+| POST | `/ws-ticket` | Bearer | Body `{ as: "customer"\|"store" }` → `{ ticket, path: "/ws/chat", expires_in: 60 }`. `as=store` needs a store membership or the `moderator` / `admin` / `super_admin` role (`403 NOT_STORE_MEMBER`) |
 | POST | `/heartbeat` | Bearer, store member | Keeps the store online without sockets. Call every ~30 s |
 | GET | `/unread-count` | Bearer | `?as=customer\|store` → `{ unread_count }` chats with unread messages |
 | GET | `/conversations` | Bearer | `?as=customer\|store&limit=` → `{ chats, unread_count }`; customer chats include `store.online` / `store.last_seen_at` |
@@ -741,7 +743,7 @@ WebSocket — `GET /ws/chat?ticket=<jwt>` (ticket lives 60 s; session tokens nev
 - Client → server: `{ "type": "watch", "vendor_id": "1" }` (customers; up to 10 stores — `"0"` = the support team — replies with current presence), `{ "type": "typing", "chat_id": "5" }`.
 - Server → client: `{ "type": "ready" }`, `{ "type": "message", "chat_id", "message": { id, side, body, created_at } }`, `{ "type": "read", "chat_id", "side" }`, `{ "type": "typing", "chat_id", "side" }`, `{ "type": "presence", "vendor_id", "online", "last_seen_at" }`.
 
-The browser connects straight to the API host (`NEXT_PUBLIC_API_URL` / `VITE_API_URL`, `http→ws`); the Next.js `/api/backend` proxy cannot upgrade sockets. The host must allow WebSocket upgrades (Passenger / some shared hosting does not — the apps then poll and use the heartbeat).
+The storefront connects straight to the API host (`NEXT_PUBLIC_API_URL`, `http→ws`); the Next.js `/api/backend` proxy cannot upgrade sockets. The dashboard connects to its own origin locally (Vite proxies `/ws` to the API, `ws: true`) and, on Vercel, straight to the API host through `VITE_WS_URL`. The host must allow WebSocket upgrades (Passenger / some shared hosting does not — the apps then poll and use the heartbeat).
 
 ---
 

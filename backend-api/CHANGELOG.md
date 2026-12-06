@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chat: super admin and admin can see and answer every chat
+
+- `src/lib/storeChat.ts`: new `ChatScope` kind `all` (super admin / admin), `isChatOversight`, `resolveChatAccess(…, role)` now returns `member`; `toPublicChat` adds `oversight` (and reports `unread: 0` for chats the viewer only oversees). Message / read events go to `chatRecipientIds` (team + oversight staff).
+- `src/lib/chatSocket.ts`: `oversightIds` / `chatRecipientIds` (30 s cache). Oversight staff never count toward store presence. Typing relay lets them in.
+- `src/routes/storeChat.ts`: list / thread / reply / ws-ticket / unread-count work for `super_admin` and `admin`; opening a chat that is not theirs does not mark it read, and their unread badge only counts their own store.
+- `API.md`: documented the visibility rules.
+
 ### Side promo image from a product
 
 - `src/routes/dashboardHomeHero.ts`: `POST /api/dashboard/home-hero/images/side_product/from-product` (`{ product_id }`, `super_admin` / `admin`) sets the side card product image from a catalog product's thumbnail and deletes the previous side image.

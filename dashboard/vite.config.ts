@@ -59,6 +59,12 @@ export default defineConfig(({ mode }) => {
       },
     },
   };
+  // Chat WebSocket (`/ws/chat`). The Vercel gateway cannot upgrade, so there the browser talks to
+  // the API host directly (VITE_WS_URL); locally Vite proxies `/ws` to the API.
+  const wsUrl = trimUrl(process.env.VITE_WS_URL || fileEnv.VITE_WS_URL || (onVercel ? apiUrl : ""));
+  const wsProxy: Record<string, ProxyOptions> = onVercel
+    ? {}
+    : { "/ws": { target: apiUrl, changeOrigin: false, ws: true, secure: true } };
   const storefrontUrl = trimUrl(
     process.env.VITE_STOREFRONT_URL ||
       fileEnv.VITE_STOREFRONT_URL ||
@@ -80,18 +86,19 @@ export default defineConfig(({ mode }) => {
     define: {
       // The browser calls this app. Dev proxy and the Vercel function add the API keys.
       "import.meta.env.VITE_API_URL": JSON.stringify(""),
+      "import.meta.env.VITE_WS_URL": JSON.stringify(wsUrl),
       "import.meta.env.VITE_STOREFRONT_URL": JSON.stringify(storefrontUrl),
       "import.meta.env.VITE_APP_URL": JSON.stringify(appUrl),
     },
     server: {
       port: 4173,
       strictPort: true,
-      proxy: apiProxy,
+      proxy: { ...apiProxy, ...wsProxy },
     },
     preview: {
       port: 4173,
       strictPort: true,
-      proxy: apiProxy,
+      proxy: { ...apiProxy, ...wsProxy },
     },
   };
 });
