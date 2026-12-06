@@ -77,7 +77,16 @@ export function resolveHeroSlides(
     typeof raw?.autoplay_ms === "number" && raw.autoplay_ms >= 2000
       ? raw.autoplay_ms
       : 5000;
-  if (slides.length > 0) return { slides, autoplayMs: autoplay };
+  if (slides.length > 0) {
+    return {
+      autoplayMs: autoplay,
+      slides: slides.map((s) => ({
+        ...s,
+        bg_image: s.bg_image || FALLBACK_HERO_BG,
+        product_image_alt: s.product_image_alt || s.headline,
+      })),
+    };
+  }
 
   const main = hero.main;
   return {
