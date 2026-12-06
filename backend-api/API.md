@@ -653,6 +653,43 @@ Roles: **`super_admin` \| `admin` only**.
 
 ---
 
+## Support — live chat, tickets, contact channels
+
+Four channels: **live chat**, **support tickets**, **email**, **phone / WhatsApp**. Customers (storefront `/account/support`) and vendors (dashboard `/support/tickets`) choose a channel; staff answer from the dashboard inbox in **tiers** (RBAC matrix): `moderator` = tier 1, `admin` = tier 2, `super_admin` = tier 3 (final appeal). Messages are plain text (Zod + safe-input), max **4000** chars; no file uploads.
+
+**Live chat is polling, not sockets** (Passenger host): clients call `GET …/tickets/:id?after=<lastMessageId>` every few seconds. A chat is a ticket with `channel: "live_chat"`; one open chat per account.
+
+### Requester API — `/api/support`
+
+| Method | Path | Auth | Notes |
+|--------|------|------|--------|
+| GET | `/channels` | Public | `{ channels: { live_chat, ticket, email, phone, whatsapp }, hours_text, response_time_text }` — only enabled channels carry contact details (`address` / `number` / WhatsApp `url`) |
+| GET | `/unread-count` | Bearer `customer` \| `vendor` | `{ unread_count }` tickets with a new staff reply |
+| GET | `/tickets` | same | `?status=all\|active\|open\|in_progress\|waiting_requester\|resolved\|closed&channel=live_chat\|ticket&page=&limit=` → `{ tickets, counts, unread_count, pagination }`. Vendors also see tickets of their store teammates |
+| POST | `/tickets` | same | Body `{ channel, category, priority?, subject?, message, order_number? }`. `subject` required for `ticket` (5–150 chars). `category` per role — customer: `order_issue, dispute, refund, payment, shipping, product, account, technical, other`; vendor: `order_issue, dispute, payout, product, store, account, technical, other`. `order_number` must be the shopper's own order (vendor: an order containing the store's products). Live chat with an open chat appends to it (`200`, `existing: true`); otherwise `201`. Rate limit 8/hour/user. Errors: `403 SUPPORT_CHANNEL_DISABLED`, `409 SUPPORT_TICKET_LIMIT` (10 open tickets) |
+| GET | `/tickets/:id` | same | `?after=<messageId>` → `{ ticket, messages }` (internal notes never returned). Clears the unread flag |
+| POST | `/tickets/:id/messages` | same | Body `{ body }`. Replying to a `resolved` / `waiting_requester` ticket re-opens it. `409 SUPPORT_TICKET_CLOSED`. Rate limit 40 / 10 min / user |
+| POST | `/tickets/:id/close` | same | Requester closes the conversation (UI confirms first). `409` if already closed |
+
+### Staff inbox — `/api/dashboard/support`
+
+Roles: **`super_admin` \| `admin` \| `moderator`**. Visibility: moderator → tier 1; admin → tiers 1–2; super_admin → all. A role can only reply / change tickets at or below its own tier (`403 SUPPORT_TIER_TOO_LOW`).
+
+| Method | Path | Notes |
+|--------|------|--------|
+| GET | `/` | `?status=&channel=&category=&priority=&tier=&requester=customer\|vendor&assigned=all\|me\|unassigned&unread=1&q=&page=&limit=` → `{ tickets, counts, summary { unread, open_live_chats, unassigned }, tier, pagination }` |
+| GET | `/unread-count` | `{ unread_count }` for the sidebar badge |
+| GET | `/:id` | `?after=<messageId>` → `{ ticket, messages (incl. internal notes), permissions { can_act, can_reply, can_escalate, next_tier } }` |
+| POST | `/:id/messages` | Body `{ body, internal? }`. Public reply moves the ticket to `waiting_requester` (chat: `in_progress`), self-assigns, notifies vendor requesters. `internal: true` = staff-only note |
+| PATCH | `/:id` | Body `{ status?, priority?, assign?: "me"\|"none" }`. Guarded on current tier → `409 SUPPORT_TICKET_CHANGED` |
+| POST | `/:id/escalate` | Body `{ reason }`. Moves to the next tier (moderator → 2, admin → 3), unassigns, raises priority, notifies that tier. `409 SUPPORT_CANNOT_ESCALATE` for `super_admin` / closed tickets |
+| GET | `/settings` | `super_admin` \| `admin` → `{ settings: { channels, hours_text, response_time_text, form, updated_at } }` |
+| PATCH | `/settings` | `super_admin` \| `admin`. Body any of `live_chat_enabled, ticket_enabled, email_enabled, support_email, phone_enabled, support_phone, whatsapp_enabled, whatsapp_number, hours_text, response_time_text`. Enabling email / phone / WhatsApp needs its address / number |
+
+Notifications (`/api/dashboard/notifications`): new ticket / chat → tier-1 staff (`support.ticket.new`, `support.chat.new`); escalation → next tier (`support.escalated`); requester reply → assignee (`support.reply`); staff reply / status / escalation → vendor requester.
+
+---
+
 ## Customer addresses — `/api/customer/addresses`
 
 Auth: Bearer **`customer`**.

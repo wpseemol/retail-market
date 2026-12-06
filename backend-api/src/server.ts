@@ -43,6 +43,8 @@ import { dashboardPagesRouter } from "./routes/dashboardPages.js";
 import { dashboardBackupsRouter } from "./routes/dashboardBackups.js";
 import { sellerApplicationsRouter } from "./routes/sellerApplications.js";
 import { dashboardSellerApplicationsRouter } from "./routes/dashboardSellerApplications.js";
+import { supportRouter } from "./routes/support.js";
+import { dashboardSupportRouter } from "./routes/dashboardSupport.js";
 import { requireAppKeys } from "./middleware/appKeys.js";
 import { closeKvStore, initKvStore } from "./lib/kvStore.js";
 import {
@@ -125,6 +127,7 @@ app.use("/api/search", publicSearchRouter);
 app.use("/api/home", publicHomeRouter);
 app.use("/api/home", publicHomeBlocksRouter);
 app.use("/api/seller-applications", sellerApplicationsRouter);
+app.use("/api/support", supportRouter);
 app.use("/api/dashboard/auth", dashboardAuthRouter);
 app.use("/api/dashboard/users", dashboardUsersRouter);
 app.use("/api/dashboard/shops", dashboardVendorsRouter);
@@ -142,6 +145,7 @@ app.use("/api/dashboard/seo", dashboardSeoRouter);
 app.use("/api/dashboard/pages", dashboardPagesRouter);
 app.use("/api/dashboard/backups", dashboardBackupsRouter);
 app.use("/api/dashboard/seller-applications", dashboardSellerApplicationsRouter);
+app.use("/api/dashboard/support", dashboardSupportRouter);
 
 app.use(
   (
