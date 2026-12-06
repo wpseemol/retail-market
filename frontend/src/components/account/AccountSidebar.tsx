@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Heart,
+  LifeBuoy,
   LogOut,
   MapPin,
   Package,
@@ -18,6 +19,7 @@ import {
   isAvatarPresetId,
 } from "@/lib/avatarPresets";
 import type { ApiUser } from "@/lib/api";
+import { useI18n } from "@/components/providers/LocaleProvider";
 
 const nav = [
   {
@@ -37,6 +39,13 @@ const nav = [
     label: "My Addresses",
     match: "prefix" as const,
     icon: MapPin,
+  },
+  {
+    href: "/account/support",
+    label: "Help & Support",
+    i18nLabel: "support" as const,
+    match: "prefix" as const,
+    icon: LifeBuoy,
   },
   {
     href: "/wishlist",
@@ -84,6 +93,7 @@ export default function AccountSidebar() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectAuthUser);
+  const { t } = useI18n();
 
   const fullName = user
     ? `${user.first_name} ${user.last_name}`.trim()
@@ -152,7 +162,7 @@ export default function AccountSidebar() {
                       strokeWidth={1.9}
                       aria-hidden
                     />
-                    {item.label}
+                    {"i18nLabel" in item ? t.support.navLabel : item.label}
                   </Link>
                 </li>
               );
