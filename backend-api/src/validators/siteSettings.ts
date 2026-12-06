@@ -30,6 +30,29 @@ function optionalSafeId(
     .transform(emptyToNull);
 }
 
+/** Social profile link: empty / null clears it, otherwise a safe http(s) URL. */
+const socialUrl = z
+  .union([
+    withSafeInput(
+      z
+        .string()
+        .trim()
+        .max(300)
+        .refine((value) => {
+          try {
+            const url = new URL(value);
+            return url.protocol === "https:" || url.protocol === "http:";
+          } catch {
+            return false;
+          }
+        }, "Enter a full link starting with https://"),
+    ),
+    z.literal(""),
+    z.null(),
+  ])
+  .optional()
+  .transform(emptyToNull);
+
 export const updateSiteSettingsSchema = z.object({
   site_name: withSafeInput(z.string().trim().min(2).max(120)),
   /** SEO fields are owned by `/api/dashboard/seo`; omitted here → left unchanged. */
@@ -164,26 +187,11 @@ export const updateSiteSettingsSchema = z.object({
     .union([withSafeInput(z.string().trim().max(120)), z.literal(""), z.null()])
     .optional()
     .transform(emptyToNull),
-  social_facebook: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_twitter: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_youtube: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_linkedin: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_instagram: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
+  social_facebook: socialUrl,
+  social_twitter: socialUrl,
+  social_youtube: socialUrl,
+  social_linkedin: socialUrl,
+  social_instagram: socialUrl,
 });
 
 export const updateSiteChromeSchema = z.object({
@@ -207,26 +215,11 @@ export const updateSiteChromeSchema = z.object({
     .union([withSafeInput(z.string().trim().max(120)), z.literal(""), z.null()])
     .optional()
     .transform(emptyToNull),
-  social_facebook: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_twitter: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_youtube: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_linkedin: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
-  social_instagram: z
-    .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
-    .optional()
-    .transform(emptyToNull),
+  social_facebook: socialUrl,
+  social_twitter: socialUrl,
+  social_youtube: socialUrl,
+  social_linkedin: socialUrl,
+  social_instagram: socialUrl,
   /** Display order of the social icons (drag & drop in Footer settings). */
   social_order: z
     .array(z.enum(SOCIAL_KEYS))

@@ -86,11 +86,6 @@ export function HeaderSettingsPanel({
           body: {
             topbar_email: values.topbar_email,
             topbar_phone: values.topbar_phone,
-            social_facebook: values.social_facebook,
-            social_twitter: values.social_twitter,
-            social_youtube: values.social_youtube,
-            social_linkedin: values.social_linkedin,
-            social_instagram: values.social_instagram,
           },
         },
       );
@@ -141,32 +136,10 @@ export function HeaderSettingsPanel({
               )}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {(
-              [
-                ["social_facebook", "Facebook URL"],
-                ["social_twitter", "X / Twitter URL"],
-                ["social_youtube", "YouTube URL"],
-                ["social_linkedin", "LinkedIn URL"],
-                ["social_instagram", "Instagram URL"],
-              ] as const
-            ).map(([name, label]) => (
-              <FormField
-                key={name}
-                control={form.control}
-                name={name}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{label}</FormLabel>
-                    <FormControl>
-                      <Input placeholder="https://…" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            ))}
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Social links (add, remove, reorder) are managed in Footer settings and show in both the top bar
+            and the footer.
+          </p>
         </form>
       </Form>
 
@@ -186,8 +159,8 @@ export function HeaderSettingsPanel({
             success={success}
             idle={
               isDirty
-                ? "Unsaved contact & social changes."
-                : "Menu items save instantly. Contact & social fields need Save."
+                ? "Unsaved contact changes."
+                : "Menu items save instantly. Contact fields need Save."
             }
           />
         }
