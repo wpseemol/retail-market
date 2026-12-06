@@ -178,6 +178,8 @@ export type SiteSettingsApiResponse = {
     social_youtube?: string | null;
     social_linkedin?: string | null;
     social_instagram?: string | null;
+    /** Social icon order on the storefront (super admin drag & drop). */
+    social_order?: string[];
     nav?: {
       header: Array<{
         id: string;

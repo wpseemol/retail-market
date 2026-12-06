@@ -23,6 +23,7 @@ import { dashboardShippingRouter } from "./dashboardShipping.js";
 import { dashboardPaymentGatewayRouter } from "./dashboardPaymentGateway.js";
 import { dashboardRecaptchaRouter } from "./dashboardRecaptcha.js";
 import { dashboardKycRouter } from "./dashboardKyc.js";
+import { normalizeSocialOrder } from "../lib/socialOrder.js";
 import {
   createSiteNavItemSchema,
   reorderHomeSectionsSchema,
@@ -119,6 +120,7 @@ async function toDashboardSettings(
     social_youtube: row.social_youtube,
     social_linkedin: row.social_linkedin,
     social_instagram: row.social_instagram,
+    social_order: normalizeSocialOrder(row.social_order),
     og_image_id: row.og_image_id?.toString() ?? null,
     favicon_id: row.favicon_id?.toString() ?? null,
     login_logo_id: row.login_logo_id?.toString() ?? null,
@@ -722,9 +724,16 @@ dashboardSiteSettingsRouter.patch("/chrome", async (req, res) => {
     }
   }
 
+  const nextSocialOrder =
+    data.social_order !== undefined ? normalizeSocialOrder(data.social_order).join(",") : undefined;
+  if (nextSocialOrder !== undefined) {
+    trackChange(changes, "social_order", normalizeSocialOrder(before.social_order).join(","), nextSocialOrder);
+  }
+
   const row = await prisma.siteSettings.update({
     where: { id: 1 },
     data: {
+      ...(nextSocialOrder !== undefined ? { social_order: nextSocialOrder } : {}),
       ...(data.topbar_email !== undefined
         ? { topbar_email: data.topbar_email }
         : {}),
@@ -766,6 +775,8 @@ dashboardSiteSettingsRouter.patch("/chrome", async (req, res) => {
       changes,
     });
   }
+
+  revalidateFrontend(["site-settings"]);
 
   return res.json({
     message: "Header / footer chrome saved",

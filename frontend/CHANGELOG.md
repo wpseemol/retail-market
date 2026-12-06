@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Footer: payment methods image + super-admin social icon order
+
+- `components/home/Footer.tsx`: the five coloured text badges (Master / AMEX / VISA / Discover / PayPal) are replaced by the supplied `public/images/payment-methods.png` (alt text `footer.paymentMethods`, en + bn). Social icons now follow the order chosen in the dashboard and still hide networks without a URL.
+- `lib/socialLinks.ts` (shared icon list + `orderSocialLinks`), `store/siteChromeSlice.ts` (`socialOrder`), `app/layout.tsx` + `lib/siteSettings.ts` (`chrome.social_order`), `components/home/TopBar.tsx` (same order in the top bar).
+- Note: the supplied image is only 300×26 px, so it is shown at that size; a 2× / 3× export would look sharper on retina screens.
+
 ### Chat with a store (WebSocket, online status, login required) + footer support chat link
 
 - `components/chat/StoreChatButton.tsx` + `StorePresenceBadge.tsx`: store page strip with an Online / Offline (last seen) badge and "Chat with store"; guests get "Log in to chat" → `/login?next=/stores/<slug>`. Logged-in shoppers start the chat from a shadcn Form dialog. `app/stores/[slug]/page.tsx` renders it under the hero.

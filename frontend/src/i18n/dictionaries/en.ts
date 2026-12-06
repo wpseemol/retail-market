@@ -122,6 +122,7 @@ const en = {
         rights: "All Rights Reserved.",
         /** Bottom-bar CTA — opens the staff/seller dashboard login. */
         goToDashboard: "Go to Dashboard",
+        paymentMethods: "Accepted payment methods",
         links: {
             laptops: "Laptops & Computers",
             cameras: "Cameras & Photography",
@@ -156,6 +157,7 @@ const en = {
         copyright: string;
         rights: string;
         goToDashboard: string;
+        paymentMethods: string;
         links: Record<string, string>;
     },
     reviews: {

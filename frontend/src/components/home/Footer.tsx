@@ -2,6 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
+import { orderSocialLinks } from "@/lib/socialLinks";
 import Link from "next/link";
 import { LayoutDashboard } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
@@ -107,34 +108,6 @@ function withRequiredCareLinks(
     }
     return next;
 }
-
-const FOOTER_SOCIAL = [
-    {
-        key: "facebook",
-        icon: "/icons/fb.svg",
-        label: "Facebook",
-    },
-    {
-        key: "twitter",
-        icon: "/icons/Twitter X.svg",
-        label: "Twitter X",
-    },
-    {
-        key: "youtube",
-        icon: "/icons/youtube.svg",
-        label: "YouTube",
-    },
-    {
-        key: "linkedin",
-        icon: "/icons/linkedIn.svg",
-        label: "LinkedIn",
-    },
-    {
-        key: "instagram",
-        icon: "/icons/insta.svg",
-        label: "Instagram",
-    },
-] as const;
 
 function localizeLinks(
     links: FallbackLink[],
@@ -243,8 +216,8 @@ export default function Footer() {
         footer.links,
     );
     const logoAlt = format(footer.logoAlt, { name: chrome.siteName });
-    const socialItems = FOOTER_SOCIAL.filter(
-        (item) => chrome.social[item.key as keyof typeof chrome.social],
+    const socialItems = orderSocialLinks(chrome.socialOrder).filter(
+        (item) => chrome.social[item.key],
     );
     const dashboardHref = resolveStorefrontHref("dashboard").href;
 
@@ -439,9 +412,7 @@ export default function Footer() {
                         <ul className="m-0 flex list-none flex-nowrap items-center justify-center gap-1.5 p-0 sm:gap-2.5">
                             {socialItems.map((item) => {
                                 const href =
-                                    chrome.social[
-                                        item.key as keyof typeof chrome.social
-                                    ]!;
+                                    chrome.social[item.key]!;
                                 return (
                                     <li key={item.key} className="shrink-0">
                                         <a
@@ -479,23 +450,14 @@ export default function Footer() {
                             {goToDashboard}
                         </a>
 
-                        <div className="flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2">
-                            <span className="flex h-5 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#FF5F00] text-[7px] font-bold italic text-white sm:h-6 sm:w-10 sm:text-2">
-                                Master
-                            </span>
-                            <span className="flex h-5 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#00AEEF] text-[7px] font-bold text-white sm:h-6 sm:w-10 sm:text-2">
-                                AMEX
-                            </span>
-                            <span className="flex h-5 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#1A1F71] text-[9px] font-bold italic text-white sm:h-6 sm:w-10 sm:text-2.5">
-                                VISA
-                            </span>
-                            <span className="flex h-5 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#E55C20] text-1.5 font-bold uppercase tracking-tighter text-white sm:h-6 sm:w-10 sm:text-[7px]">
-                                Discover
-                            </span>
-                            <span className="flex h-5 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#003087] text-2 font-bold italic text-white sm:h-6 sm:w-10 sm:text-[9px]">
-                                PayPal
-                            </span>
-                        </div>
+                        <Image
+                            src="/images/payment-methods.png"
+                            alt={footer.paymentMethods}
+                            width={300}
+                            height={26}
+                            sizes="300px"
+                            className="h-auto w-65 max-w-full shrink-0 sm:w-75"
+                        />
                     </div>
                 </div>
             </div>

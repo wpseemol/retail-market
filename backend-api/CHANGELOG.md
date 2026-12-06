@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Sortable social icons
+
+- `prisma/schema.prisma` + migration `20261206180000_social_order`: `site_settings.social_order` (CSV of social keys). Applied with `migrate deploy`.
+- `lib/socialOrder.ts` (`normalizeSocialOrder`), `validators/siteSettings.ts` (`social_order` array, unique, enum), `routes/dashboardSiteSettings.ts` (`PATCH /chrome` saves + audits it, returns it, and now calls `revalidateFrontend(["site-settings"])` so footer / top-bar edits show without waiting for the cache), `routes/publicSiteSettings.ts` (`chrome.social_order`). Documented in `API.md`.
+
 ### Store chat: customer ↔ store over WebSocket with online status
 
 - `prisma/schema.prisma` + migration `20261206170000_store_chat`: `StoreChat` (unique per store + customer, unread counters) and `StoreChatMessage`. Applied with `migrate deploy`.

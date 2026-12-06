@@ -123,6 +123,7 @@ const bn: Dictionary = {
         copyright: "কপিরাইট © {year}।",
         rights: "সর্বস্বত্ব সংরক্ষিত।",
         goToDashboard: "ড্যাশবোর্ডে যান",
+        paymentMethods: "গৃহীত পেমেন্ট পদ্ধতি",
         links: {
             laptops: "ল্যাপটপ ও কম্পিউটার",
             cameras: "ক্যামেরা ও ফটোগ্রাফি",

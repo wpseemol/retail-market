@@ -38,6 +38,8 @@ export type SiteChromeState = {
     linkedin: string | null;
     instagram: string | null;
   };
+  /** Display order of the social icons (super admin drag & drop). */
+  socialOrder: string[];
   nav: {
     header: ChromeNavItem[];
     footer_find: ChromeNavItem[];
@@ -63,6 +65,7 @@ export const initialSiteChromeState: SiteChromeState = {
     linkedin: "https://linkedin.com",
     instagram: "https://instagram.com",
   },
+  socialOrder: ["facebook", "twitter", "youtube", "linkedin", "instagram"],
   nav: {
     header: [],
     footer_find: [],
@@ -80,6 +83,7 @@ export type SiteChromeHydratePayload = {
   footerPhone?: string | null;
   footerCallout?: string | null;
   social?: SiteChromeState["social"];
+  socialOrder?: string[];
   nav?: SiteChromeState["nav"];
   homeSections?: HomeSectionState[];
 };
@@ -99,6 +103,7 @@ export function applySiteChromePayload(
     footerCallout:
       p.footerCallout !== undefined ? p.footerCallout : base.footerCallout,
     social: p.social ? { ...base.social, ...p.social } : base.social,
+    socialOrder: p.socialOrder ?? base.socialOrder,
     nav: p.nav ?? base.nav,
     homeSections: p.homeSections ?? base.homeSections,
     hydrated: true,
@@ -118,6 +123,7 @@ const siteChromeSlice = createSlice({
       state.footerPhone = next.footerPhone;
       state.footerCallout = next.footerCallout;
       state.social = next.social;
+      state.socialOrder = next.socialOrder;
       state.nav = next.nav;
       state.homeSections = next.homeSections;
       state.hydrated = true;

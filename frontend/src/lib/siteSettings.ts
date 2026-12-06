@@ -92,6 +92,8 @@ export type PublicSiteSettings = {
       linkedin: string | null;
       instagram: string | null;
     };
+    /** Social icon order chosen by the super admin. */
+    social_order?: string[];
   };
   nav?: {
     header: PublicNavItem[];

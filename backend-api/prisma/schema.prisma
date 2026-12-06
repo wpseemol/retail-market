@@ -1084,6 +1084,8 @@ model SiteSettings {
   social_youtube   String? @db.VarChar(300)
   social_linkedin  String? @db.VarChar(300)
   social_instagram String? @db.VarChar(300)
+  /// Comma-separated social keys in storefront display order (super admin drag & drop).
+  social_order     String? @db.VarChar(120)
 
   updated_at DateTime @updatedAt
 

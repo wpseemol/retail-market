@@ -9,6 +9,7 @@ import {
 } from "@/lib/validators/siteChrome";
 import type { SiteSettingsApiResponse } from "@/lib/validators/siteSettings";
 import { SiteNavMenuEditor } from "@/components/settings/SiteNavMenuEditor";
+import { SocialOrderEditor } from "@/components/settings/SocialOrderEditor";
 import {
   FormStatusMessage,
   StickyFormActions,
@@ -154,6 +155,14 @@ export function FooterSettingsPanel({
           </div>
         </form>
       </Form>
+
+      <SocialOrderEditor
+        token={token}
+        settings={settings}
+        onUpdated={onUpdated}
+        onError={onError}
+        onSuccess={onSuccess}
+      />
 
       <SiteNavMenuEditor
         menu="footer_find"

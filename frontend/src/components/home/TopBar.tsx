@@ -2,6 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
+import { orderSocialLinks } from "@/lib/socialLinks";
 import { useAppSelector } from "@/store/hooks";
 import { selectSiteChrome } from "@/store/siteChromeSlice";
 import { useI18n } from "@/components/providers/LocaleProvider";
@@ -99,35 +100,10 @@ export default function TopBar() {
 
                     {/* Social Media Icons — hidden on narrow phones to avoid overflow */}
                     <div className="hidden sm:flex items-center gap-2">
-                        {(
-                            [
-                                {
-                                    href: social.facebook,
-                                    icon: "/icons/fb.svg",
-                                    label: "Facebook",
-                                },
-                                {
-                                    href: social.twitter,
-                                    icon: "/icons/Twitter X.svg",
-                                    label: "Twitter X",
-                                },
-                                {
-                                    href: social.youtube,
-                                    icon: "/icons/youtube.svg",
-                                    label: "YouTube",
-                                },
-                                {
-                                    href: social.linkedin,
-                                    icon: "/icons/linkedIn.svg",
-                                    label: "LinkedIn",
-                                },
-                                {
-                                    href: social.instagram,
-                                    icon: "/icons/insta.svg",
-                                    label: "Instagram",
-                                },
-                            ] as const
-                        ).map((item) =>
+                        {orderSocialLinks(chrome.socialOrder).map((item) => ({
+                            ...item,
+                            href: social[item.key],
+                        })).map((item) =>
                             item.href ? (
                                 <a
                                     key={item.label}

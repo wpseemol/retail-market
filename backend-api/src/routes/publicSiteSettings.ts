@@ -11,6 +11,7 @@ import {
   toPublicNavItem,
 } from "../lib/siteChrome.js";
 import { toPublicMedia } from "../lib/user.js";
+import { normalizeSocialOrder } from "../lib/socialOrder.js";
 import { normalizeSeoPages } from "../validators/seo.js";
 
 export const publicSiteSettingsRouter = Router();
@@ -96,6 +97,7 @@ export function toPublicChrome(
       linkedin: row.social_linkedin,
       instagram: row.social_instagram,
     },
+    social_order: normalizeSocialOrder(row.social_order),
   };
 }
 

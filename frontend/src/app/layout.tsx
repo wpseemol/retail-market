@@ -203,6 +203,7 @@ export default async function RootLayout({
         footerPhone: settings.chrome?.footer_phone ?? null,
         footerCallout: settings.chrome?.footer_callout ?? null,
         social: settings.chrome?.social,
+        socialOrder: settings.chrome?.social_order,
         nav: {
             header: settings.nav?.header ?? [],
             footer_find: settings.nav?.footer_find ?? [],

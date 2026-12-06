@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withSafeInput } from "./customerAuth.js";
+import { SOCIAL_KEYS } from "../lib/socialOrder.js";
 
 const emptyToNull = (value: string | null | undefined) => {
   if (value === undefined) return undefined;
@@ -226,6 +227,12 @@ export const updateSiteChromeSchema = z.object({
     .union([withSafeInput(z.string().trim().max(300)), z.literal(""), z.null()])
     .optional()
     .transform(emptyToNull),
+  /** Display order of the social icons (drag & drop in Footer settings). */
+  social_order: z
+    .array(z.enum(SOCIAL_KEYS))
+    .max(SOCIAL_KEYS.length)
+    .refine((list) => new Set(list).size === list.length, "Each social network can appear only once")
+    .optional(),
 });
 
 const navMenuEnum = z.enum([

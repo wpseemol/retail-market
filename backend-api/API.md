@@ -1136,7 +1136,7 @@ Auth: Bearer **`super_admin`** only. Drives the main website title, SEO, Open Gr
 | POST | `/favicon` | Multipart field **`image`** · max **1 MB** · always resized |
 | POST | `/login-logo` | Multipart field **`image`** · max **1 MB** · always resized |
 | POST | `/login-image` | Multipart field **`image`** · max **1 MB** · always resized · left side of the storefront login and register pages |
-| PATCH | `/chrome` | Header/footer contact + social URL fields |
+| PATCH | `/chrome` | Header/footer contact + social URL fields, plus `social_order` (array of `facebook\|twitter\|youtube\|linkedin\|instagram`, no duplicates) — storefront icon order. Public `GET /api/site-settings` returns `chrome.social_order` (always the full list). Clears the public settings cache |
 | POST | `/nav` | Create menu item (`header`\|`footer_find`\|`footer_care`\|`footer_sell`) |
 | PATCH | `/nav/:id` | Update label/href/enabled |
 | DELETE | `/nav/:id` | Delete menu item |
@@ -1246,7 +1246,7 @@ Callback URLs are built from `PUBLIC_API_URL` (not editable in the dashboard). W
 **Shipping** (columns on `site_settings`): `shipping_default_fee` (default `60`) is used for products without their own fee. `shipping_vendor_override` (default `true`) lets vendors set a per-product `shipping_fee`; when `false`, fees sent by vendors are ignored (admins can always set it). See the shipping rule under [Customer orders](#customer-orders--apicustomerorders).
 
 **Identity media:** `og_image`, `favicon`, `login_logo` (dashboard sign-in wordmark), `login_image` (storefront login / register side photo)  
-**Chrome:** `topbar_email`, `topbar_phone`, `footer_blurb`, `footer_phone`, `footer_callout`, `social_*`  
+**Chrome:** `topbar_email`, `topbar_phone`, `footer_blurb`, `footer_phone`, `footer_callout`, `social_*`, `social_order`  
 **Menus:** table `site_nav_items` (associative to `site_settings`)  
 **Home:** table `home_sections` (component keys + position + enabled)  
 **Shop catalog:** `shop_default_view` (`grid4`|`grid3`|`grid2`|`list`, default `grid4`), `shop_products_per_page` (default `12`), `shop_pagination_mode` (`pages`|`infinite`, default `pages`), `shop_categories_visible` (default `5`), `shop_brands_visible` (default `6`), `shop_see_all_label` / `shop_show_less_label` (sidebar expand/collapse text), `shop_card_theme` (`classic`|`minimal`|`elevated`|`soft`|`bold`, default `classic` — storefront product card look, super_admin only; unknown stored values read back as `classic`)

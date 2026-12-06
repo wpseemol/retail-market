@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Footer settings: drag & drop order for social icons
+
+- `components/settings/SocialOrderEditor.tsx` (new, shown in Footer settings, super admin): drag handle + up/down buttons, saved instantly with `PATCH /api/dashboard/site-settings/chrome { social_order }`, reverts on error. Shows each network's URL (or "hidden — no URL"). Icons copied to `public/social/`.
+- `lib/validators/siteSettings.ts`: `social_order` on the settings type.
+
 ### Customer chats inbox for stores (live over WebSocket)
 
 - `pages/chats/StoreChatsPage.tsx` (route `/chats`, `STORE_CHAT_ROLES` = vendor in `lib/rbac.ts`): conversation list + thread with live messages, typing, unread; reply uses shadcn Form + Zod (`lib/validators/storeChat.ts`). Falls back to polling when sockets are blocked.
