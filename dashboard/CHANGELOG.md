@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider editor (add / remove / reorder slides)
+- `src/components/settings/HeroSliderEditor.tsx` (new): shadcn Form + react-hook-form + `zodResolver` editor for up to 8 hero slides. Per slide: product image and background image (size badge + dimension check + "always resized on the server" note, via `HomeImageField`), eyebrow, headline, subtext, discount %, price in Taka, button text, product alt text, and product link with the catalog search picker (fills link, price, alt, image). Move up / down, remove (with confirm), add slide, autoplay ms, reset (with confirm).
+- `src/components/settings/home/blockApi.ts` (new): `loadBlock` / `saveBlock` / `resetBlock` / `useBlockFormLifecycle` moved out of `HomeComponentsEditor.tsx` so editors can share them.
+- `src/components/settings/HeroBannerSettingsPanel.tsx`: now shows the slider editor, then the side promo card only. The main-banner fields are gone (the slider replaces them). Available to admin and super admin in Content → Home content, and to super admin in Settings → Home.
+- `src/lib/validators/homeBlocks.ts`: `heroSlideSchema` / `heroSliderFormSchema`. `src/lib/validators/homeHero.ts`: side-only schema. `src/lib/imagePresets.ts`: `hero_slider.*` presets.
+
 ### Hero price label and promo slide price must be in Taka
 - `src/lib/validators/homeBlocks.ts`: added `isForeignCurrency` / `TAKA_ONLY_MESSAGE`; promo slide `price` rejects `$ € £ ¥`, `USD`, `dollar`.
 - `src/lib/validators/homeHero.ts`: `main_price_label` uses the same check (shown by `FormMessage`).

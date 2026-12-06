@@ -292,13 +292,13 @@ No auth. Used by the storefront home page (SSR fetch + cache tags).
 
 | Method | Path | Notes |
 |--------|------|--------|
-| GET | `/hero` | Singleton hero + side promo → `{ hero: { main, side, updated_at } }` |
+| GET | `/hero` | Singleton hero + side promo → `{ hero: { main, side, updated_at } }`. The large left banner is now the **`hero_slider`** block in `/blocks`; `hero.main` is only the legacy fallback / first-run seed. `hero.side` is still live. |
 | GET | `/blocks` | All CMS section JSON + hero → `{ blocks, hero }` (one round-trip) |
 
 **`main`:** `eyebrow`, `headline`, `subtext`, `discount_percent`, `price_label`, `cta_label`, `cta_href`, `product_image`, `bg_image`  
 **`side`:** `badge_label`, `offer_percent`, `offer_label`, `headline`, `discount_percent`, `cta_label`, `cta_href`, `product_image`, `bg_image`  
 
-**`blocks` keys:** `welcome_modal`, `featured`, `deals_banner`, `product_groups`, `promo_slider`, `best_sellers`, `latest_products`, `deals_of_day`, `laptop_repair`, `top_brands` (seeded defaults; table `home_block_contents`).
+**`blocks` keys:** `welcome_modal`, `hero_slider`, `featured`, `deals_banner`, `product_groups`, `promo_slider`, `best_sellers`, `latest_products`, `deals_of_day`, `laptop_repair`, `top_brands` (seeded defaults; table `home_block_contents`).
 
 Missing uploaded images → storefront falls back to built-in static art.
 
@@ -329,6 +329,8 @@ Auth: Bearer **`super_admin`** or **`admin`**. Drives **Content → Home content
 | PATCH | `/:key` | Body `{ content: object }` · Zod per block · safe-input · **`promo_slider`** slides require unique image paths + storefront `cta_href` starting with `/` (legacy `/shop?product=slug` normalized to `/shop/slug`) |
 | POST | `/:key/reset` | Restore seeded defaults |
 | POST | `/:key/images` | Multipart field **`image`** · query/body **`field`** (dot path, e.g. `product_image` or `slides.0.image`; `__proto__` / `prototype` / `constructor` segments are rejected) · max **1 MB** · always resized · writes URL into block JSON |
+
+**Hero slider (`hero_slider`):** `autoplay_ms` (2000–20000), `slides[]` · 1–8: `eyebrow` (1–120), `headline` (2–200), `subtext` (≤300, optional), `discount_percent` (0–100 or `null`), `price_label` (≤40, optional, **Taka only**: `৳`, `Tk`, `BDT`; `$ € £ ¥`, `USD`, `dollar` → 400), `cta_label` (1–40), `cta_href` (storefront path starting with `/`, e.g. `/shop/{slug}`; absolute URLs rejected), `bg_image`, `product_image`, `product_image_alt`. Image uploads via `POST /:key/images?field=slides.N.product_image` (**880 × 700**, 5:4, transparent preferred) or `slides.N.bg_image` (**1600 × 700**, 16:7) · multipart field **`image`** · max **1 MB** · always resized. First run seeds slide 1 from the existing `home_hero_banners` main banner. Editable by `super_admin` and `admin`.
 
 **Promo slider:** `bg_image`, `autoplay_ms` (2000–20000), `slides[]` (`price`, `tagline`, `highlight_text`, `sub_highlight`, `category_tag`, `title_line1`, `title_line2`, `cta_label`, `cta_href`, `image`, `image_alt`) · 1–8 slides.
 

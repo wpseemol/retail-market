@@ -28,7 +28,7 @@ export default function BottomBanners() {
                     <p className="text-text-secondary text-xs sm:text-[13px] font-medium mb-4">
                         Starting{" "}
                         <span className="text-brand-primary font-bold">
-                            560.99
+                            ৳5,999
                         </span>
                     </p>
 
@@ -93,7 +93,7 @@ export default function BottomBanners() {
                     <p className="text-text-secondary text-xs sm:text-[13px] font-medium mb-4">
                         Starting{" "}
                         <span className="text-brand-primary font-bold">
-                            560.99
+                            ৳5,999
                         </span>
                     </p>
 

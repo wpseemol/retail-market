@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Home hero is now a slider (`hero_slider` block)
+- `src/lib/homeBlocks.ts`: new block key `hero_slider` with a default camera slide (price `৳18,099`); `autoplay_ms` + up to 8 `slides`.
+- `src/validators/homeBlocks.ts`: `hero_slider` Zod schema (safe strings, `cta_href` must be a storefront path, Taka-only `price_label`, 1–8 slides).
+- `src/lib/imageOptimize.ts`: `hero_slider.product_image` → `heroMainProduct` (880 × 700), `hero_slider.bg_image` → `heroMainBg` (1600 × 700), so uploads are size-checked and resized.
+- `src/routes/publicHomeBlocks.ts`: first run seeds slide 1 from the existing `home_hero_banners` main banner (copy, price, images), so nothing resets. No schema change, no migration.
+- `API.md`: documented the `hero_slider` block; `/api/home/hero` `main` is now the legacy fallback.
+
 ### Taka-only price labels on the home hero and promo slider
 - `src/routes/publicHome.ts`: default hero `main_price_label` changed from `$ 180.99` to `৳18,099`.
 - `src/validators/homeHero.ts`: new `isForeignCurrency` / `TAKA_ONLY_MESSAGE`; `main_price_label` rejects `$ € £ ¥`, `USD`, `dollar` (400 with a field error).

@@ -33,7 +33,7 @@ frontend/src/
 ├── app/            # (auth), about, account, actions, api (incl. api/revalidate), auth, brands,
 │                   # cart, checkout, contact, faq, shop, stores, terms, wishlist, sitemap.ts, robots.ts, manifest.ts
 ├── components/     # auth/, cart/, content/ (FAQ / Terms hero, FaqExplorer, HelpCta, PlainRichText),
-│                   # home/ (Header, MobileAppTabBar, Footer, hero + home sections),
+│                   # home/ (Header, MobileAppTabBar, Footer, hero slider + side card, home sections),
 │                   # product UI, reviews/ (PDP reviews + write dialog),
 │                   # seo/ (JsonLd), showcase/ (store + brand page sections, theme, hero, directory),
 │                   # ui/ (shadcn form, label, dialog, sheet, drawer/vaul, tooltip)

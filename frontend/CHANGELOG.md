@@ -5,6 +5,14 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Home hero main banner is now a slider
+- `src/components/home/HeroMainSlider.tsx` (new, client): crossfade slider for the large left hero card. Dots, prev/next, autoplay that pauses on hover/focus, swipe on touch, `prefers-reduced-motion` respected, ARIA carousel roles, only the first slide's images are `priority`. One slide shows no controls.
+- `src/components/home/HeroMedia.tsx` (new): shared `HeroBg` / `HeroProduct` (moved out of `HeroBanner.tsx`).
+- `src/components/home/HeroBanner.tsx`: renders the slider plus the unchanged side card; takes the CMS `hero_slider` block.
+- `src/lib/homeHero.ts`: `HeroSlide` types and `resolveHeroSlides` (falls back to the legacy single main banner if the block is missing or invalid).
+- `src/app/page.tsx`: passes `home.blocks.hero_slider` to `HeroBanner`.
+- `src/components/home/LatestProducts/BottomBanners.tsx`: the two "Starting 560.99" banners now read `৳5,999` (Taka).
+
 ### Home hero price shows Taka
 - `src/lib/homeHero.ts`: fallback hero `price_label` changed from `$ 180.99` to `৳18,099` (Bangladesh store). The live value comes from the dashboard (Content → Home content → Hero banner).
 
