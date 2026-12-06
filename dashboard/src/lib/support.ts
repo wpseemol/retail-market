@@ -107,7 +107,7 @@ export const SUPPORT_PRIORITY_META: Record<SupportPriority, { label: string; pil
 export const SUPPORT_TIER_LABEL: Record<number, string> = {
   1: "Tier 1 · Moderator",
   2: "Tier 2 · Admin",
-  3: "Tier 3 · Final appeal",
+  3: "Tier 3 · Super admin",
 };
 
 export type SupportTicket = {

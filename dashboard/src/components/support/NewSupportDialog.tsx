@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 export function NewSupportDialog({
@@ -52,6 +53,7 @@ export function NewSupportDialog({
       category: "order_issue",
       priority: "normal",
       subject: "",
+      link_order: false,
       order_number: "",
       message: "",
     },
@@ -64,6 +66,7 @@ export function NewSupportDialog({
         category: "order_issue",
         priority: "normal",
         subject: "",
+        link_order: false,
         order_number: "",
         message: "",
       });
@@ -73,6 +76,7 @@ export function NewSupportDialog({
   const submitting = form.formState.isSubmitting;
   const isChat = channel === "live_chat";
   const length = form.watch("message").length;
+  const linkOrder = form.watch("link_order");
 
   async function onSubmit(values: SupportRequestFormValues) {
     try {
@@ -83,7 +87,7 @@ export function NewSupportDialog({
           category: values.category,
           priority: values.priority,
           subject: values.subject || undefined,
-          order_number: values.order_number || undefined,
+          order_number: values.link_order ? values.order_number || undefined : undefined,
           message: values.message,
         },
       });
@@ -111,6 +115,10 @@ export function NewSupportDialog({
               : "For order disputes, payouts or technical problems. We reply inside the ticket."}
           </DialogDescription>
         </DialogHeader>
+        <p className="m-0 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          A moderator answers first. If your case needs more help, the moderator brings in an admin, and an admin can
+          bring in the super admin. Your store is attached automatically.
+        </p>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
@@ -185,18 +193,45 @@ export function NewSupportDialog({
 
             <FormField
               control={form.control}
-              name="order_number"
+              name="link_order"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Order number (optional)</FormLabel>
+                <FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+                  <div className="space-y-0.5">
+                    <FormLabel>Link an order</FormLabel>
+                    <FormDescription>Only needed when this is about a specific order.</FormDescription>
+                  </div>
                   <FormControl>
-                    <Input {...field} maxLength={40} placeholder="NIY-…" autoComplete="off" />
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked);
+                        if (!checked) {
+                          form.setValue("order_number", "");
+                          form.clearErrors("order_number");
+                        }
+                      }}
+                    />
                   </FormControl>
-                  <FormDescription>Link an order that contains your store&apos;s products.</FormDescription>
-                  <FormMessage />
                 </FormItem>
               )}
             />
+
+            {linkOrder ? (
+              <FormField
+                control={form.control}
+                name="order_number"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Order number</FormLabel>
+                    <FormControl>
+                      <Input {...field} maxLength={40} placeholder="NIY-…" autoComplete="off" autoFocus />
+                    </FormControl>
+                    <FormDescription>An order that contains your store&apos;s products.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : null}
 
             <FormField
               control={form.control}

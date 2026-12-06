@@ -4,7 +4,11 @@ import { prisma } from "./prisma.js";
 import { actorStoreIds } from "./vendorAccess.js";
 import { findStaffUserIds, notifyUsers } from "./notifications.js";
 
-/** Staff tiers: 1 moderator (first line), 2 admin (escalation), 3 super_admin (final appeal). */
+/**
+ * Staff tiers: 1 moderator (first line), 2 admin (escalation), 3 super_admin (final appeal).
+ * Each role works **only its own tier**: a requester starts with a moderator; an admin only sees a
+ * ticket after a moderator escalates it, and the super admin only after an admin escalates it.
+ */
 export const SUPPORT_MAX_TIER = 3;
 const TIER_BY_ROLE: Partial<Record<UserRole, number>> = {
   moderator: 1,
@@ -12,8 +16,8 @@ const TIER_BY_ROLE: Partial<Record<UserRole, number>> = {
   super_admin: 3,
 };
 const ROLES_BY_TIER: Record<number, Array<"moderator" | "admin" | "super_admin">> = {
-  1: ["moderator", "admin"],
-  2: ["admin", "super_admin"],
+  1: ["moderator"],
+  2: ["admin"],
   3: ["super_admin"],
 };
 
@@ -31,13 +35,12 @@ export function staffTier(role: UserRole): number {
 
 /** Tickets a staff role can see in the inbox. */
 export function staffTicketScope(role: UserRole): Prisma.SupportTicketWhereInput {
-  if (role === "super_admin") return {};
-  return { tier: { lte: staffTier(role) } };
+  return { tier: staffTier(role) };
 }
 
-/** A role may reply to / change a ticket only at or below its own tier. */
+/** A role may reply to / change a ticket only while it sits in that role's own tier. */
 export function staffCanActOn(role: UserRole, ticketTier: number): boolean {
-  return ticketTier <= staffTier(role);
+  return ticketTier === staffTier(role);
 }
 
 export const OPEN_STATUSES = ["open", "in_progress", "waiting_requester"] as const;

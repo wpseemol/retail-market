@@ -25,6 +25,8 @@ export const supportRequestFormSchema = z
         z.string().trim().min(5, "Subject must be at least 5 characters").max(150, "Subject must be at most 150 characters"),
       ),
     ]),
+    /** UI switch — the order number field only exists while this is on. */
+    link_order: z.boolean(),
     order_number: z.union([
       z.literal(""),
       withSafeInput(
@@ -41,6 +43,9 @@ export const supportRequestFormSchema = z
   .superRefine((value, ctx) => {
     if (value.channel === "ticket" && value.subject.length < 5) {
       ctx.addIssue({ code: "custom", path: ["subject"], message: "Subject must be at least 5 characters" });
+    }
+    if (value.link_order && value.order_number.length < 3) {
+      ctx.addIssue({ code: "custom", path: ["order_number"], message: "Enter the order number, or turn off “Link an order”" });
     }
   });
 export type SupportRequestFormValues = z.infer<typeof supportRequestFormSchema>;

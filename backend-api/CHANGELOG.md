@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Support: strict moderator → admin → super admin chain
+
+- `lib/support.ts`: `staffTicketScope` / `staffCanActOn` now match only the role's own tier (before, admins also saw tier 1 and the super admin saw everything); `notifyTierStaff` notifies only the role of that tier (new tickets → moderators only, tier 2 → admins only, tier 3 → super admins only).
+- `routes/dashboardSupport.ts`: `next_tier` is always `ticket.tier + 1`; moderators can only escalate to admin and admins to the super admin. Documented in `API.md`.
+- Existing tier-1 tickets are no longer visible to admins / super admin; they stay with moderators until escalated.
+
 ### Social links: URL validation
 
 - `validators/siteSettings.ts`: `social_facebook|twitter|youtube|linkedin|instagram` now must be a safe `http(s)` URL (empty / null still clears it and hides the icon). Documented in `API.md`.

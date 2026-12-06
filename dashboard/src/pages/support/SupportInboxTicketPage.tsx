@@ -76,8 +76,9 @@ function EscalateDialog({
         <DialogHeader>
           <DialogTitle>Escalate to {nextTier ? SUPPORT_TIER_LABEL[nextTier] : "next tier"}</DialogTitle>
           <DialogDescription>
-            The ticket moves to the next support tier and leaves your queue. Your reason is an internal note; the
-            requester only sees that it was escalated.
+            The ticket moves to {nextTier === 3 ? "the super admin" : "an admin"} and leaves your queue — only you can
+            bring them in, and you will not be able to reply afterwards. Your reason is an internal note; the requester
+            only sees that it was escalated.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -249,7 +250,7 @@ export default function SupportInboxTicketPage() {
             postPath={`/api/dashboard/support/${ticket.id}/messages`}
             allowInternal
             disabled={!canAct}
-            disabledReason="This ticket was escalated above your support tier — you can read it but not reply."
+            disabledReason="This ticket is no longer in your support tier, so you cannot reply."
             onSent={(m) => {
               append(m);
               if (!m.internal) void reload();
@@ -346,7 +347,11 @@ export default function SupportInboxTicketPage() {
               className="gap-1.5"
             >
               <ArrowUpRight className="size-4" />
-              {permissions?.next_tier ? `Escalate to tier ${permissions.next_tier}` : "Escalate"}
+              {permissions?.next_tier === 2
+                ? "Escalate to admin"
+                : permissions?.next_tier === 3
+                  ? "Escalate to super admin"
+                  : "Escalate"}
             </Button>
           </PagePanel>
         </aside>

@@ -37,6 +37,8 @@ import {
 /**
  * Staff support inbox, tiered like the RBAC matrix:
  * moderator = tier 1, admin = tier 2, super_admin = tier 3 (final appeal).
+ * Each role sees only its own tier: moderators take every new request, admins only get what a
+ * moderator escalates, and the super admin only gets what an admin escalates.
  * Vendors raise their own tickets through `/api/support` instead.
  */
 export const dashboardSupportRouter = Router();
@@ -62,7 +64,7 @@ function validationError(
 /** What the signed-in role may do with this ticket (the UI reads this instead of guessing). */
 function ticketPermissions(role: UserRole, ticket: { tier: number; status: SupportTicketStatus }) {
   const canAct = staffCanActOn(role, ticket.tier);
-  const nextTier = Math.max(ticket.tier, staffTier(role)) + 1;
+  const nextTier = ticket.tier + 1;
   return {
     can_act: canAct,
     can_reply: canAct && ticket.status !== "closed",
@@ -237,7 +239,7 @@ async function loadTicket(req: Request, res: Response): Promise<TicketRow | null
 function ensureCanAct(req: Request, res: Response, ticket: TicketRow) {
   if (staffCanActOn(req.auth!.role, ticket.tier)) return true;
   res.status(403).json({
-    message: "This ticket was escalated above your support tier",
+    message: "This ticket is no longer in your support tier",
     code: "SUPPORT_TIER_TOO_LOW",
   });
   return false;

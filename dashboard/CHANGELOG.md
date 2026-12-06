@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Vendor support: moderator-first chain + order number only on request
+
+- `components/support/NewSupportDialog.tsx` + `lib/validators/support.ts`: the order number field is hidden by default and only appears (and is required) after the vendor turns on "Link an order"; chats and tickets without it never ask for one. Added a short note that a moderator answers first, then an admin if the moderator escalates, then the super admin if the admin escalates. The vendor's store is attached automatically by the API.
+- Inbox: `pages/support/SupportInboxPage.tsx` tier hint ("Takes every new request" / "Only tickets a moderator escalates" / "Only tickets an admin escalates"); `SupportInboxTicketPage.tsx` buttons read "Escalate to admin" / "Escalate to super admin" with matching dialog text; `lib/support.ts` tier 3 label is now "Super admin".
+
 ### Footer settings: add / edit / remove social links
 
 - `components/settings/SocialLinksEditor.tsx` replaces `SocialOrderEditor`: per-network URL field (shadcn Form + Zod via `lib/validators/socialLinks.ts`), "Add a social link" buttons for networks not shown, remove with a confirm modal (clears the link so the icon disappears from the storefront), drag & up/down reorder. Reorder / remove save instantly; URL edits use "Save links". A listed row with an empty URL is rejected on save.

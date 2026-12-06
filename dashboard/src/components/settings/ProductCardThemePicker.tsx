@@ -29,7 +29,8 @@ const LOOKS: Record<ProductCardTheme, PreviewLook> = {
         badge: "",
         corner: true,
         title: "font-medium",
-        cartBtn: "rounded-lg border border-primary/50 bg-primary/5 text-primary",
+        cartBtn:
+            "rounded-lg border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-lg bg-primary text-primary-foreground",
     },
     minimal: {
@@ -37,7 +38,8 @@ const LOOKS: Record<ProductCardTheme, PreviewLook> = {
         image: IMAGE_WELL,
         badge: "left-2 top-2 rounded-sm border border-primary bg-card/90 px-1.5 py-0.5 text-primary",
         title: "font-normal",
-        cartBtn: "rounded-none border border-primary/50 bg-primary/5 text-primary",
+        cartBtn:
+            "rounded-none border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-none bg-primary text-primary-foreground",
     },
     elevated: {
@@ -45,7 +47,8 @@ const LOOKS: Record<ProductCardTheme, PreviewLook> = {
         image: IMAGE_WELL,
         badge: "left-2.5 top-2.5 rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground",
         title: "font-semibold",
-        cartBtn: "rounded-lg border border-primary/50 bg-primary/5 text-primary",
+        cartBtn:
+            "rounded-lg border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-lg bg-primary text-primary-foreground",
     },
     soft: {
@@ -54,7 +57,8 @@ const LOOKS: Record<ProductCardTheme, PreviewLook> = {
         badge: "left-3 top-3 rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground",
         center: true,
         title: "font-medium",
-        cartBtn: "rounded-full border border-primary/50 bg-primary/5 text-primary",
+        cartBtn:
+            "rounded-full border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-full bg-primary text-primary-foreground",
     },
     bold: {
@@ -62,7 +66,8 @@ const LOOKS: Record<ProductCardTheme, PreviewLook> = {
         image: "bg-muted",
         badge: "left-0 top-1.5 bg-foreground px-2.5 py-1 tracking-widest text-background",
         title: "font-bold uppercase tracking-wide",
-        cartBtn: "rounded-none border border-primary/50 bg-primary/5 text-primary",
+        cartBtn:
+            "rounded-none border border-primary/50 bg-primary/5 text-primary",
         buyBtn: "rounded-none bg-primary text-primary-foreground",
         accentBar: true,
     },
@@ -73,7 +78,10 @@ function ThemePreviewCard({ theme }: { theme: ProductCardTheme }) {
     return (
         <div
             aria-hidden="true"
-            className={cn("relative flex w-full flex-col overflow-hidden", look.card)}
+            className={cn(
+                "relative flex w-full flex-col overflow-hidden",
+                look.card,
+            )}
         >
             {look.accentBar ? (
                 <span className="absolute inset-x-0 top-0 z-10 h-1 bg-primary" />
@@ -115,7 +123,11 @@ function ThemePreviewCard({ theme }: { theme: ProductCardTheme }) {
             >
                 <span className="flex items-center gap-0.5 text-[#FF8A00]">
                     {[0, 1, 2, 3].map((i) => (
-                        <Star key={i} className="size-3 fill-current" strokeWidth={1.5} />
+                        <Star
+                            key={i}
+                            className="size-3 fill-current"
+                            strokeWidth={1.5}
+                        />
                     ))}
                     <Star className="size-3" strokeWidth={1.5} />
                 </span>
@@ -136,16 +148,28 @@ function ThemePreviewCard({ theme }: { theme: ProductCardTheme }) {
                     <span className="text-[13px] font-semibold text-primary">
                         BDT 119,880
                     </span>
-                    <del className="text-[10px] text-muted-foreground">BDT 131,880</del>
+                    <del className="text-[10px] text-muted-foreground">
+                        BDT 131,880
+                    </del>
                     <span className="rounded-sm bg-destructive/10 px-1 text-[10px] font-semibold text-destructive">
                         -9%
                     </span>
                 </span>
                 <span className="mt-1 grid w-full grid-cols-2 gap-1.5 text-[10.5px] font-semibold">
-                    <span className={cn("flex h-7 items-center justify-center", look.cartBtn)}>
+                    <span
+                        className={cn(
+                            "flex h-7 items-center justify-center",
+                            look.cartBtn,
+                        )}
+                    >
                         Add to Cart
                     </span>
-                    <span className={cn("flex h-7 items-center justify-center", look.buyBtn)}>
+                    <span
+                        className={cn(
+                            "flex h-7 items-center justify-center",
+                            look.buyBtn,
+                        )}
+                    >
                         Buy Now
                     </span>
                 </span>
@@ -168,7 +192,7 @@ export function ProductCardThemePicker({
         <div
             role="radiogroup"
             aria-label="Product card theme"
-            className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]"
+            className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
         >
             {PRODUCT_CARD_THEME_OPTIONS.map((option) => {
                 const selected = option.value === value;
@@ -188,7 +212,7 @@ export function ProductCardThemePicker({
                         )}
                     >
                         <span className="relative block bg-muted/50 p-4">
-                            <span className="mx-auto block max-w-[13.5rem]">
+                            <span className="mx-auto block max-w-54">
                                 <ThemePreviewCard theme={option.value} />
                             </span>
                             <span

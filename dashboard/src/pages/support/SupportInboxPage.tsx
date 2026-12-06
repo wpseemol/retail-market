@@ -77,7 +77,10 @@ function Stat({ icon, label, value, hint }: { icon: React.ReactNode; label: stri
   );
 }
 
-/** Staff support inbox — moderators work tier 1, admins tier 2, super admin everything. */
+/**
+ * Staff support inbox — every role sees only its own tier: moderators take new requests, admins only
+ * what a moderator escalates, the super admin only what an admin escalates.
+ */
 export default function SupportInboxPage() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [search, setSearch] = useState("");
@@ -141,7 +144,7 @@ export default function SupportInboxPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Support inbox"
-        description="Live chats and tickets from customers and vendors. Reply, hand over to the next tier, or resolve."
+        description="Live chats and tickets from customers and vendors. Reply, escalate to the next role if you need help, or resolve."
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5">
             <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} /> Refresh
@@ -157,7 +160,15 @@ export default function SupportInboxPage() {
           icon={<span className="text-xs font-bold">T{data?.tier ?? "?"}</span>}
           label="Your support tier"
           value={data ? (SUPPORT_TIER_LABEL[data.tier]?.split(" · ")[1] ?? `Tier ${data.tier}`) : "—"}
-          hint={data ? (data.tier === 1 ? "Sees tier 1" : data.tier === 2 ? "Sees tiers 1–2" : "Sees all tiers") : undefined}
+          hint={
+            data
+              ? data.tier === 1
+                ? "Takes every new request"
+                : data.tier === 2
+                  ? "Only tickets a moderator escalates"
+                  : "Only tickets an admin escalates"
+              : undefined
+          }
         />
       </div>
 

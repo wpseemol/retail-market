@@ -673,7 +673,7 @@ Four channels: **live chat**, **support tickets**, **email**, **phone / WhatsApp
 
 ### Staff inbox — `/api/dashboard/support`
 
-Roles: **`super_admin` \| `admin` \| `moderator`**. Visibility: moderator → tier 1; admin → tiers 1–2; super_admin → all. A role can only reply / change tickets at or below its own tier (`403 SUPPORT_TIER_TOO_LOW`).
+Roles: **`super_admin` \| `admin` \| `moderator`**. **Each role sees and works only its own tier** (others get `404`): every new request starts with a **moderator** (tier 1); an **admin** only gets a ticket after a moderator escalates it (tier 2); the **super admin** only gets it after an admin escalates it (tier 3). Moderators cannot escalate straight to the super admin, and nobody can escalate from tier 3. Escalating moves the ticket out of the escalator's queue (`403 SUPPORT_TIER_TOO_LOW` if it changed meanwhile). New-ticket notifications go to moderators only; escalation notifications go to the next role only.
 
 | Method | Path | Notes |
 |--------|------|--------|
@@ -682,7 +682,7 @@ Roles: **`super_admin` \| `admin` \| `moderator`**. Visibility: moderator → ti
 | GET | `/:id` | `?after=<messageId>` → `{ ticket, messages (incl. internal notes), permissions { can_act, can_reply, can_escalate, next_tier } }` |
 | POST | `/:id/messages` | Body `{ body, internal? }`. Public reply moves the ticket to `waiting_requester` (chat: `in_progress`), self-assigns, notifies vendor requesters. `internal: true` = staff-only note |
 | PATCH | `/:id` | Body `{ status?, priority?, assign?: "me"\|"none" }`. Guarded on current tier → `409 SUPPORT_TICKET_CHANGED` |
-| POST | `/:id/escalate` | Body `{ reason }`. Moves to the next tier (moderator → 2, admin → 3), unassigns, raises priority, notifies that tier. `409 SUPPORT_CANNOT_ESCALATE` for `super_admin` / closed tickets |
+| POST | `/:id/escalate` | Body `{ reason }`. Moves to the next tier (moderator → admin, admin → super_admin), unassigns, raises priority, notifies that tier. `409 SUPPORT_CANNOT_ESCALATE` for `super_admin` / closed tickets |
 | GET | `/settings` | `super_admin` \| `admin` → `{ settings: { channels, hours_text, response_time_text, form, updated_at } }` |
 | PATCH | `/settings` | `super_admin` \| `admin`. Body any of `live_chat_enabled, ticket_enabled, email_enabled, support_email, phone_enabled, support_phone, whatsapp_enabled, whatsapp_number, hours_text, response_time_text`. Enabling email / phone / WhatsApp needs its address / number |
 
