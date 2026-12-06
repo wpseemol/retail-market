@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: closed when the shopper deletes them
+
+- `src/lib/storeChat.ts`: `toPublicChat` returns `closed` / `closed_at` (hidden by the shopper). `src/routes/storeChat.ts`: `POST /conversations/:id/messages?as=store` answers `409 CHAT_CLOSED` for a closed chat; deleting a chat pushes `{ type: "closed", chat_id }` to the store team and staff. `src/lib/chatSocket.ts`: new `closed` event type. The shopper writing again (or `POST /direct`) reopens it. `API.md` / `AGENTS.md` updated.
+
 ### Platform messages labelled with the brand name
 
 - `src/routes/storeChat.ts`: the sender name for direct messages and the store-owner bell notification title now say "Niyenin support". `API.md` and `AGENTS.md` label names updated.

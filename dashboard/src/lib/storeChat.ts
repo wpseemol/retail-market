@@ -12,6 +12,9 @@ export type StoreChat = {
   store: { id: string; name: string; slug?: string };
   /** Super admin / admin looking at a chat that belongs to another store (or to support). */
   oversight?: boolean;
+  /** The shopper deleted the conversation: history is kept, but it is closed until they write again. */
+  closed?: boolean;
+  closed_at?: string | null;
   /** Which side the signed-in user is on: store team (default) or the shopper side of a support chat. */
   viewAs?: ChatSide;
   customer: { id: string; name: string; avatar: { id: string; path: string } | null; avatar_preset?: string | null };
@@ -59,6 +62,7 @@ export type ChatEvent =
   | { type: "message"; chat_id: string; message: ChatMessage }
   | { type: "read"; chat_id: string; side: ChatSide }
   | { type: "typing"; chat_id: string; side: ChatSide }
+  | { type: "closed"; chat_id: string }
   | { type: "presence"; vendor_id: string; online: boolean; last_seen_at: string | null };
 
 /**

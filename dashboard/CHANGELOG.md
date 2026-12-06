@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: "Chat closed" when the shopper deletes them
+
+- `src/pages/chats/StoreChatsPage.tsx`: a chat the shopper deleted shows a **Closed** pill in the list, a "Chat closed" banner in the thread (with the date) and no composer — history stays visible. Updates live on the new `closed` socket event; a 409 on send refreshes the state. `src/lib/storeChat.ts`: `StoreChat.closed` / `closed_at`, `ChatEvent` `closed`. `AGENTS.md` updated.
+
 ### Platform messages labelled with the brand name
 
 - `src/pages/chats/StoreChatsPage.tsx`, `src/components/chats/DirectMessageDialog.tsx`, `src/components/stores/StoreCard.tsx`: the badge, thread title, list label, banner, dialog text and toast say "Niyenin support" instead of "Website support".

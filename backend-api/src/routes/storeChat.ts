@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { rateLimit } from "../lib/rateLimit.js";
-import { recordHeartbeat, signChatTicket, storePresence, CHAT_WS_PATH } from "../lib/chatSocket.js";
+import { chatRecipientIds, emitToUsers, recordHeartbeat, signChatTicket, storePresence, CHAT_WS_PATH } from "../lib/chatSocket.js";
 import type { Prisma } from "@prisma/client";
 import {
   CHAT_PAGE_SIZE,
@@ -372,6 +372,13 @@ storeChatRouter.post(
     const access = await resolveChatAccess(id, req.auth!.userId, as.data.as, req.auth!.role);
     if (!access) return res.status(404).json({ message: "Conversation not found" });
     const { chat, side, member } = access;
+    // The shopper deleted the conversation: it is closed until they write again.
+    if (side === "store" && hiddenFromCustomer(chat)) {
+      return res.status(409).json({
+        message: "The shopper deleted this conversation, so it is closed. You can reply again if they write to you.",
+        code: "CHAT_CLOSED",
+      });
+    }
     // Website support: anyone answering a support chat, or a super admin / admin answering a store's
     // chat without being on that store's team. The shopper sees these with a "Website support" badge.
     const staff = side === "store" && (chat.vendor_id === null || !member);
@@ -542,6 +549,8 @@ storeChatRouter.delete(
       where: { id },
       data: { customer_deleted_at: new Date(), customer_unread: 0 },
     });
+    // Tell the store team (and staff) live that the conversation is now closed.
+    emitToUsers(await chatRecipientIds(access.chat.vendor_id), { type: "closed", chat_id: id.toString() }, "store");
     return res.json({ message: "Conversation deleted" });
   }),
 );

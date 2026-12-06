@@ -144,6 +144,12 @@ export function toPublicChat(
       avatar_preset: chat.customer.avatar_preset ?? null,
     },
     preview: chat.last_message_preview,
+    /**
+     * The shopper deleted the conversation. The store side keeps the history but it is closed:
+     * no replies until the shopper writes again (which reopens it).
+     */
+    closed: hiddenFromCustomer(chat),
+    closed_at: chat.customer_deleted_at ? chat.customer_deleted_at.toISOString() : null,
     /** Platform staff overseeing someone else's chat. Their view never clears or shows the team's unread. */
     oversight,
     unread: side === "customer" ? chat.customer_unread : oversight ? 0 : chat.store_unread,

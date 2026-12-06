@@ -8,6 +8,7 @@ import {
     Eye,
     Headset,
     Loader2,
+    Lock,
     MessageCircle,
     MessageSquarePlus,
     Package,
@@ -114,7 +115,10 @@ function ProductMessageCard({ product }: { product: ChatMessageProduct }) {
                 />
             ) : (
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted">
-                    <Package className="size-5 text-muted-foreground" aria-hidden />
+                    <Package
+                        className="size-5 text-muted-foreground"
+                        aria-hidden
+                    />
                 </span>
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -230,7 +234,9 @@ export default function StoreChatsPage() {
         const [team, support] = await Promise.all([
             apiFetch<{ chats: StoreChat[] }>(
                 "/api/chat/conversations?as=store",
-                { method: "GET" },
+                {
+                    method: "GET",
+                },
             ).catch((err: unknown) => {
                 teamError = err;
                 return { chats: [] as StoreChat[] };
@@ -280,7 +286,8 @@ export default function StoreChatsPage() {
                     nonce: Date.now(),
                 });
                 void loadList();
-            } else if (event.type === "read") {
+            } else if (event.type === "read" || event.type === "closed") {
+                // "closed" = the shopper deleted the conversation; the list marks it closed.
                 void loadList();
             } else if (event.type === "typing") {
                 // Show typing only from the other side of that conversation.
@@ -469,6 +476,15 @@ export default function StoreChatsPage() {
                                                         ? "typing…"
                                                         : (chat.preview ?? "")}
                                                 </span>
+                                                {chat.closed ? (
+                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                        <Lock
+                                                            className="size-2.5"
+                                                            aria-hidden
+                                                        />
+                                                        Closed
+                                                    </span>
+                                                ) : null}
                                                 {chat.unread > 0 ? (
                                                     <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-semibold text-white">
                                                         {chat.unread}
@@ -672,6 +688,7 @@ function ChatThread({
             form.reset({ body: "" });
             onReadStable();
         } catch (err) {
+            if (err instanceof ApiError && err.status === 409) onReadStable();
             toast.error(
                 err instanceof ApiError
                     ? err.message
@@ -692,6 +709,8 @@ function ChatThread({
     if (loading) {
         return <Skeleton className="m-4 h-96 w-full" />;
     }
+    // The shopper deleted the conversation → closed (the list's live state wins over this thread's last load).
+    const closed = Boolean(summary?.closed ?? chat?.closed);
     if (error || !chat) {
         return (
             <div className="flex flex-col items-start gap-3 p-6">
@@ -731,12 +750,37 @@ function ChatThread({
                     <p className="m-0 text-xs text-muted-foreground">
                         {typing
                             ? "typing…"
-                            : viewAs === "customer"
-                              ? "The platform team writes to you here — reply below"
-                              : "Customer"}
+                            : closed
+                              ? "Customer · Closed"
+                              : viewAs === "customer"
+                                ? "The platform team writes to you here — reply below"
+                                : "Customer"}
                     </p>
                 </div>
             </header>
+
+            {closed ? (
+                <div
+                    className="flex items-start gap-2 border-b border-border/60 bg-muted px-4 py-2.5 text-xs"
+                    role="status"
+                >
+                    <Lock
+                        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                        aria-hidden
+                    />
+                    <span className="text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                            Chat closed.
+                        </span>{" "}
+                        The shopper deleted this conversation
+                        {(summary?.closed_at ?? chat.closed_at)
+                            ? ` on ${formatChatTime(summary?.closed_at ?? chat.closed_at ?? "")}`
+                            : ""}
+                        . The history stays here for your records. It opens
+                        again if they write to you.
+                    </span>
+                </div>
+            ) : null}
 
             {chat.oversight ? (
                 <div className="flex items-center gap-2 border-b border-border/60 bg-amber-500/10 px-4 py-2 text-xs">
@@ -806,7 +850,9 @@ function ChatThread({
                             viewAs === "customer"
                                 ? m.side === "customer"
                                 : m.side === "store" && (!m.staff || isStaff);
-                        const fromSupport = Boolean(m.staff) || (viewAs === "customer" && m.side === "store");
+                        const fromSupport =
+                            Boolean(m.staff) ||
+                            (viewAs === "customer" && m.side === "store");
                         return (
                             <li
                                 key={m.id}
@@ -844,9 +890,11 @@ function ChatThread({
                                     {fromSupport ? (
                                         <SupportBadge />
                                     ) : m.side === "store" ? (
-                                        chat.oversight
-                                            ? chat.store.name
-                                            : "Your store"
+                                        chat.oversight ? (
+                                            chat.store.name
+                                        ) : (
+                                            "Your store"
+                                        )
                                     ) : viewAs === "customer" ? (
                                         "You"
                                     ) : (
@@ -861,69 +909,76 @@ function ChatThread({
                 </ol>
             </div>
 
-            <Form {...form}>
-                <form
-                    onSubmit={form.handleSubmit(onSubmit)}
-                    className="flex flex-col gap-2 border-t border-border/60 p-4"
-                    noValidate
-                >
-                    <FormField
-                        control={form.control}
-                        name="body"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormControl>
-                                    <Textarea
-                                        {...field}
-                                        rows={3}
-                                        maxLength={CHAT_MESSAGE_MAX}
-                                        placeholder="Write a reply…"
-                                        aria-label="Reply"
-                                        className="resize-none"
-                                        onChange={(event) => {
-                                            field.onChange(event);
-                                            notifyTyping();
-                                        }}
-                                        onKeyDown={(event) => {
-                                            if (
-                                                event.key === "Enter" &&
-                                                (event.metaKey || event.ctrlKey)
-                                            ) {
-                                                event.preventDefault();
-                                                void form.handleSubmit(
-                                                    onSubmit,
-                                                )();
-                                            }
-                                        }}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                            {length}/{CHAT_MESSAGE_MAX}{" "}
-                            <span className="ml-2 hidden sm:inline">
-                                Ctrl + Enter to send
-                            </span>
-                        </span>
-                        <Button
-                            type="submit"
-                            size="sm"
-                            disabled={form.formState.isSubmitting}
-                            className="gap-2"
-                        >
-                            {form.formState.isSubmitting ? (
-                                <Loader2 className="size-4 animate-spin" />
-                            ) : (
-                                <SendHorizontal className="size-4" />
+            {closed ? (
+                <p className="m-0 border-t border-border/60 px-4 py-4 text-center text-sm text-muted-foreground">
+                    This chat is closed — you cannot reply.
+                </p>
+            ) : (
+                <Form {...form}>
+                    <form
+                        onSubmit={form.handleSubmit(onSubmit)}
+                        className="flex flex-col gap-2 border-t border-border/60 p-4"
+                        noValidate
+                    >
+                        <FormField
+                            control={form.control}
+                            name="body"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormControl>
+                                        <Textarea
+                                            {...field}
+                                            rows={3}
+                                            maxLength={CHAT_MESSAGE_MAX}
+                                            placeholder="Write a reply…"
+                                            aria-label="Reply"
+                                            className="resize-none"
+                                            onChange={(event) => {
+                                                field.onChange(event);
+                                                notifyTyping();
+                                            }}
+                                            onKeyDown={(event) => {
+                                                if (
+                                                    event.key === "Enter" &&
+                                                    (event.metaKey ||
+                                                        event.ctrlKey)
+                                                ) {
+                                                    event.preventDefault();
+                                                    void form.handleSubmit(
+                                                        onSubmit,
+                                                    )();
+                                                }
+                                            }}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
                             )}
-                            Send
-                        </Button>
-                    </div>
-                </form>
-            </Form>
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs tabular-nums text-muted-foreground">
+                                {length}/{CHAT_MESSAGE_MAX}{" "}
+                                <span className="ml-2 hidden sm:inline">
+                                    Ctrl + Enter to send
+                                </span>
+                            </span>
+                            <Button
+                                type="submit"
+                                size="sm"
+                                disabled={form.formState.isSubmitting}
+                                className="gap-2"
+                            >
+                                {form.formState.isSubmitting ? (
+                                    <Loader2 className="size-4 animate-spin" />
+                                ) : (
+                                    <SendHorizontal className="size-4" />
+                                )}
+                                Send
+                            </Button>
+                        </div>
+                    </form>
+                </Form>
+            )}
         </div>
     );
 }

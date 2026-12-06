@@ -33,6 +33,8 @@ export type ChatEvent =
   | { type: "message"; chat_id: string; message: unknown }
   | { type: "read"; chat_id: string; side: ChatSide }
   | { type: "typing"; chat_id: string; side: ChatSide }
+  /** The shopper deleted the conversation: the store side shows it as closed. */
+  | { type: "closed"; chat_id: string }
   | { type: "presence"; vendor_id: string; online: boolean; last_seen_at: string | null };
 
 type TicketPayload = { typ: "chat_ws"; sub: string; as: ChatSide };
