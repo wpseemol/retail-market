@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Delete chat: updated explanation
+
+- `src/i18n/dictionaries/{en,bn}.ts`: the delete-conversation text now says the store can no longer see it and that Niyenin admins may keep a private copy for a limited time before it is removed automatically.
+
 ### Platform messages labelled with the brand name
 
 - `src/i18n/dictionaries/{en,bn}.ts`: the "Website support" badge and the support chat header now read "Niyenin support" / "নিয়েনিন সাপোর্ট" (the hint text follows). Replaces the generic wording.

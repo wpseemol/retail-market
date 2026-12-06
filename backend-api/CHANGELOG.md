@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: deleted chats go to admins only, auto-removed after the delete
+
+- Migration `20261207010000_chat_closed` (applied locally): `store_chats.closed` (+ index) with a backfill for chats already deleted. Set on delete, cleared by the next message (`postChatMessage`).
+- `src/routes/storeChat.ts` / `src/lib/storeChat.ts`: closed chats are hidden from the store team and moderators (lists, unread, `resolveChatAccess` → 404); admins and super admins still open them. Store owners can delete their website-support chat (existing `DELETE /conversations/:id`).
+- `src/lib/chatRetention.ts`: the clean-up now removes closed chats `retention_months` after `customer_deleted_at` (chats nobody deleted are kept); new `countHeldChats`.
+- `src/routes/dashboardChatData.ts`: overview and export open to admin + super admin (`can_configure`, `held_count`, export adds the person's role); `PATCH` and `POST /purge` stay super-admin only. `API.md` / `AGENTS.md` updated.
+
 ### Chats: closed when the shopper deletes them
 
 - `src/lib/storeChat.ts`: `toPublicChat` returns `closed` / `closed_at` (hidden by the shopper). `src/routes/storeChat.ts`: `POST /conversations/:id/messages?as=store` answers `409 CHAT_CLOSED` for a closed chat; deleting a chat pushes `{ type: "closed", chat_id }` to the store team and staff. `src/lib/chatSocket.ts`: new `closed` event type. The shopper writing again (or `POST /direct`) reopens it. `API.md` / `AGENTS.md` updated.

@@ -1571,6 +1571,9 @@ model StoreChat {
   /// The shopper "deleted" the chat: they no longer see it, or anything sent up to this moment.
   /// Newer messages bring it back (showing only what came after). The store and staff keep it all.
   customer_deleted_at  DateTime?
+  /// Set when the shopper (or store owner) deletes the chat; cleared by the next message. A closed chat is
+  /// only visible to admins / super admins until the retention clean-up removes it.
+  closed               Boolean   @default(false)
   created_at           DateTime  @default(now())
 
   vendor   Vendor?            @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
@@ -1582,6 +1585,7 @@ model StoreChat {
   @@index([customer_id, last_message_at])
   @@index([vendor_id, last_message_at])
   @@index([product_id])
+  @@index([closed, customer_deleted_at])
   @@map("store_chats")
 }
 

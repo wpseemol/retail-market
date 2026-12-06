@@ -11,22 +11,30 @@ export async function getChatSettings() {
   return prisma.chatSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
 }
 
-/** Chats whose last message is older than this are removed by the clean-up. */
+/**
+ * Chats a shopper or store owner deleted (closed) are removed this long after the deletion.
+ * Chats nobody deleted are never removed automatically.
+ */
 export function retentionCutoff(months: number, now = new Date()) {
   const cutoff = new Date(now);
   cutoff.setMonth(cutoff.getMonth() - months);
   return cutoff;
 }
 
-/** How many chats the clean-up would delete right now for a given retention. */
+/** Deleted (closed) chats the clean-up would remove right now for a given retention. */
 export async function countChatsDue(months: number | null) {
   if (!months) return 0;
-  return prisma.storeChat.count({ where: { last_message_at: { lt: retentionCutoff(months) } } });
+  return prisma.storeChat.count({ where: { closed: true, customer_deleted_at: { lt: retentionCutoff(months) } } });
+}
+
+/** Deleted chats that are being held for admin review until the clean-up removes them. */
+export async function countHeldChats() {
+  return prisma.storeChat.count({ where: { closed: true } });
 }
 
 /**
- * Delete every chat (and, by cascade, its messages) with no message for `retention_months`.
- * Does nothing while retention is off.
+ * Delete every chat (and, by cascade, its messages) that was deleted by its shopper / store owner
+ * `retention_months` ago and has not been written to since. Does nothing while retention is off.
  */
 export async function purgeExpiredChats(): Promise<{ deleted: number; retention_months: number | null }> {
   const settings = await getChatSettings();
@@ -34,13 +42,13 @@ export async function purgeExpiredChats(): Promise<{ deleted: number; retention_
   if (!months) return { deleted: 0, retention_months: null };
 
   const { count } = await prisma.storeChat.deleteMany({
-    where: { last_message_at: { lt: retentionCutoff(months) } },
+    where: { closed: true, customer_deleted_at: { lt: retentionCutoff(months) } },
   });
   await prisma.chatSettings.update({
     where: { id: 1 },
     data: { last_purge_at: new Date(), last_purge_count: count },
   });
-  if (count > 0) console.log(`[chat-retention] deleted ${count} chat(s) older than ${months} month(s)`);
+  if (count > 0) console.log(`[chat-retention] removed ${count} deleted chat(s) older than ${months} month(s)`);
   return { deleted: count, retention_months: months };
 }
 

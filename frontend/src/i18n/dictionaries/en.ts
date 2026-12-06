@@ -691,7 +691,7 @@ const en = {
             button: "Delete chat",
             title: "Delete this conversation?",
             description:
-                "It disappears from your Messages and you will not see these messages again. The store may keep a record for a while, and the platform removes old chats automatically. This cannot be undone.",
+                "It disappears from your Messages and you will not see these messages again. The store can no longer see it. Niyenin admins may keep a private copy for a limited time for safety and quality review, then it is removed automatically. This cannot be undone.",
             confirm: "Delete conversation",
             cancel: "Cancel",
             deleting: "Deleting…",

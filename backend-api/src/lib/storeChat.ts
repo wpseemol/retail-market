@@ -191,6 +191,8 @@ export async function resolveChatAccess(
     return chat.customer_id === userId && !hiddenFromCustomer(chat) ? { chat, side: "customer", member: true } : null;
   }
   const members = await storeMemberIds(chat.vendor_id);
+  // A chat the shopper deleted is only visible to admins / super admins (until the clean-up removes it).
+  if (chat.closed && !isChatOversight(role)) return null;
   if (members.includes(userId.toString())) return { chat, side: "store", member: true };
   if (isChatOversight(role)) return { chat, side: "store", member: false };
   return null;
@@ -252,6 +254,8 @@ export async function postChatMessage(params: {
       where: { id: chat.id },
       data: {
         last_message_at: new Date(),
+        // A new message reopens a chat the shopper had deleted.
+        closed: false,
         last_message_preview: previewText(body.trim() || "📦", 160),
         ...(productId ? { product_id: productId } : {}),
         ...(side === "customer" ? { store_unread: { increment: 1 } } : { customer_unread: { increment: 1 } }),

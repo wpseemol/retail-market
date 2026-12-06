@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: deleted chats for admins only, vendors can delete, admin backup
+
+- `src/pages/chats/StoreChatsPage.tsx`: **Delete chat** (confirm popup) on a store owner's website-support conversation; when a shopper deletes a chat the store team's open thread closes with a toast, and admins keep the closed view (reworded banner). **Retention & backup** button now also for admins.
+- `src/components/chats/ChatDataDialog.tsx`: admins see a read-only Chat backup (download with email, phone and role); only the super admin sees the auto-delete setting (now counted from the day a chat is deleted) and "Remove N deleted chats now". `AGENTS.md` updated.
+
 ### Chats: "Chat closed" when the shopper deletes them
 
 - `src/pages/chats/StoreChatsPage.tsx`: a chat the shopper deleted shows a **Closed** pill in the list, a "Chat closed" banner in the thread (with the date) and no composer — history stays visible. Updates live on the new `closed` socket event; a 409 on send refreshes the state. `src/lib/storeChat.ts`: `StoreChat.closed` / `closed_at`, `ChatEvent` `closed`. `AGENTS.md` updated.

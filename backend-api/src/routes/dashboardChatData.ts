@@ -5,6 +5,7 @@ import { env } from "../lib/env.js";
 import {
   CHAT_RETENTION_MONTHS,
   countChatsDue,
+  countHeldChats,
   getChatSettings,
   purgeExpiredChats,
 } from "../lib/chatRetention.js";
@@ -13,12 +14,25 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { chatExportQuerySchema, chatRetentionSchema } from "../validators/dashboardChatData.js";
 
 /**
- * Chat data tools — retention (automatic clean-up) and a backup / export of every chat together with
- * the shopper's email and phone, for reviewing or training on customer behaviour.
- * Super admin only; the role is re-checked against the database on every call.
+ * Chat data tools. Admins and super admins can read the overview and download a backup of every chat
+ * (deleted ones included) with the shopper's / store owner's email and phone, for reviewing or training
+ * on behaviour. Only the super admin changes the auto-delete setting or purges. Roles are re-checked
+ * against the database on every call.
  */
 export const dashboardChatDataRouter = Router();
-dashboardChatDataRouter.use(requireAuth, requireRoles("super_admin"));
+dashboardChatDataRouter.use(requireAuth, requireRoles("super_admin", "admin"));
+
+async function assertActiveStaff(userId: bigint, res: Response) {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, deleted_at: null },
+    select: { id: true, role: true, status: true },
+  });
+  if (!user || user.status !== "active" || (user.role !== "super_admin" && user.role !== "admin")) {
+    res.status(403).json({ message: "Only an active admin or super admin can do this", code: "ADMIN_REQUIRED" });
+    return null;
+  }
+  return user;
+}
 
 async function assertActiveSuperAdmin(userId: bigint, res: Response) {
   const user = await prisma.user.findFirst({
@@ -32,14 +46,19 @@ async function assertActiveSuperAdmin(userId: bigint, res: Response) {
   return user;
 }
 
-async function overview() {
+async function overview(canConfigure: boolean) {
   const settings = await getChatSettings();
-  const [chats, messages, due] = await Promise.all([
+  const [chats, messages, due, held] = await Promise.all([
     prisma.storeChat.count(),
     prisma.storeChatMessage.count(),
     countChatsDue(settings.retention_months),
+    countHeldChats(),
   ]);
   return {
+    /** Only the super admin changes the setting or purges; admins just read and back up. */
+    can_configure: canConfigure,
+    /** Deleted chats waiting (admins only see them) until the clean-up removes them. */
+    held_count: held,
     retention_months: settings.retention_months,
     options: CHAT_RETENTION_MONTHS,
     last_purge_at: settings.last_purge_at?.toISOString() ?? null,
@@ -51,14 +70,16 @@ async function overview() {
 
 dashboardChatDataRouter.get(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    if (!(await assertActiveStaff(req.auth!.userId, res))) return;
     res.setHeader("Cache-Control", "no-store");
-    return res.json(await overview());
+    return res.json(await overview(req.auth!.role === "super_admin"));
   }),
 );
 
 dashboardChatDataRouter.patch(
   "/",
+  requireRoles("super_admin"),
   asyncHandler(async (req, res) => {
     const parsed = chatRetentionSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -72,9 +93,9 @@ dashboardChatDataRouter.patch(
     });
     return res.json({
       message: parsed.data.retention_months
-        ? `Chats with no message for ${parsed.data.retention_months} month(s) are now deleted automatically`
+        ? `Deleted chats are now removed automatically ${parsed.data.retention_months} month(s) after they were deleted`
         : "Automatic chat deletion is off",
-      ...(await overview()),
+      ...(await overview(true)),
     });
   }),
 );
@@ -82,6 +103,7 @@ dashboardChatDataRouter.patch(
 /** Run the clean-up now instead of waiting for the next scheduled pass. */
 dashboardChatDataRouter.post(
   "/purge",
+  requireRoles("super_admin"),
   asyncHandler(async (req, res) => {
     if (!(await assertActiveSuperAdmin(req.auth!.userId, res))) return;
     const settings = await getChatSettings();
@@ -89,7 +111,7 @@ dashboardChatDataRouter.post(
       return res.status(409).json({ message: "Turn on automatic deletion first", code: "RETENTION_OFF" });
     }
     const result = await purgeExpiredChats();
-    return res.json({ message: `Deleted ${result.deleted} chat(s)`, deleted: result.deleted, ...(await overview()) });
+    return res.json({ message: `Deleted ${result.deleted} chat(s)`, deleted: result.deleted, ...(await overview(true)) });
   }),
 );
 
@@ -113,6 +135,7 @@ const CSV_HEADER = [
   "product_url",
   "customer_id",
   "customer_name",
+  "customer_role",
   "customer_email",
   "customer_phone",
   "deleted_by_customer_at",
@@ -131,7 +154,7 @@ dashboardChatDataRouter.get(
     if (!parsed.success) {
       return res.status(400).json({ message: "Invalid query", errors: parsed.error.flatten().fieldErrors });
     }
-    if (!(await assertActiveSuperAdmin(req.auth!.userId, res))) return;
+    if (!(await assertActiveStaff(req.auth!.userId, res))) return;
 
     const { format } = parsed.data;
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -153,7 +176,7 @@ dashboardChatDataRouter.get(
         include: {
           vendor: { select: { id: true, shop_name: true } },
           product: { select: { id: true, name: true, slug: true } },
-          customer: { select: { id: true, first_name: true, last_name: true, email: true, phone: true } },
+          customer: { select: { id: true, first_name: true, last_name: true, email: true, phone: true, role: true } },
           messages: {
             orderBy: { id: "asc" },
             select: {
@@ -185,6 +208,7 @@ dashboardChatDataRouter.get(
                 productUrl,
                 chat.customer.id,
                 customerName,
+                chat.customer.role,
                 chat.customer.email,
                 chat.customer.phone ?? "",
                 chat.customer_deleted_at?.toISOString() ?? "",
@@ -211,6 +235,7 @@ dashboardChatDataRouter.get(
               customer: {
                 id: chat.customer.id.toString(),
                 name: customerName,
+                role: chat.customer.role,
                 email: chat.customer.email,
                 phone: chat.customer.phone,
               },

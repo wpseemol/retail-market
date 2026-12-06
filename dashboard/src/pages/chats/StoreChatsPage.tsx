@@ -15,8 +15,10 @@ import {
     RefreshCw,
     SendHorizontal,
     Store,
+    Trash2,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth";
+import { useConfirm } from "@/components/providers/ConfirmProvider";
 import { toast } from "sonner";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatPriceAs } from "@/lib/priceFormats";
@@ -225,9 +227,11 @@ export default function StoreChatsPage() {
     } | null>(null);
 
     const chatsRef = useRef<StoreChat[] | null>(null);
+    const activeIdRef = useRef<string | null>(null);
     useEffect(() => {
         chatsRef.current = chats;
-    }, [chats]);
+        activeIdRef.current = activeId;
+    }, [chats, activeId]);
 
     const loadList = useCallback(async () => {
         let teamError: unknown = null;
@@ -286,9 +290,16 @@ export default function StoreChatsPage() {
                     nonce: Date.now(),
                 });
                 void loadList();
-            } else if (event.type === "read" || event.type === "closed") {
-                // "closed" = the shopper deleted the conversation; the list marks it closed.
+            } else if (event.type === "read") {
                 void loadList();
+            } else if (event.type === "closed") {
+                // The shopper deleted the conversation. Admins keep a closed copy; the store team
+                // and moderators no longer see it, so leave it if it is open.
+                void loadList();
+                if (!isPlatformStaff && activeIdRef.current === event.chat_id) {
+                    toast.info("The shopper deleted this conversation.");
+                    setParams({});
+                }
             } else if (event.type === "typing") {
                 // Show typing only from the other side of that conversation.
                 const mine = chatsRef.current?.find(
@@ -304,7 +315,7 @@ export default function StoreChatsPage() {
                 );
             }
         },
-        [loadList],
+        [loadList, isPlatformStaff, setParams],
     );
     const { status, send } = useStoreChatSocket(onEvent);
 
@@ -343,7 +354,7 @@ export default function StoreChatsPage() {
                                 message
                             </Button>
                         ) : null}
-                        {role === "super_admin" ? <ChatDataDialog /> : null}
+                        {isPlatformStaff ? <ChatDataDialog /> : null}
                         <span
                             className={cn(
                                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
@@ -537,6 +548,10 @@ export default function StoreChatsPage() {
                             }
                             sendFrame={send}
                             onBack={() => setParams({})}
+                            onDeleted={() => {
+                                setParams({});
+                                void loadList();
+                            }}
                             onRead={markedRead}
                         />
                     ) : (
@@ -567,6 +582,7 @@ function ChatThread({
     incoming,
     sendFrame,
     onBack,
+    onDeleted,
     onRead,
 }: {
     chatId: string;
@@ -580,6 +596,8 @@ function ChatThread({
     incoming: { message: ChatMessage; nonce: number } | null;
     sendFrame: (frame: Record<string, unknown>) => void;
     onBack: () => void;
+    /** A store owner deleted their website-support conversation. */
+    onDeleted: () => void;
     onRead: () => void;
 }) {
     const [chat, setChat] = useState<StoreChat | null>(summary);
@@ -590,6 +608,8 @@ function ChatThread({
     const bottomRef = useRef<HTMLDivElement>(null);
     const shown = useRef(0);
     const typingThrottled = useRef(false);
+    const confirm = useConfirm();
+    const [deleting, setDeleting] = useState(false);
 
     const form = useForm<StoreChatReplyValues>({
         resolver: zodResolver(storeChatReplySchema),
@@ -697,6 +717,32 @@ function ChatThread({
         }
     }
 
+    async function onDeleteChat() {
+        const ok = await confirm({
+            title: "Delete this conversation with Niyenin support?",
+            description:
+                "It disappears from your dashboard and you will not see these messages again. Niyenin admins keep a private copy for a limited time for review, then it is removed automatically. This cannot be undone.",
+            confirmLabel: "Delete conversation",
+        });
+        if (!ok) return;
+        setDeleting(true);
+        try {
+            await apiFetch(`/api/chat/conversations/${chatId}`, {
+                method: "DELETE",
+            });
+            toast.success("Conversation deleted");
+            onDeleted();
+        } catch (err) {
+            toast.error(
+                err instanceof ApiError
+                    ? err.message
+                    : "Could not delete the conversation",
+            );
+        } finally {
+            setDeleting(false);
+        }
+    }
+
     function notifyTyping() {
         if (typingThrottled.current) return;
         typingThrottled.current = true;
@@ -757,6 +803,22 @@ function ChatThread({
                                 : "Customer"}
                     </p>
                 </div>
+                {viewAs === "customer" ? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="ml-auto gap-1.5"
+                        disabled={deleting}
+                        onClick={() => void onDeleteChat()}
+                    >
+                        {deleting ? (
+                            <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                            <Trash2 className="size-4" />
+                        )}
+                        Delete chat
+                    </Button>
+                ) : null}
             </header>
 
             {closed ? (
@@ -772,12 +834,13 @@ function ChatThread({
                         <span className="font-medium text-foreground">
                             Chat closed.
                         </span>{" "}
-                        The shopper deleted this conversation
+                        The shopper or store owner deleted this conversation
                         {(summary?.closed_at ?? chat.closed_at)
                             ? ` on ${formatChatTime(summary?.closed_at ?? chat.closed_at ?? "")}`
                             : ""}
-                        . The history stays here for your records. It opens
-                        again if they write to you.
+                        . Only admins and super admins can still see it; it is
+                        removed automatically later. It opens again if they
+                        write to you.
                     </span>
                 </div>
             ) : null}

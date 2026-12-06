@@ -131,12 +131,13 @@ type Scope = NonNullable<Awaited<ReturnType<typeof chatScopeFor>>>;
 /** Chats the user can open: super admin / admin → every chat, store team → their store, moderator → platform chats. */
 function scopeWhere(scope: Scope): Prisma.StoreChatWhereInput {
   if (scope.kind === "all") return {};
-  return scope.kind === "store" ? { vendor_id: scope.vendorId } : { vendor_id: null };
+  // Chats the shopper deleted (closed) are only for admins / super admins.
+  return scope.kind === "store" ? { vendor_id: scope.vendorId, closed: false } : { vendor_id: null, closed: false };
 }
 
 /** Chats that count toward the user's own unread badge (platform staff only count their own store). */
 function unreadWhere(scope: Scope): Prisma.StoreChatWhereInput {
-  if (scope.kind === "all") return scope.ownVendorId ? { vendor_id: scope.ownVendorId } : { id: BigInt(0) };
+  if (scope.kind === "all") return scope.ownVendorId ? { vendor_id: scope.ownVendorId, closed: false } : { id: BigInt(0) };
   return scopeWhere(scope);
 }
 
@@ -547,7 +548,7 @@ storeChatRouter.delete(
     if (!access) return res.status(404).json({ message: "Conversation not found" });
     await prisma.storeChat.update({
       where: { id },
-      data: { customer_deleted_at: new Date(), customer_unread: 0 },
+      data: { customer_deleted_at: new Date(), customer_unread: 0, closed: true },
     });
     // Tell the store team (and staff) live that the conversation is now closed.
     emitToUsers(await chatRecipientIds(access.chat.vendor_id), { type: "closed", chat_id: id.toString() }, "store");

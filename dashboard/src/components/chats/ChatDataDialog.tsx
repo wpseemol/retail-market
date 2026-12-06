@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { DatabaseBackup, Download, Loader2, Trash2 } from "lucide-react";
 import { ApiError, apiDownload, apiFetch } from "@/lib/api";
 import { saveBlob } from "@/components/products/productCsvDownload";
+import { useAuthStore } from "@/store/auth";
 import { useConfirm } from "@/components/providers/ConfirmProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,10 @@ import {
 const ENDPOINT = "/api/dashboard/chat-data";
 
 type ChatData = {
+  /** Only the super admin changes the auto-delete setting; admins read and back up. */
+  can_configure: boolean;
+  /** Deleted chats waiting for the clean-up (only admins and super admins can open them). */
+  held_count: number;
   retention_months: number | null;
   last_purge_at: string | null;
   last_purge_count: number;
@@ -51,6 +56,7 @@ const toChoice = (months: number | null): ChatRetentionFormValues["retention"] =
  */
 export function ChatDataDialog() {
   const confirm = useConfirm();
+  const isSuperAdmin = useAuthStore((s) => s.user?.role) === "super_admin";
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<ChatData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -81,9 +87,9 @@ export function ChatDataDialog() {
     const months = values.retention === "off" ? null : Number(values.retention);
     if (months !== null) {
       const ok = await confirm({
-        title: `Delete chats after ${months} month${months === 1 ? "" : "s"}?`,
+        title: `Remove deleted chats after ${months} month${months === 1 ? "" : "s"}?`,
         description:
-          "Every chat with no message for that long is deleted for good, for the shopper and the store, and the check runs automatically. Download a backup first if you may need them. This cannot be undone.",
+          "When a shopper or store owner deletes a chat, it stays here for admins and super admins for that long, then it is removed for good, automatically. Download a backup first if you may need it. This cannot be undone.",
         confirmLabel: "Turn on auto-delete",
         tone: "warning",
       });
@@ -105,8 +111,8 @@ export function ChatDataDialog() {
   async function purgeNow() {
     if (!data?.retention_months) return;
     const ok = await confirm({
-      title: `Delete ${data.due_count} old chat${data.due_count === 1 ? "" : "s"} now?`,
-      description: `Chats with no message for ${data.retention_months} month(s) are removed immediately, with all their messages. This cannot be undone.`,
+      title: `Remove ${data.due_count} deleted chat${data.due_count === 1 ? "" : "s"} now?`,
+      description: `Chats deleted more than ${data.retention_months} month(s) ago are removed immediately, with all their messages. This cannot be undone.`,
       confirmLabel: "Delete now",
     });
     if (!ok) return;
@@ -147,14 +153,16 @@ export function ChatDataDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
-          <DatabaseBackup className="size-4" /> Retention &amp; backup
+          <DatabaseBackup className="size-4" /> {isSuperAdmin ? "Retention & backup" : "Chat backup"}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Chat data</DialogTitle>
           <DialogDescription>
-            Choose how long chats are kept, and back them up with the shopper's email and phone when you need them.
+            {isSuperAdmin
+              ? "Choose how long deleted chats are kept for review, and back them up with the shopper's or store owner's email and phone when you need them."
+              : "Back up chats with the shopper's or store owner's email and phone to review or train on behaviour. Only the super admin changes how long deleted chats are kept."}
           </DialogDescription>
         </DialogHeader>
 
@@ -169,6 +177,7 @@ export function ChatDataDialog() {
           </div>
         ) : (
           <div className="flex flex-col gap-6">
+            {data.can_configure ? (
             <Form {...form}>
               <form onSubmit={(event) => void form.handleSubmit(onSave)(event)} className="flex flex-col gap-3" noValidate>
                 <FormField
@@ -192,8 +201,9 @@ export function ChatDataDialog() {
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        Counted from the last message of each chat; checked every few hours. A shopper who deletes a chat only
-                        hides it for themselves, the store and staff keep it until this runs.
+                        Counted from the day a shopper or store owner deletes a chat; checked every few hours. Until then only
+                        admins and super admins can open it (the store team and moderators no longer see it) and back it up.
+                        Chats nobody deleted are kept.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -214,7 +224,7 @@ export function ChatDataDialog() {
                       onClick={() => void purgeNow()}
                     >
                       {purging ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                      Delete {data.due_count} old chat{data.due_count === 1 ? "" : "s"} now
+                      Remove {data.due_count} deleted chat{data.due_count === 1 ? "" : "s"} now
                     </Button>
                   ) : null}
                 </div>
@@ -226,13 +236,21 @@ export function ChatDataDialog() {
                 ) : null}
               </form>
             </Form>
+            ) : (
+              <p className="m-0 rounded-xl border border-border/70 bg-muted/30 p-3 text-xs text-muted-foreground">
+                {data.retention_months
+                  ? `Deleted chats are removed automatically ${data.retention_months} month${data.retention_months === 1 ? "" : "s"} after they were deleted (set by the super admin).`
+                  : "Automatic removal is off (set by the super admin): deleted chats are kept."}{" "}
+                {data.held_count} deleted chat{data.held_count === 1 ? " is" : "s are"} waiting.
+              </p>
+            )}
 
             <section className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/30 p-4">
               <h3 className="m-0 text-sm font-semibold">Backup</h3>
               <p className="m-0 text-xs text-muted-foreground">
-                {data.totals.chats} chat{data.totals.chats === 1 ? "" : "s"} · {data.totals.messages} message
-                {data.totals.messages === 1 ? "" : "s"}. Each row or entry has the shopper's name, email and phone, the
-                store, the product link and the full conversation.
+                {data.totals.chats} chat{data.totals.chats === 1 ? "" : "s"} ({data.held_count} deleted by the user) ·{" "}
+                {data.totals.messages} message{data.totals.messages === 1 ? "" : "s"}. Each row or entry has the person's
+                name, role (shopper or store owner), email and phone, the store, the product link and the full conversation.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" className="gap-1.5" disabled={exporting !== null} onClick={() => void exportChats("json")}>
