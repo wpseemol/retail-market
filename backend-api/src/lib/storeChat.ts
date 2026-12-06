@@ -105,6 +105,14 @@ export function toPublicChat(
   };
 }
 
+/**
+ * A shopper who deleted a chat no longer sees it until something new arrives; they never see
+ * anything sent before the deletion. The store and staff keep the full history.
+ */
+export function hiddenFromCustomer(chat: { customer_deleted_at: Date | null; last_message_at: Date }) {
+  return Boolean(chat.customer_deleted_at && chat.last_message_at <= chat.customer_deleted_at);
+}
+
 /** Roles that can read and answer every chat from the dashboard (store-side). */
 export const CHAT_OVERSIGHT_ROLES = ["super_admin", "admin"] as const;
 export function isChatOversight(role: string) {
@@ -127,7 +135,7 @@ export async function resolveChatAccess(
   const chat = await prisma.storeChat.findUnique({ where: { id: chatId }, include: chatInclude });
   if (!chat) return null;
   if (as === "customer") {
-    return chat.customer_id === userId ? { chat, side: "customer", member: true } : null;
+    return chat.customer_id === userId && !hiddenFromCustomer(chat) ? { chat, side: "customer", member: true } : null;
   }
   const members = await storeMemberIds(chat.vendor_id);
   if (members.includes(userId.toString())) return { chat, side: "store", member: true };

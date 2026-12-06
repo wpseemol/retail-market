@@ -1567,6 +1567,9 @@ model StoreChat {
   customer_unread      Int      @default(0)
   /// Messages the store team has not read yet.
   store_unread         Int      @default(0)
+  /// The shopper "deleted" the chat: they no longer see it, or anything sent up to this moment.
+  /// Newer messages bring it back (showing only what came after). The store and staff keep it all.
+  customer_deleted_at  DateTime?
   created_at           DateTime @default(now())
 
   vendor   Vendor?            @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
@@ -1579,6 +1582,19 @@ model StoreChat {
   @@index([vendor_id, last_message_at])
   @@index([product_id])
   @@map("store_chats")
+}
+
+/// Singleton (id = 1): how long chats are kept before the automatic clean-up deletes them for good.
+model ChatSettings {
+  id               Int       @id @default(1)
+  /// Null = never delete automatically. Otherwise 1, 2, 3 or 6 (months since the last message).
+  retention_months Int?
+  last_purge_at    DateTime?
+  last_purge_count Int       @default(0)
+  updated_by       BigInt?   @db.UnsignedBigInt
+  updated_at       DateTime  @updatedAt
+
+  @@map("chat_settings")
 }
 
 model StoreChatMessage {

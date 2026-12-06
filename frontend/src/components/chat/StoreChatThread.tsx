@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Headset, Loader2, Package, SendHorizontal, Store } from "lucide-react";
+import { ArrowLeft, Headset, Loader2, Package, SendHorizontal, Store, Trash2 } from "lucide-react";
+import DeleteChatDialog from "@/components/chat/DeleteChatDialog";
 import StorePresenceBadge from "@/components/chat/StorePresenceBadge";
 import { useI18n } from "@/components/providers/LocaleProvider";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
@@ -24,6 +26,8 @@ type ThreadResponse = { chat: StoreChat; messages: ChatMessage[] };
 export default function StoreChatThread({ chatId }: { chatId: string }) {
   const { t, locale } = useI18n();
   const copy = t.storeChat.thread;
+  const router = useRouter();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [chat, setChat] = useState<StoreChat | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -203,14 +207,30 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
               </div>
             </div>
           </div>
-          {isSupport ? null : (
-            <Link
-              href={`/stores/${chat.store.slug}`}
-              className="inline-flex h-9 items-center rounded-lg border border-border-default px-3.5 text-sm font-medium text-text-primary hover:border-brand-primary hover:text-brand-primary"
+          <div className="flex items-center gap-2">
+            {isSupport ? null : (
+              <Link
+                href={`/stores/${chat.store.slug}`}
+                className="inline-flex h-9 items-center rounded-lg border border-border-default px-3.5 text-sm font-medium text-text-primary hover:border-brand-primary hover:text-brand-primary"
+              >
+                {copy.visitStore}
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(true)}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-default px-3 text-sm font-medium text-text-secondary transition-colors hover:border-error hover:text-error"
             >
-              {copy.visitStore}
-            </Link>
-          )}
+              <Trash2 className="size-4" aria-hidden="true" />
+              {t.storeChat.remove.button}
+            </button>
+          </div>
+          <DeleteChatDialog
+            chatId={chatId}
+            open={deleteOpen}
+            onOpenChange={setDeleteOpen}
+            onDeleted={() => router.push("/account/messages")}
+          />
         </div>
 
         {chat.product ? (

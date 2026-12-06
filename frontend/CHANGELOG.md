@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Messages: shoppers can delete a conversation
+
+- `src/components/chat/DeleteChatDialog.tsx` (new): confirm popup, then `DELETE /api/chat/conversations/:id`. Used by `StoreChatInbox.tsx` (trash button on every row) and `StoreChatThread.tsx` (Delete chat button, then back to Messages).
+- `src/i18n/dictionaries/{en,bn}.ts`: `storeChat.remove` copy. The popup explains the chat disappears for the shopper, the store may keep a record, and the platform deletes old chats automatically.
+
 ### Hero slider: no slide transition, animation times, 4 SVG cursors with sizes
 
 - `src/components/home/HeroMainSlider.tsx`: removed the slide-to-slide transition (and its leaving-layer logic, which was the source of the blinking). A change swaps the slide at once; the image and text then enter with their own animation and the dashboard times (`imageMs`, `textMs`), and the background fades/settles in. Entrance animations run in a layout effect so a new slide is never painted un-animated.

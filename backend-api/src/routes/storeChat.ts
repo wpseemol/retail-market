@@ -8,6 +8,7 @@ import {
   CHAT_PAGE_SIZE,
   chatInclude,
   chatScopeFor,
+  hiddenFromCustomer,
   markChatRead,
   postChatMessage,
   resolveChatAccess,
@@ -205,12 +206,14 @@ storeChatRouter.get(
       return res.json({ chats: publicChats, unread_count: unread });
     }
 
-    const rows = await prisma.storeChat.findMany({
-      where: { customer_id: req.auth!.userId },
-      orderBy: { last_message_at: "desc" },
-      take: limit,
-      include: chatInclude,
-    });
+    const rows = (
+      await prisma.storeChat.findMany({
+        where: { customer_id: req.auth!.userId },
+        orderBy: { last_message_at: "desc" },
+        take: limit,
+        include: chatInclude,
+      })
+    ).filter((c) => !hiddenFromCustomer(c));
     const presence = await Promise.all(rows.map((c) => storePresence(c.vendor_id)));
     return res.json({
       chats: rows.map((c, i) => toPublicChat(c, "customer", presence[i])),
@@ -282,7 +285,7 @@ storeChatRouter.post(
 
     // A product question starts with a line naming the product and linking to its storefront page,
     // so the team sees exactly what it is about even after the chat moves on to another product.
-    const newProduct = product && (!existing || existing.product_id !== product.id);
+    const newProduct = product && (!existing || existing.product_id !== product.id || hiddenFromCustomer(existing));
     const contextBody = newProduct
       ? `About this product: ${product.name}\n${env.frontendUrl}/shop/${product.slug}`
       : undefined;
@@ -318,7 +321,12 @@ storeChatRouter.get(
     const { chat, side, member } = access;
 
     const messages = await prisma.storeChatMessage.findMany({
-      where: { chat_id: chat.id, ...(after ? { id: { gt: BigInt(after) } } : {}) },
+      where: {
+        chat_id: chat.id,
+        ...(after ? { id: { gt: BigInt(after) } } : {}),
+        // A shopper never sees what came before they deleted the chat.
+        ...(side === "customer" && chat.customer_deleted_at ? { created_at: { gt: chat.customer_deleted_at } } : {}),
+      },
       orderBy: { id: after ? "asc" : "desc" },
       take: CHAT_PAGE_SIZE,
     });
@@ -365,5 +373,22 @@ storeChatRouter.post(
       storeName: chat.vendor?.shop_name ?? "Support team",
     });
     return res.status(201).json({ message });
+  }),
+);
+
+/** The shopper deletes (hides) a chat. The store and staff keep it; the super admin's retention removes it for good. */
+storeChatRouter.delete(
+  "/conversations/:id",
+  sendLimiter,
+  asyncHandler(async (req, res) => {
+    const id = parseBigIntId(req.params.id);
+    if (!id) return res.status(404).json({ message: "Conversation not found" });
+    const access = await resolveChatAccess(id, req.auth!.userId, "customer", req.auth!.role);
+    if (!access) return res.status(404).json({ message: "Conversation not found" });
+    await prisma.storeChat.update({
+      where: { id },
+      data: { customer_deleted_at: new Date(), customer_unread: 0 },
+    });
+    return res.json({ message: "Conversation deleted" });
   }),
 );

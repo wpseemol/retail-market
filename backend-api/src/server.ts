@@ -41,6 +41,8 @@ import { dashboardSeoRouter } from "./routes/dashboardSeo.js";
 import { publicPagesRouter } from "./routes/publicPages.js";
 import { dashboardPagesRouter } from "./routes/dashboardPages.js";
 import { dashboardBackupsRouter } from "./routes/dashboardBackups.js";
+import { dashboardChatDataRouter } from "./routes/dashboardChatData.js";
+import { startChatRetention, stopChatRetention } from "./lib/chatRetention.js";
 import { sellerApplicationsRouter } from "./routes/sellerApplications.js";
 import { dashboardSellerApplicationsRouter } from "./routes/dashboardSellerApplications.js";
 import { supportRouter } from "./routes/support.js";
@@ -165,6 +167,7 @@ app.use("/api/dashboard/reviews", dashboardReviewsRouter);
 app.use("/api/dashboard/seo", dashboardSeoRouter);
 app.use("/api/dashboard/pages", dashboardPagesRouter);
 app.use("/api/dashboard/backups", dashboardBackupsRouter);
+app.use("/api/dashboard/chat-data", dashboardChatDataRouter);
 app.use("/api/dashboard/seller-applications", dashboardSellerApplicationsRouter);
 app.use("/api/dashboard/support", dashboardSupportRouter);
 
@@ -196,6 +199,7 @@ type PassengerRuntime = {
 async function start() {
   await initKvStore();
   startBackupScheduler();
+  startChatRetention();
 
   const passenger = (globalThis as { PhusionPassenger?: PassengerRuntime }).PhusionPassenger;
   if (passenger) {
@@ -214,10 +218,12 @@ async function start() {
 
 process.on("SIGTERM", () => {
   stopBackupScheduler();
+  stopChatRetention();
   void closeKvStore();
 });
 process.on("SIGINT", () => {
   stopBackupScheduler();
+  stopChatRetention();
   void closeKvStore();
 });
 

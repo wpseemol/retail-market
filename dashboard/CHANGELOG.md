@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Customer chats: retention & backup (super admin)
+
+- `src/components/chats/ChatDataDialog.tsx` (new) + `src/pages/chats/StoreChatsPage.tsx`: super admin gets a **Retention & backup** button. A shadcn `Form` picks automatic deletion (off / 1 / 2 / 3 / 6 months, confirm popup before turning it on), shows how many chats are due and can delete them now (confirm), and downloads a JSON (training) or CSV (spreadsheet) backup of every chat with shopper name, email and phone (confirm popup).
+- `src/lib/validators/storeChat.ts`: `chatRetentionFormSchema`, `CHAT_RETENTION_CHOICES`.
+
 ### Customer chats: avatars, product card and links
 
 - `src/pages/chats/StoreChatsPage.tsx`: the shopper avatar now shows the built-in avatar (`avatar_preset`) when no photo was uploaded, instead of initials. The "Asking about" bar is a product card (thumbnail, name, **Open product** link to the storefront page). Message text turns http(s) links clickable (`MessageText`, opens in a new tab with `noopener noreferrer`).

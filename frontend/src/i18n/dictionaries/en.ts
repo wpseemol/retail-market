@@ -674,6 +674,16 @@ const en = {
             you: "You: ",
             refresh: "Refresh",
         },
+        remove: {
+            button: "Delete chat",
+            title: "Delete this conversation?",
+            description:
+                "It disappears from your Messages and you will not see these messages again. The store may keep a record for a while, and the platform removes old chats automatically. This cannot be undone.",
+            confirm: "Delete conversation",
+            cancel: "Cancel",
+            deleting: "Deleting…",
+            failed: "We could not delete the conversation. Please try again.",
+        },
         thread: {
             back: "All messages",
             you: "You",

@@ -139,6 +139,7 @@ String fields are checked for SQL-like payloads, PHP tags/code, JavaScript (`eva
 | `/api/dashboard/site-settings` | `routes/dashboardSiteSettings.ts` | `super_admin` |
 | `/api/dashboard/home-hero` | `routes/dashboardHomeHero.ts` | `super_admin`, `admin` |
 | `/api/dashboard/home-blocks` | `routes/dashboardHomeBlocks.ts` | `super_admin` · `admin` |
+| `/api/dashboard/chat-data` | `routes/dashboardChatData.ts` | `super_admin` |
 | `/api/dashboard/shops` | `routes/dashboardVendors.ts` | `super_admin`, `admin` (read + design), `moderator` (read + team), `vendor` (member shops) |
 | `/api/dashboard/seo` | `routes/dashboardSeo.ts` | `super_admin`, `admin` |
 | `/api/dashboard/pages` | `routes/dashboardPages.ts` | `super_admin`, `admin` |
@@ -736,7 +737,19 @@ REST — `/api/chat` (app keys required as for all `/api`):
 | GET | `/conversations` | Bearer | `?as=customer\|store&limit=` → `{ chats, unread_count }`; customer chats include `store.online` / `store.last_seen_at` |
 | POST | `/conversations` | Bearer | Body `{ product_id?, store_slug?, message }` (see routing above). Starts or continues a chat (`201 { chat, message }`). `chat` has `kind: "store"\|"support"` and `product` (`{ id, name, name_bn, slug, thumbnail }` or null). `404 STORE_NOT_FOUND` / `PRODUCT_NOT_FOUND`, `400 OWN_STORE` / `PRODUCT_STORE_MISMATCH`. Rate limit 20/hour/user |
 | GET | `/conversations/:id` | Bearer | `?as=&after=<messageId>` → `{ chat, messages }` (last 100, or newer than `after`). Marks the viewer's side read; `404` if not a participant |
+| DELETE | `/conversations/:id` | Bearer (the shopper) | `200 { message }`. The shopper's copy is hidden (`store_chats.customer_deleted_at`): the chat leaves their list, `GET`/`POST` on it return `404`, and they never see anything sent before the deletion. A new message (from either side) brings it back showing only what is newer. The store, admins and the export keep the full history until retention deletes it. Rate limit 60 / 5 min / user |
 | POST | `/conversations/:id/messages` | Bearer | `?as=` + body `{ body }` → `201 { message }`. Rate limit 60 / 5 min / user. Offline stores get a `store_chat` notification (`/chats?c=<id>`) |
+
+### Chat data — `/api/dashboard/chat-data` (`super_admin` only, role re-checked in the DB)
+
+| Method | Path | Notes |
+|--------|------|--------|
+| GET | `/` | `{ retention_months (null = off), options: [1,2,3,6], last_purge_at, last_purge_count, due_count, totals: { chats, messages } }` |
+| PATCH | `/` | Body `{ retention_months: null \| 1 \| 2 \| 3 \| 6 }` (Zod, `400` otherwise). Saves the automatic clean-up setting and returns the same payload + `message` |
+| POST | `/purge` | Runs the clean-up now → `{ message, deleted, … }`. `409 RETENTION_OFF` while retention is off |
+| GET | `/export?format=json\|csv` | Streams a backup of **every chat** (including ones shoppers deleted) with each shopper's `name`, `email`, `phone`, store, product name + URL and all messages, for review / training. JSON: `{ exported_at, chats: [{ chat_id, kind, store, product, customer: { id, name, email, phone }, created_at, last_message_at, deleted_by_customer_at, messages: [{ id, sender, body, sent_at }] }] }`. CSV: one row per message (UTF-8 BOM, formula-looking cells prefixed with `'`). `Content-Disposition: attachment`, `Cache-Control: no-store` |
+
+Retention: a chat is deleted (messages cascade) when its last message is older than `retention_months` (calendar months). `lib/chatRetention.ts` runs the clean-up 90 s after boot and then every 6 hours; setting `null` turns it off (default). Table `chat_settings` (id = 1).
 
 WebSocket — `GET /ws/chat?ticket=<jwt>` (ticket lives 60 s; session tokens never go in the URL). Origin must be in `CORS_ORIGINS`. Max frame 2 KB, 40 frames / 10 s.
 

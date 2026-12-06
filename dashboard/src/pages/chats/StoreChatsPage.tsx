@@ -28,6 +28,7 @@ import {
     storeChatReplySchema,
     type StoreChatReplyValues,
 } from "@/lib/validators/storeChat";
+import { ChatDataDialog } from "@/components/chats/ChatDataDialog";
 import { useStoreChatSocket } from "@/hooks/use-store-chat-socket";
 import { AvatarPresetSvg, isAvatarPresetId } from "@/lib/avatarPresets";
 import { useStableCallback } from "@/hooks/use-stable-callback";
@@ -208,6 +209,7 @@ export default function StoreChatsPage() {
                 }
                 actions={
                     <>
+                        {role === "super_admin" ? <ChatDataDialog /> : null}
                         <span
                             className={cn(
                                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Headset, Loader2, MessageCircle, Package, Plus, RefreshCw, Store } from "lucide-react";
+import { Headset, Loader2, MessageCircle, Package, Plus, RefreshCw, Store, Trash2 } from "lucide-react";
+import DeleteChatDialog from "@/components/chat/DeleteChatDialog";
 import StartChatDialog from "@/components/chat/StartChatDialog";
 import StorePresenceBadge from "@/components/chat/StorePresenceBadge";
 import { useI18n } from "@/components/providers/LocaleProvider";
@@ -19,6 +20,7 @@ export default function StoreChatInbox() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     return apiFetch<{ chats: StoreChat[] }>("/api/chat/conversations?as=customer")
@@ -101,6 +103,12 @@ export default function StoreChatInbox() {
           </div>
         </div>
         <StartChatDialog open={newOpen} onOpenChange={setNewOpen} loginNext="/account/messages" />
+        <DeleteChatDialog
+          chatId={deleteId}
+          open={deleteId !== null}
+          onOpenChange={(open) => !open && setDeleteId(null)}
+          onDeleted={(id) => setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev))}
+        />
 
         {chats === null && !error ? (
           <div className="mt-6 flex flex-col gap-3" aria-busy="true">
@@ -115,10 +123,10 @@ export default function StoreChatInbox() {
         ) : chats && chats.length > 0 ? (
           <ul className="mt-6 flex list-none flex-col gap-3 p-0">
             {chats.map((chat) => (
-              <li key={chat.id}>
+              <li key={chat.id} className="flex items-stretch gap-2">
                 <Link
                   href={`/account/messages/${chat.id}`}
-                  className="flex items-center gap-3 rounded-xl border border-border-default bg-bg-base p-3.5 transition-colors hover:border-brand-primary/50"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-border-default bg-bg-base p-3.5 transition-colors hover:border-brand-primary/50"
                 >
                   <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border-default bg-bg-subtle text-text-secondary">
                     {chat.kind === "support" ? (
@@ -165,6 +173,15 @@ export default function StoreChatInbox() {
                     </span>
                   </span>
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => setDeleteId(chat.id)}
+                  aria-label={t.storeChat.remove.button}
+                  title={t.storeChat.remove.button}
+                  className="flex w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-default text-text-secondary transition-colors hover:border-error hover:text-error"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>

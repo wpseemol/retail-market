@@ -5,6 +5,14 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: shopper delete, auto-delete retention, super admin backup
+
+- Migration `20261206220000_chat_retention`: `store_chats.customer_deleted_at` and singleton table `chat_settings` (`retention_months`, `last_purge_at`, `last_purge_count`).
+- `src/routes/storeChat.ts`: `DELETE /api/chat/conversations/:id` hides a chat for the shopper only; hidden chats drop out of the shopper's list and thread, and new messages bring them back showing only what is newer (`hiddenFromCustomer` in `src/lib/storeChat.ts`). A product line is added again when a hidden chat is restarted from a product.
+- `src/lib/chatRetention.ts` (new): clean-up that deletes chats idle for 1 / 2 / 3 / 6 months, started from `server.ts` (90 s after boot, then every 6 h).
+- `src/routes/dashboardChatData.ts` + `src/validators/dashboardChatData.ts` (new, `super_admin`): overview, set retention, purge now, and `export?format=json|csv` with shopper name, email and phone for review / training.
+- `API.md`: documented all of it.
+
 ### Chats: product line with link, customer avatar preset
 
 - `src/routes/storeChat.ts`: starting a chat from a product page now also saves `About this product: <name>` + the storefront product URL (`FRONTEND_URL/shop/<slug>`) before the shopper's message when the product is new to the chat.
