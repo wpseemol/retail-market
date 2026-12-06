@@ -3,6 +3,8 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
+  HERO_SLIDER_TRANSITIONS,
+  HERO_SLIDER_TRANSITION_OPTIONS,
   heroSliderFormSchema,
   type HeroSliderFormValues,
 } from "@/lib/validators/homeBlocks";
@@ -17,6 +19,13 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   EditorCard,
   StickyEditorActions,
@@ -36,6 +45,7 @@ type Props = {
 const BLOCK_KEY = "hero_slider";
 const MAX_SLIDES = 8;
 const DEFAULT_AUTOPLAY_MS = 5000;
+const DEFAULT_TRANSITION_MS = 700;
 
 type HeroSlideValues = HeroSliderFormValues["slides"][number];
 
@@ -79,7 +89,12 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
   const confirm = useConfirm();
   const form = useForm<HeroSliderFormValues>({
     resolver: zodResolver(heroSliderFormSchema),
-    defaultValues: { autoplay_ms: DEFAULT_AUTOPLAY_MS, slides: [] },
+    defaultValues: {
+      autoplay_ms: DEFAULT_AUTOPLAY_MS,
+      transition: "slide",
+      transition_ms: DEFAULT_TRANSITION_MS,
+      slides: [],
+    },
   });
   const { fields, append, remove, move } = useFieldArray({
     control: form.control,
@@ -90,6 +105,12 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
     (content: Record<string, unknown>) => {
       form.reset({
         autoplay_ms: Number(content.autoplay_ms) || DEFAULT_AUTOPLAY_MS,
+        transition: HERO_SLIDER_TRANSITIONS.includes(
+          content.transition as (typeof HERO_SLIDER_TRANSITIONS)[number],
+        )
+          ? (content.transition as (typeof HERO_SLIDER_TRANSITIONS)[number])
+          : "slide",
+        transition_ms: Number(content.transition_ms) || DEFAULT_TRANSITION_MS,
         slides: Array.isArray(content.slides)
           ? content.slides.map(toSlideValues)
           : [],
@@ -155,37 +176,102 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
         >
           <EditorCard
             title="Slider settings"
-            hint="One slide shows without controls; two or more get dots, arrows and autoplay."
+            hint="One slide shows no controls. Two or more get dots, arrows, drag/swipe and autoplay. Autoplay stops while the mouse is over the slider and starts again when it leaves."
           >
-            <FormField
-              control={form.control}
-              name="autoplay_ms"
-              render={({ field }) => (
-                <FormItem className="max-w-xs">
-                  <FormLabel>Autoplay (ms)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      min={2000}
-                      max={20000}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <FormField
+                control={form.control}
+                name="transition"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Animation</FormLabel>
+                    <Select
                       value={field.value}
-                      onChange={(e) =>
-                        field.onChange(
-                          Number(e.target.value) || DEFAULT_AUTOPLAY_MS,
-                        )
-                      }
-                      onBlur={field.onBlur}
-                      name={field.name}
-                      ref={field.ref}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    2000–20000 milliseconds between slides. Autoplay pauses on hover.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                      onValueChange={field.onChange}
+                      disabled={submitting}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Choose animation" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {HERO_SLIDER_TRANSITION_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {HERO_SLIDER_TRANSITION_OPTIONS.find(
+                        (o) => o.value === field.value,
+                      )?.description}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="transition_ms"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Animation speed (ms)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={300}
+                        max={1500}
+                        step={50}
+                        value={field.value}
+                        onChange={(e) =>
+                          field.onChange(
+                            Number(e.target.value) || DEFAULT_TRANSITION_MS,
+                          )
+                        }
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        ref={field.ref}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      300–1500. Lower is faster; 600–800 feels smooth.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="autoplay_ms"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Autoplay (ms)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={2000}
+                        max={20000}
+                        value={field.value}
+                        onChange={(e) =>
+                          field.onChange(
+                            Number(e.target.value) || DEFAULT_AUTOPLAY_MS,
+                          )
+                        }
+                        onBlur={field.onBlur}
+                        name={field.name}
+                        ref={field.ref}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      2000–20000 ms between slides.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
           </EditorCard>
 
           {fields.map((field, index) => (

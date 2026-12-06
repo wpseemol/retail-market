@@ -21,6 +21,9 @@ export const HOME_BLOCK_KEYS = [
 
 export type HomeBlockKey = (typeof HOME_BLOCK_KEYS)[number];
 
+/** Hero slider animations the storefront can play. Keep in sync with dashboard + frontend. */
+export const HERO_SLIDER_TRANSITIONS = ["slide", "fade", "zoom", "slide_vertical"] as const;
+
 const LEGACY_PROMO_IMAGE = "/images/PromoBannerSlider_Product_1.png";
 
 /**
@@ -93,6 +96,8 @@ export const DEFAULT_HOME_BLOCKS: Record<
 > = {
   hero_slider: {
     autoplay_ms: 5000,
+    transition: "slide",
+    transition_ms: 700,
     slides: [
       {
         eyebrow: "Widescreen 4k",

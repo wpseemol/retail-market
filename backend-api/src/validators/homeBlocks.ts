@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HOME_BLOCK_KEYS } from "../lib/homeBlocks.js";
+import { HERO_SLIDER_TRANSITIONS, HOME_BLOCK_KEYS } from "../lib/homeBlocks.js";
 import { withSafeInput } from "./customerAuth.js";
 import { isForeignCurrency, TAKA_ONLY_MESSAGE } from "./homeHero.js";
 import { updateWelcomeModalSchema } from "./welcomeModal.js";
@@ -86,6 +86,8 @@ export const homeBlockContentSchemas = {
   }),
   hero_slider: z.object({
     autoplay_ms: z.coerce.number().int().min(2000).max(20000),
+    transition: z.enum(HERO_SLIDER_TRANSITIONS).default("slide"),
+    transition_ms: z.coerce.number().int().min(300).max(1500).default(700),
     slides: z
       .array(
         z.object({

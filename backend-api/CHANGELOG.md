@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: choose the animation
+- `src/lib/homeBlocks.ts`: `HERO_SLIDER_TRANSITIONS` (`slide`, `fade`, `zoom`, `slide_vertical`); default block gets `transition: "slide"`, `transition_ms: 700`.
+- `src/validators/homeBlocks.ts`: `hero_slider` accepts `transition` (enum, default `slide`) and `transition_ms` (300–1500, default 700). Older saved content without them keeps working.
+- `src/routes/publicHomeBlocks.ts`: the first-run seed includes the new fields. `API.md` documents them.
+
 ### Home hero is now a slider (`hero_slider` block)
 - `src/lib/homeBlocks.ts`: new block key `hero_slider` with a default camera slide (price `৳18,099`); `autoplay_ms` + up to 8 `slides`.
 - `src/validators/homeBlocks.ts`: `hero_slider` Zod schema (safe strings, `cta_href` must be a storefront path, Taka-only `price_label`, 1–8 slides).

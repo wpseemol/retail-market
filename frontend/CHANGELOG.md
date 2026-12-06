@@ -5,6 +5,16 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: remove empty strip at the bottom
+
+- `src/components/home/HeroMainSlider.tsx`: the card is now a flex column and the slide grid is `flex-1`, so the slide layers (and their background) fill the full card height. Before, the card stretched to match the side promo but the slide stayed shorter, leaving a dark empty band under the content.
+
+### Hero slider: real animations, pause on hover, drag
+- `src/components/home/HeroMainSlider.tsx` rewritten. The old opacity crossfade overlapped the two slides' text (and showed two decorative triangles at once). Now each slide is a full layer (background + content) animated with the Web Animations API: `slide` (default, both slides move together), `slide_vertical`, `fade` and `zoom` (old slide fades out first, then the new one in, so nothing overlaps). Duration comes from the dashboard. Timer fallback so a throttled tab never leaves the old slide stuck.
+- Autoplay stops while the mouse is over the card (or a control has keyboard focus) and starts again, with a full interval, when the pointer leaves. It also pauses in background tabs and during a touch.
+- Mouse drag and touch swipe change slides (a drag does not trigger the link under the pointer). Cursors: `grab` / `grabbing` on the card, `pointer` on dots, arrows and the button. Respects `prefers-reduced-motion`.
+- `src/lib/homeHero.ts`: `HeroSliderTransition`, validated `transition` / `transitionMs` in `resolveHeroSlides`. `HeroBanner.tsx` passes them through.
+
 ### Home hero main banner is now a slider
 - `src/components/home/HeroMainSlider.tsx` (new, client): crossfade slider for the large left hero card. Dots, prev/next, autoplay that pauses on hover/focus, swipe on touch, `prefers-reduced-motion` respected, ARIA carousel roles, only the first slide's images are `priority`. One slide shows no controls.
 - `src/components/home/HeroMedia.tsx` (new): shared `HeroBg` / `HeroProduct` (moved out of `HeroBanner.tsx`).

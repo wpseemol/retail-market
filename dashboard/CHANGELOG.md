@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: pick the animation
+- `src/components/settings/HeroSliderEditor.tsx`: new **Animation** select (Slide, Fade, Zoom, Slide up / down, each with a one-line description), **Animation speed (ms)** (300–1500) and the existing autoplay field, inside the shadcn Form. The hint explains that autoplay stops while the mouse is over the slider.
+- `src/lib/validators/homeBlocks.ts`: `HERO_SLIDER_TRANSITIONS`, `HERO_SLIDER_TRANSITION_OPTIONS`, `transition` / `transition_ms` in `heroSliderFormSchema`. Content saved before this change loads with `slide` / 700.
+
 ### Hero slider editor (add / remove / reorder slides)
 - `src/components/settings/HeroSliderEditor.tsx` (new): shadcn Form + react-hook-form + `zodResolver` editor for up to 8 hero slides. Per slide: product image and background image (size badge + dimension check + "always resized on the server" note, via `HomeImageField`), eyebrow, headline, subtext, discount %, price in Taka, button text, product alt text, and product link with the catalog search picker (fills link, price, alt, image). Move up / down, remove (with confirm), add slide, autoplay ms, reset (with confirm).
 - `src/components/settings/home/blockApi.ts` (new): `loadBlock` / `saveBlock` / `resetBlock` / `useBlockFormLifecycle` moved out of `HomeComponentsEditor.tsx` so editors can share them.

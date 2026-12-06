@@ -46,8 +46,19 @@ export type HeroSlide = {
   product_image_alt: string;
 };
 
+/** Animation between hero slides, chosen in the dashboard. Keep in sync with the API. */
+export const HERO_SLIDER_TRANSITIONS = [
+  "slide",
+  "fade",
+  "zoom",
+  "slide_vertical",
+] as const;
+export type HeroSliderTransition = (typeof HERO_SLIDER_TRANSITIONS)[number];
+
 export type HeroSliderContent = {
   autoplay_ms: number;
+  transition?: HeroSliderTransition;
+  transition_ms?: number;
   slides: HeroSlide[];
 };
 
@@ -61,7 +72,12 @@ const FALLBACK_HERO_PRODUCT = "/images/camera.png";
 export function resolveHeroSlides(
   slider: unknown,
   hero: HomeHeroBanner,
-): { slides: HeroSlide[]; autoplayMs: number } {
+): {
+  slides: HeroSlide[];
+  autoplayMs: number;
+  transition: HeroSliderTransition;
+  transitionMs: number;
+} {
   const raw = slider as Partial<HeroSliderContent> | null | undefined;
   const slides = Array.isArray(raw?.slides)
     ? raw.slides.filter(
@@ -77,9 +93,20 @@ export function resolveHeroSlides(
     typeof raw?.autoplay_ms === "number" && raw.autoplay_ms >= 2000
       ? raw.autoplay_ms
       : 5000;
+  const transition: HeroSliderTransition = HERO_SLIDER_TRANSITIONS.includes(
+    raw?.transition as HeroSliderTransition,
+  )
+    ? (raw?.transition as HeroSliderTransition)
+    : "slide";
+  const transitionMs =
+    typeof raw?.transition_ms === "number"
+      ? Math.min(1500, Math.max(300, raw.transition_ms))
+      : 700;
   if (slides.length > 0) {
     return {
       autoplayMs: autoplay,
+      transition,
+      transitionMs,
       slides: slides.map((s) => ({
         ...s,
         bg_image: s.bg_image || FALLBACK_HERO_BG,
@@ -91,6 +118,8 @@ export function resolveHeroSlides(
   const main = hero.main;
   return {
     autoplayMs: autoplay,
+    transition,
+    transitionMs,
     slides: [
       {
         eyebrow: main.eyebrow,

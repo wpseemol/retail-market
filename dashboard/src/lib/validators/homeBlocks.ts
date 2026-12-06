@@ -142,8 +142,25 @@ export const heroSlideSchema = z.object({
   product_image_alt: safe(1, 120, "Image alt"),
 });
 
+/** Animations the storefront hero slider can play. Keep in sync with the API + storefront. */
+export const HERO_SLIDER_TRANSITIONS = ["slide", "fade", "zoom", "slide_vertical"] as const;
+export type HeroSliderTransition = (typeof HERO_SLIDER_TRANSITIONS)[number];
+
+export const HERO_SLIDER_TRANSITION_OPTIONS: ReadonlyArray<{
+  value: HeroSliderTransition;
+  label: string;
+  description: string;
+}> = [
+  { value: "slide", label: "Slide", description: "Slides sideways, like a classic carousel." },
+  { value: "fade", label: "Fade", description: "The old slide fades out, then the next one fades in." },
+  { value: "zoom", label: "Zoom", description: "A soft zoom with a fade between slides." },
+  { value: "slide_vertical", label: "Slide up / down", description: "Slides vertically." },
+];
+
 export const heroSliderFormSchema = z.object({
   autoplay_ms: z.number().int().min(2000).max(20000),
+  transition: z.enum(HERO_SLIDER_TRANSITIONS),
+  transition_ms: z.number().int().min(300).max(1500),
   slides: z.array(heroSlideSchema).min(1).max(8),
 });
 

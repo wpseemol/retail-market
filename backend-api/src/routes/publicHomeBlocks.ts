@@ -26,6 +26,8 @@ function isHomeBlockKey(key: string): key is HomeBlockKey {
 async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | null> {
   const defaults = DEFAULT_HOME_BLOCKS.hero_slider as {
     autoplay_ms: number;
+    transition: string;
+    transition_ms: number;
     slides: Array<Record<string, string>>;
   };
   const base = defaults.slides[0]!;
@@ -33,6 +35,8 @@ async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | n
     const { main } = toPublicHomeHero(await ensureHomeHeroBanner());
     return {
       autoplay_ms: defaults.autoplay_ms,
+      transition: defaults.transition,
+      transition_ms: defaults.transition_ms,
       slides: [
         {
           eyebrow: main.eyebrow.replace(/[\s.]+$/, "") || base.eyebrow,

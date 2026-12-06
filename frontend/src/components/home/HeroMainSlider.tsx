@@ -1,176 +1,368 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HeroBg, HeroProduct } from "@/components/home/HeroMedia";
-import type { HeroSlide } from "@/lib/homeHero";
+import type { HeroSlide, HeroSliderTransition } from "@/lib/homeHero";
 
 const SWIPE_PX = 48;
 
+type Dir = 1 | -1;
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 /**
- * Main hero card as a crossfade slider. All slides share one grid cell, so the card is as
- * tall as the tallest slide and nothing jumps when the slide changes.
- * Slides come from Dashboard → Content → Home content → Hero slider.
+ * Keyframes for the slide coming in and the slide going out.
+ * `slide` / `slide_vertical` move both slides together as one strip.
+ * `fade` / `zoom` fade the old slide out first and then the new one in,
+ * so the two slides' text never overlaps.
+ */
+function transitionFrames(
+  type: HeroSliderTransition,
+  dir: Dir,
+): { enter: Keyframe[]; leave: Keyframe[]; easing: string } {
+  switch (type) {
+    case "fade":
+      return {
+        enter: [
+          { opacity: 0 },
+          { opacity: 0, offset: 0.5 },
+          { opacity: 1 },
+        ],
+        leave: [
+          { opacity: 1 },
+          { opacity: 0, offset: 0.5 },
+          { opacity: 0 },
+        ],
+        easing: "ease-in-out",
+      };
+    case "zoom":
+      return {
+        enter: [
+          { opacity: 0, transform: "scale(0.92)" },
+          { opacity: 0, transform: "scale(0.92)", offset: 0.5 },
+          { opacity: 1, transform: "scale(1)" },
+        ],
+        leave: [
+          { opacity: 1, transform: "scale(1)" },
+          { opacity: 0, transform: "scale(1.08)", offset: 0.5 },
+          { opacity: 0, transform: "scale(1.08)" },
+        ],
+        easing: "cubic-bezier(0.33, 1, 0.68, 1)",
+      };
+    case "slide_vertical":
+      return {
+        enter: [
+          { transform: `translateY(${dir * 100}%)` },
+          { transform: "translateY(0)" },
+        ],
+        leave: [
+          { transform: "translateY(0)" },
+          { transform: `translateY(${-dir * 100}%)` },
+        ],
+        easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+      };
+    default:
+      return {
+        enter: [
+          { transform: `translateX(${dir * 100}%)` },
+          { transform: "translateX(0)" },
+        ],
+        leave: [
+          { transform: "translateX(0)" },
+          { transform: `translateX(${-dir * 100}%)` },
+        ],
+        easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+      };
+  }
+}
+
+/**
+ * Main hero card as a standard multi-slide carousel.
+ * - Animation (slide, fade, zoom, vertical) and speed come from the dashboard.
+ * - Autoplay stops while the pointer is over the card or a control has keyboard focus,
+ *   and starts again when the pointer leaves. It also pauses in background tabs.
+ * - Drag with the mouse, swipe on touch, or use the dots and arrows.
+ * Slides are edited in Dashboard → Content → Home content → Hero slider.
  */
 export default function HeroMainSlider({
   slides,
   autoplayMs,
+  transition = "slide",
+  transitionMs = 700,
 }: {
   slides: HeroSlide[];
   autoplayMs: number;
+  transition?: HeroSliderTransition;
+  transitionMs?: number;
 }) {
   const count = slides.length;
-  const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
-  // Bumped on manual navigation so autoplay restarts a full interval.
+  const [shown, setShown] = useState(0);
+  const [leaving, setLeaving] = useState<number | null>(null);
+  const [hovering, setHovering] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
+  // Bumped on every change so autoplay always waits a full interval after one.
   const [tick, setTick] = useState(0);
-  const touchStartX = useRef<number | null>(null);
 
-  const current = Math.min(active, count - 1);
+  const shownRef = useRef(0);
+  const dirRef = useRef<Dir>(1);
+  const layers = useRef<(HTMLDivElement | null)[]>([]);
+  const running = useRef<Animation[]>([]);
+  const drag = useRef<number | null>(null);
+  const suppressClick = useRef(false);
+
+  const current = Math.min(shown, count - 1);
 
   const goTo = useCallback(
-    (index: number) => {
-      setActive(((index % count) + count) % count);
+    (index: number, dir?: Dir) => {
+      const target = ((index % count) + count) % count;
+      const from = shownRef.current;
+      if (target === from) return;
+      // Finish any animation still running before starting the next one.
+      for (const a of running.current) a.cancel();
+      running.current = [];
+      dirRef.current = dir ?? (target > from ? 1 : -1);
+      shownRef.current = target;
+      setLeaving(prefersReducedMotion() ? null : from);
+      setShown(target);
       setTick((t) => t + 1);
     },
     [count],
   );
 
+  // Play the transition between the leaving slide and the new one.
+  useLayoutEffect(() => {
+    if (leaving === null) return;
+    const enterEl = layers.current[shown];
+    const leaveEl = layers.current[leaving];
+    if (!enterEl || !leaveEl) return;
+
+    const frames = transitionFrames(transition, dirRef.current);
+    const options: KeyframeAnimationOptions = {
+      duration: transitionMs,
+      easing: frames.easing,
+      fill: "both",
+    };
+    const enterAnim = enterEl.animate(frames.enter, options);
+    const leaveAnim = leaveEl.animate(frames.leave, options);
+    running.current = [enterAnim, leaveAnim];
+
+    let alive = true;
+    const done = () => {
+      if (!alive) return;
+      alive = false;
+      enterAnim.cancel();
+      leaveAnim.cancel();
+      running.current = [];
+      setLeaving(null);
+    };
+    Promise.all([enterAnim.finished, leaveAnim.finished])
+      .then(done)
+      .catch(() => undefined);
+    // Throttled or background tabs can stall animations; always clear the old slide.
+    const fallback = setTimeout(done, transitionMs + 200);
+    return () => {
+      alive = false;
+      clearTimeout(fallback);
+    };
+  }, [shown, leaving, transition, transitionMs]);
+
   useEffect(() => {
-    if (count < 2 || paused) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setActive((a) => (a + 1) % count), autoplayMs);
+    const onVisibility = () =>
+      setTabHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  const paused = hovering || focused || tabHidden;
+  useEffect(() => {
+    if (count < 2 || paused || prefersReducedMotion()) return;
+    const id = setInterval(
+      () => goTo(shownRef.current + 1, 1),
+      autoplayMs,
+    );
     return () => clearInterval(id);
-  }, [count, paused, autoplayMs, tick]);
+  }, [count, paused, autoplayMs, tick, goTo]);
+
+  const multi = count > 1;
 
   return (
     <article
-      className="lg:col-span-8 relative overflow-hidden rounded-2xl bg-bg-surface border border-border-default min-h-90 sm:min-h-105"
+      className={`lg:col-span-8 relative flex flex-col overflow-hidden rounded-2xl bg-bg-surface border border-border-default min-h-90 sm:min-h-105 touch-pan-y select-none ${
+        multi ? "cursor-grab active:cursor-grabbing" : ""
+      }`}
       aria-roledescription="carousel"
       aria-label="Featured promotions"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") setHovering(true);
       }}
-      onTouchEnd={(e) => {
-        const start = touchStartX.current;
-        touchStartX.current = null;
-        const end = e.changedTouches[0]?.clientX;
-        if (count < 2 || start == null || end == null) return;
-        const delta = end - start;
-        if (Math.abs(delta) >= SWIPE_PX) goTo(current + (delta < 0 ? 1 : -1));
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") setHovering(false);
       }}
+      onFocusCapture={(e) => {
+        // Only keyboard focus pauses, so a clicked dot does not keep autoplay stopped.
+        if (e.target instanceof HTMLElement && e.target.matches(":focus-visible")) {
+          setFocused(true);
+        }
+      }}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFocused(false);
+        }
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        drag.current = e.clientX;
+        // A finger on the card also pauses autoplay until it lifts.
+        if (e.pointerType !== "mouse") setHovering(true);
+      }}
+      onPointerUp={(e) => {
+        const startX = drag.current;
+        drag.current = null;
+        if (e.pointerType !== "mouse") setHovering(false);
+        if (!multi || startX == null) return;
+        const delta = e.clientX - startX;
+        if (Math.abs(delta) < SWIPE_PX) return;
+        // The drag ends over a link or button: do not also click it.
+        suppressClick.current = true;
+        setTimeout(() => {
+          suppressClick.current = false;
+        }, 0);
+        const dir: Dir = delta < 0 ? 1 : -1;
+        goTo(shownRef.current + dir, dir);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setHovering(false);
+      }}
+      onClickCapture={(e) => {
+        if (suppressClick.current) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onDragStart={(e) => e.preventDefault()}
     >
-      <div className="absolute inset-0 pointer-events-none opacity-50 dark:opacity-10 z-0">
-        {slides.map((slide, i) => (
-          <div
-            key={`bg-${i}`}
-            className={`absolute inset-0 transition-opacity duration-700 ${
-              i === current ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            <HeroBg
-              src={slide.bg_image}
-              sizes="(max-width: 1024px) 100vw, 66vw"
-              priority={i === 0}
-            />
-          </div>
-        ))}
-      </div>
-
       <div
-        className={`relative z-10 grid min-h-90 items-center p-6 sm:min-h-105 sm:p-12 lg:p-14 ${
-          count > 1 ? "pb-12" : ""
-        }`}
+        className="relative z-10 grid min-h-90 flex-1 sm:min-h-105"
         aria-live={paused ? "polite" : "off"}
       >
         {slides.map((slide, i) => {
-          const isActive = i === current;
+          const isShown = i === current;
+          const isLeaving = i === leaving;
           return (
             <div
               key={`slide-${i}`}
+              ref={(el) => {
+                layers.current[i] = el;
+              }}
               role="group"
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${count}`}
-              aria-hidden={!isActive}
-              inert={!isActive}
-              className={`col-start-1 row-start-1 flex w-full flex-col items-center justify-between transition-opacity duration-500 md:flex-row ${
-                isActive ? "opacity-100" : "pointer-events-none opacity-0"
+              aria-hidden={!isShown}
+              inert={!isShown}
+              style={{
+                visibility: isShown || isLeaving ? "visible" : "hidden",
+                zIndex: isShown ? 2 : 1,
+              }}
+              className={`relative col-start-1 row-start-1 flex items-center p-6 sm:p-12 lg:p-14 ${
+                multi ? "pb-12" : ""
               }`}
             >
-              <div className="flex max-w-85 flex-col items-start sm:max-w-95">
-                <div className="relative mb-3 w-full">
-                  <span className="text-brand-primary text-[13px] sm:text-sm font-medium tracking-wide">
-                    {slide.eyebrow}
-                  </span>
-                  <Image
-                    src="/icons/hero_Polygon 1.svg"
-                    alt=""
-                    width={16}
-                    height={16}
-                    className="absolute right-0 -top-1"
-                    aria-hidden="true"
-                  />
-                </div>
-
-                {/* Promo slide copy is h2. The homepage H1 lives on `/` for SEO / AI crawlers. */}
-                <h2 className="text-text-primary text-2xl sm:text-3xl lg:text-8 font-extrabold leading-[1.15] tracking-tight uppercase mb-3">
-                  {slide.headline}
-                </h2>
-
-                {slide.subtext ? (
-                  <p className="text-text-secondary text-xs sm:text-sm font-normal mb-5 leading-relaxed">
-                    {slide.subtext}
-                  </p>
-                ) : null}
-
-                <div className="flex items-center gap-6 mb-7">
-                  {slide.discount_percent != null ? (
-                    <div className="flex items-baseline text-brand-primary">
-                      <span className="flex flex-col text-[11px] font-bold uppercase leading-none mr-1.5 self-center">
-                        <span>Up</span>
-                        <span>To</span>
-                      </span>
-                      <span className="text-4xl sm:text-5xl font-black leading-none">
-                        {slide.discount_percent}
-                      </span>
-                      <span className="text-lg font-bold ml-0.5">%</span>
-                    </div>
-                  ) : null}
-                  {slide.price_label ? (
-                    <span className="text-brand-primary text-xl sm:text-2xl font-bold">
-                      {slide.price_label}
-                    </span>
-                  ) : null}
-                </div>
-
-                <Link
-                  href={slide.cta_href || "/shop"}
-                  className="inline-flex items-center gap-3 bg-black dark:bg-white text-white dark:text-black hover:bg-brand-primary dark:hover:bg-brand-primary dark:hover:text-white text-xs sm:text-[13px] font-bold uppercase tracking-wider px-7 py-3.5 rounded-full transition-all duration-200 group shadow-sm"
-                >
-                  <span>{slide.cta_label}</span>
-                  <span
-                    aria-hidden="true"
-                    className="transition-transform group-hover:translate-x-1"
-                  >
-                    &rarr;
-                  </span>
-                </Link>
+              <div className="absolute inset-0 pointer-events-none opacity-50 dark:opacity-10 z-0">
+                <HeroBg
+                  src={slide.bg_image}
+                  sizes="(max-width: 1024px) 100vw, 66vw"
+                  priority={i === 0}
+                />
               </div>
 
-              <div className="mt-8 flex w-full items-center justify-center md:mt-0 md:w-1/2">
-                <div className="relative h-62.5 w-75 sm:h-77.5 sm:w-95 lg:h-87.5 lg:w-110">
-                  <HeroProduct
-                    src={slide.product_image}
-                    alt={slide.product_image_alt || slide.headline}
-                    sizes="(max-width: 640px) 300px, (max-width: 1024px) 380px, 440px"
-                    priority={i === 0}
-                  />
+              <div className="relative z-10 flex w-full flex-col items-center justify-between md:flex-row">
+                <div className="flex max-w-85 flex-col items-start sm:max-w-95">
+                  <div className="relative mb-3 w-full">
+                    <span className="text-brand-primary text-[13px] sm:text-sm font-medium tracking-wide">
+                      {slide.eyebrow}
+                    </span>
+                    <Image
+                      src="/icons/hero_Polygon 1.svg"
+                      alt=""
+                      width={16}
+                      height={16}
+                      draggable={false}
+                      className="absolute right-0 -top-1"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  {/* Promo slide copy is h2. The homepage H1 lives on `/` for SEO / AI crawlers. */}
+                  <h2 className="text-text-primary text-2xl sm:text-3xl lg:text-8 font-extrabold leading-[1.15] tracking-tight uppercase mb-3">
+                    {slide.headline}
+                  </h2>
+
+                  {slide.subtext ? (
+                    <p className="text-text-secondary text-xs sm:text-sm font-normal mb-5 leading-relaxed">
+                      {slide.subtext}
+                    </p>
+                  ) : null}
+
+                  <div className="flex items-center gap-6 mb-7">
+                    {slide.discount_percent != null ? (
+                      <div className="flex items-baseline text-brand-primary">
+                        <span className="flex flex-col text-[11px] font-bold uppercase leading-none mr-1.5 self-center">
+                          <span>Up</span>
+                          <span>To</span>
+                        </span>
+                        <span className="text-4xl sm:text-5xl font-black leading-none">
+                          {slide.discount_percent}
+                        </span>
+                        <span className="text-lg font-bold ml-0.5">%</span>
+                      </div>
+                    ) : null}
+                    {slide.price_label ? (
+                      <span className="text-brand-primary text-xl sm:text-2xl font-bold">
+                        {slide.price_label}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <Link
+                    href={slide.cta_href || "/shop"}
+                    draggable={false}
+                    className="inline-flex cursor-pointer items-center gap-3 bg-black dark:bg-white text-white dark:text-black hover:bg-brand-primary dark:hover:bg-brand-primary dark:hover:text-white text-xs sm:text-[13px] font-bold uppercase tracking-wider px-7 py-3.5 rounded-full transition-all duration-200 group shadow-sm"
+                  >
+                    <span>{slide.cta_label}</span>
+                    <span
+                      aria-hidden="true"
+                      className="transition-transform group-hover:translate-x-1"
+                    >
+                      &rarr;
+                    </span>
+                  </Link>
+                </div>
+
+                <div className="mt-8 flex w-full items-center justify-center md:mt-0 md:w-1/2">
+                  <div className="relative h-62.5 w-75 sm:h-77.5 sm:w-95 lg:h-87.5 lg:w-110">
+                    <HeroProduct
+                      src={slide.product_image}
+                      alt={slide.product_image_alt || slide.headline}
+                      sizes="(max-width: 640px) 300px, (max-width: 1024px) 380px, 440px"
+                      priority={i === 0}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -178,7 +370,7 @@ export default function HeroMainSlider({
         })}
       </div>
 
-      {count > 1 ? (
+      {multi ? (
         <>
           <div
             className="absolute bottom-3 left-6 z-20 flex items-center gap-1 sm:left-12 lg:left-14"
@@ -208,7 +400,7 @@ export default function HeroMainSlider({
           <div className="absolute bottom-3 right-4 z-20 flex items-center gap-2 sm:right-6">
             <button
               type="button"
-              onClick={() => goTo(current - 1)}
+              onClick={() => goTo(current - 1, -1)}
               aria-label="Previous slide"
               className="flex size-8 cursor-pointer items-center justify-center rounded-full border border-border-default bg-bg-surface/90 text-text-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
             >
@@ -216,7 +408,7 @@ export default function HeroMainSlider({
             </button>
             <button
               type="button"
-              onClick={() => goTo(current + 1)}
+              onClick={() => goTo(current + 1, 1)}
               aria-label="Next slide"
               className="flex size-8 cursor-pointer items-center justify-center rounded-full border border-border-default bg-bg-surface/90 text-text-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
             >
