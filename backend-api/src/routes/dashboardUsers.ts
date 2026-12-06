@@ -6,7 +6,11 @@ import { revalidateFrontend } from "../lib/revalidate.js";
 import { toPublicUser, userWithAvatarInclude } from "../lib/user.js";
 import { requireAuth, requireRoles } from "../middleware/auth.js";
 import { parseBigIntId } from "../utils/ids.js";
-import { findUnsafeInputReason } from "../validators/customerAuth.js";
+import { findUnsafeInputReason, phoneField } from "../validators/customerAuth.js";
+import { hashPassword } from "../lib/password.js";
+import { rateLimit } from "../lib/rateLimit.js";
+import { reauthMethodFor, verifySuperAdminReauth } from "../lib/superAdminReauth.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
 
 export const dashboardUsersRouter = Router();
 
@@ -105,6 +109,62 @@ const restrictSchema = z.object({
   reason: withSafeInput(z.string().trim().min(3).max(500)).optional(),
 });
 
+/** Proof of identity for verify-without-OTP actions: authenticator code when 2FA is on, else login password. */
+const reauthSchema = z
+  .object({
+    password: withSafeInput(z.string().min(1).max(128)).optional(),
+    code: withSafeInput(z.string().trim().min(6).max(64)).optional(),
+  })
+  .strict();
+
+const createUserSchema = z
+  .object({
+    first_name: withSafeInput(z.string().trim().min(1).max(100)),
+    last_name: withSafeInput(z.string().trim().min(1).max(100)),
+    email: withSafeInput(z.string().trim().email().max(255)).transform((v) => v.toLowerCase()),
+    phone: z
+      .union([z.literal(""), phoneField])
+      .optional()
+      .transform((value) => value || undefined),
+    username: z
+      .union([
+        z.literal(""),
+        withSafeInput(
+          z
+            .string()
+            .trim()
+            .min(3)
+            .max(50)
+            .regex(/^[a-zA-Z0-9._-]+$/, "Username may only contain letters, numbers, dots, underscores, and hyphens"),
+        ),
+      ])
+      .optional()
+      .transform((value) => (value ? value.toLowerCase() : undefined)),
+    password: withSafeInput(z.string().min(8).max(128)),
+    role: z.enum(ALL_ROLES as [UserRole, ...UserRole[]]),
+    status: z.enum(["active", "inactive"]).default("active"),
+    reauth: reauthSchema,
+  })
+  .strict();
+
+const verifyUserSchema = z
+  .object({
+    email: z.boolean().optional(),
+    phone: z.boolean().optional(),
+    reauth: reauthSchema,
+  })
+  .strict()
+  .refine((value) => value.email || value.phone, { message: "Choose email, phone or both to verify" });
+
+/** Throttle every confirm attempt so a stolen session cannot guess the password / code. */
+const reauthLimiter = rateLimit({
+  name: "USER_ADMIN_REAUTH",
+  max: 20,
+  windowMs: 15 * 60 * 1000,
+  message: "Too many confirmation attempts. Please wait a few minutes.",
+  key: (req) => req.auth?.userId.toString() ?? "anon",
+});
+
 async function revokeUserSessions(userId: bigint) {
   await prisma.userSession.updateMany({
     where: { user_id: userId, is_revoked: false },
@@ -118,6 +178,147 @@ async function revokeUserSessions(userId: bigint) {
 function parseUserId(raw: string) {
   return parseBigIntId(raw);
 }
+
+/** Which proof the signed-in super admin must give (UI picks the right field). */
+dashboardUsersRouter.get(
+  "/reauth-method",
+  asyncHandler(async (req, res) => {
+    return res.json({ method: await reauthMethodFor(req.auth!.userId) });
+  }),
+);
+
+/**
+ * Create an account. Email (and phone, when given) are marked verified straight away — no OTP.
+ * Needs the super admin's authenticator code (2FA on) or login password (2FA off).
+ */
+dashboardUsersRouter.post(
+  "/",
+  reauthLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = createUserSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: parsed.error.issues[0]?.message ?? "Validation failed",
+        errors: parsed.error.flatten().fieldErrors,
+      });
+    }
+    const data = parsed.data;
+
+    const proof = await verifySuperAdminReauth(req.auth!.userId, data.reauth);
+    if (!proof.ok) {
+      return res.status(proof.status).json({ message: proof.message, code: proof.code, method: proof.method });
+    }
+
+    const clash = await prisma.user.findFirst({
+      where: {
+        deleted_at: null,
+        OR: [
+          { email: data.email },
+          ...(data.phone ? [{ phone: data.phone }] : []),
+          ...(data.username ? [{ username: data.username }] : []),
+        ],
+      },
+      select: { email: true, phone: true, username: true },
+    });
+    if (clash) {
+      const field = clash.email === data.email ? "Email" : clash.phone === data.phone ? "Phone" : "Username";
+      return res.status(409).json({ message: `${field} already in use`, code: "USER_EXISTS" });
+    }
+
+    const now = new Date();
+    const user = await prisma.user.create({
+      data: {
+        first_name: data.first_name,
+        last_name: data.last_name,
+        email: data.email,
+        phone: data.phone ?? null,
+        username: data.username ?? null,
+        password: await hashPassword(data.password),
+        role: data.role,
+        status: data.status,
+        email_verified_at: now,
+        phone_verified_at: data.phone ? now : null,
+      },
+      include: userWithAvatarInclude,
+    });
+
+    console.info(
+      `[audit] super_admin ${req.auth!.userId} created user ${user.id} (${user.role}) with email${data.phone ? " + phone" : ""} pre-verified`,
+    );
+    return res.status(201).json({
+      message: "User created. Email" + (data.phone ? " and phone are" : " is") + " already verified.",
+      user: toPublicUser(user),
+    });
+  }),
+);
+
+/** Mark a user's email and/or phone verified without sending a code. Same proof as create. */
+dashboardUsersRouter.post(
+  "/:id/verify",
+  reauthLimiter,
+  asyncHandler(async (req, res) => {
+    const userId = parseUserId(String(req.params.id));
+    if (!userId) {
+      return res.status(400).json({ message: "Invalid user id" });
+    }
+    const parsed = verifyUserSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: parsed.error.issues[0]?.message ?? "Validation failed",
+        errors: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const proof = await verifySuperAdminReauth(req.auth!.userId, parsed.data.reauth);
+    if (!proof.ok) {
+      return res.status(proof.status).json({ message: proof.message, code: proof.code, method: proof.method });
+    }
+
+    const existing = await prisma.user.findFirst({ where: { id: userId, deleted_at: null } });
+    if (!existing) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    if (parsed.data.phone && !existing.phone) {
+      return res.status(400).json({
+        message: "This user has no phone number to verify. Add one first.",
+        code: "NO_PHONE",
+      });
+    }
+
+    const now = new Date();
+    const channels: Array<"email" | "phone"> = [
+      ...(parsed.data.email ? (["email"] as const) : []),
+      ...(parsed.data.phone ? (["phone"] as const) : []),
+    ];
+    const [user] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          ...(parsed.data.email && !existing.email_verified_at ? { email_verified_at: now } : {}),
+          ...(parsed.data.phone && !existing.phone_verified_at ? { phone_verified_at: now } : {}),
+        },
+        include: userWithAvatarInclude,
+      }),
+      // Codes already sent are no longer needed.
+      prisma.verificationCode.updateMany({
+        where: {
+          user_id: userId,
+          channel: { in: channels.map((c) => (c === "email" ? ("email" as const) : ("sms" as const))) },
+          consumed_at: null,
+        },
+        data: { consumed_at: now },
+      }),
+    ]);
+
+    console.info(
+      `[audit] super_admin ${req.auth!.userId} verified ${channels.join(" + ")} of user ${userId} without OTP`,
+    );
+    return res.json({
+      message: `${channels.map((c) => (c === "email" ? "Email" : "Phone")).join(" and ")} marked as verified`,
+      user: toPublicUser(user),
+    });
+  }),
+);
 
 dashboardUsersRouter.get("/", async (req, res) => {
   const parsed = listQuerySchema.safeParse(req.query);

@@ -1302,6 +1302,9 @@ Auth: Bearer **`super_admin`** only.
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/` | List (`q`, `role`, `roles` csv, `status`, `page`, `limit`) |
+| GET | `/reauth-method` | `{ method: "totp" \| "password" }` — which proof the signed-in super admin owes: `totp` when their own 2FA is on, else `password` |
+| POST | `/` | **Create a user with email (and phone, if given) already verified — no OTP, no mail.** Body: `{ first_name, last_name, email, phone?, username?, password (8–128), role, status?: "active"\|"inactive", reauth }`. `409 USER_EXISTS` if email/phone/username is taken. `201 { message, user }` |
+| POST | `/:id/verify` | **Mark email and/or phone verified without sending a code.** Body: `{ email?: true, phone?: true, reauth }` (at least one). `400 NO_PHONE` when verifying a phone the user does not have. Pending verification codes for those channels are consumed. `200 { message, user }` |
 | GET | `/:id` | Detail |
 | PATCH | `/:id` | Update profile/role/status |
 | POST | `/:id/restrict` | Block: body `{ status: "inactive"\|"suspended"\|"banned", reason? }` |
@@ -1309,6 +1312,8 @@ Auth: Bearer **`super_admin`** only.
 | DELETE | `/:id` | Soft-delete. The signed-in super admin cannot delete their own account. Deleting a super admin is refused when they are the last one (`code`: `CANNOT_DELETE_SELF` or `LAST_SUPER_ADMIN`). Orders stay. Their store, if any, is soft-deleted too. Email, username, and phone are released. |
 
 List response: `{ users, pagination: { page, limit, total, totalPages } }`
+
+**`reauth`** (required on `POST /` and `POST /:id/verify`): `{ code }` — current authenticator code or an unused recovery code — when the acting super admin has 2FA on; otherwise `{ password }` — their own login password. Failures return `400 REAUTH_CODE_REQUIRED` / `REAUTH_PASSWORD_REQUIRED` or `403 REAUTH_CODE_INVALID` / `REAUTH_PASSWORD_INVALID` (not 401, so the dashboard does not treat it as an expired session) with `method`. Both routes are limited to 20 attempts / 15 min per super admin (`USER_ADMIN_REAUTH_RATE_LIMITED`) and write an `[audit]` log line. Strings go through the safe-input guard.
 
 ---
 

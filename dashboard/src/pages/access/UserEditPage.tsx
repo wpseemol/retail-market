@@ -4,7 +4,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Ban,
   KeyRound,
+  MailCheck,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -20,6 +22,7 @@ import { useAuthStore } from "@/store/auth";
 import { useBaselineDirty } from "@/hooks/use-baseline-dirty";
 import { useEditSave } from "@/hooks/use-edit-save";
 import { useConfirm } from "@/components/providers/ConfirmProvider";
+import { VerifyUserDialog } from "@/components/users/VerifyUserDialog";
 import { FadeUp, Stagger, StaggerItem } from "@/components/motion";
 import {
   FormPageHeader,
@@ -92,6 +95,7 @@ export function UserEditPage() {
   useToastMessages(restrictSuccess, restrictError);
   const [restricting, setRestricting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   useToastMessages(null, deleteError);
 
@@ -435,6 +439,62 @@ export function UserEditPage() {
 
           <FormSection
             step="03"
+            title="Verification"
+            description="Email and phone status. Only a super admin can verify without a code."
+          >
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {[
+                { label: "Email", value: user.email, at: user.email_verified_at },
+                {
+                  label: "Phone",
+                  value: user.phone || "No phone number",
+                  at: user.phone ? user.phone_verified_at : null,
+                },
+              ].map((row) => (
+                <li
+                  key={row.label}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">{row.label}</p>
+                    <p className="truncate font-medium">{row.value}</p>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={
+                      row.at
+                        ? "border-brand-primary/30 bg-brand-tint/60 text-brand-deep"
+                        : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                    }
+                  >
+                    {row.at ? (
+                      <ShieldCheck className="mr-1 size-3" />
+                    ) : (
+                      <MailCheck className="mr-1 size-3" />
+                    )}
+                    {row.at ? "Verified" : "Not verified"}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+            {user.email_verified_at && (user.phone_verified_at || !user.phone) ? (
+              <p className="text-sm text-muted-foreground">
+                Everything on this account is verified.
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setVerifyOpen(true)}
+              >
+                <ShieldCheck className="size-3.5" />
+                Verify without OTP
+              </Button>
+            )}
+          </FormSection>
+
+          <FormSection
+            step="04"
             title="Restriction"
             description="Block access when needed. Banned also revokes sessions."
             tone="danger"
@@ -545,7 +605,7 @@ export function UserEditPage() {
           </FormSection>
 
           <FormSection
-            step="04"
+            step="05"
             title="Delete account"
             description="Remove this user from the dashboard and the store."
             tone="danger"
@@ -644,6 +704,17 @@ export function UserEditPage() {
           </aside>
         </FadeUp>
       </div>
+
+      <VerifyUserDialog
+        open={verifyOpen}
+        onOpenChange={setVerifyOpen}
+        user={user}
+        onVerified={(next, message) => {
+          setUser(next);
+          setVerifyOpen(false);
+          setSaveSuccess(message);
+        }}
+      />
     </div>
   );
 }

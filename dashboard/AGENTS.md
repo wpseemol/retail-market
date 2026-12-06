@@ -54,6 +54,7 @@ dashboard/
     │   ├── providers/ConfirmProvider.tsx  # useConfirm()
     │   ├── orders/                 # order badges, drawer, status dialog, invoices
     │   ├── support/                # support badges, thread + composer, NewSupportDialog, channel picker, ticket rows
+    │   ├── users/                  # CreateUserDialog, VerifyUserDialog, ReauthField (super admin: verified create / verify without OTP; proof = 2FA code if on, else password)
     │   ├── reviews/                # review stars, status/verified badges, vendor reply dialog
     │   ├── seo/                    # SeoPreview (Google snippet, share card, char counter)
     │   ├── showcase/               # ShowcaseEditor (store + brand page designer), preview, image slot

@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Super admin: create verified users and verify email / phone without OTP
+
+- `lib/superAdminReauth.ts` (new): proof the acting super admin must give — authenticator or recovery code when their 2FA is on, otherwise their own login password. Wrong / missing proof returns 400/403 with `REAUTH_*` codes (403, not 401, so the dashboard does not log the admin out).
+- `routes/dashboardUsers.ts`: `GET /reauth-method`, `POST /` (create user with `email_verified_at` and, when a phone is given, `phone_verified_at` set; 409 on duplicate email/phone/username) and `POST /:id/verify` (marks email and/or phone verified, consumes pending verification codes). Rate limited (20 / 15 min per super admin), Zod + safe-input on all strings, audit log lines. Super admin only (router guard). No migration. Documented in `API.md`.
+
 ### Support: strict moderator → admin → super admin chain
 
 - `lib/support.ts`: `staffTicketScope` / `staffCanActOn` now match only the role's own tier (before, admins also saw tier 1 and the super admin saw everything); `notifyTierStaff` notifies only the role of that tier (new tickets → moderators only, tier 2 → admins only, tier 3 → super admins only).

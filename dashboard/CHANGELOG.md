@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Super admin: create verified users and verify without OTP
+
+- `components/users/CreateUserDialog.tsx` (new, shadcn Form + zodResolver) and a **Create user** button on `pages/access/UsersPage.tsx`: new account has email/phone verified straight away.
+- `components/users/VerifyUserDialog.tsx` (new) and a **Verification** section on `pages/access/UserEditPage.tsx` (sections renumbered 01–05): shows email/phone verified status and “Verify without OTP”.
+- `components/users/ReauthField.tsx` (new): asks for the authenticator code when the super admin's 2FA is on, otherwise their login password (`GET /api/dashboard/users/reauth-method`).
+- `lib/validators/userAdmin.ts` (new) Zod schemas; `lib/users.ts` `ManagedUser` gains `email_verified_at` / `phone_verified_at`.
+
 ### Vendor support: moderator-first chain + order number only on request
 
 - `components/support/NewSupportDialog.tsx` + `lib/validators/support.ts`: the order number field is hidden by default and only appears (and is required) after the vendor turns on "Link an order"; chats and tickets without it never ask for one. Added a short note that a moderator answers first, then an admin if the moderator escalates, then the super admin if the admin escalates. The vendor's store is attached automatically by the API.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Pencil, Search, Shield, UserRound, Users } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Pencil, Search, Shield, UserPlus, UserRound, Users } from "lucide-react";
 import {
     ApiError,
     apiFetch,
@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from "@/store/auth";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion";
 import { PageHeader } from "@/components/dashboard/page-shell";
+import { CreateUserDialog } from "@/components/users/CreateUserDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,8 @@ function initials(user: ManagedUser) {
 export function UsersPage() {
     const token = useAuthStore((s) => s.token);
     const [searchParams, setSearchParams] = useSearchParams();
+    const navigate = useNavigate();
+    const [createOpen, setCreateOpen] = useState(false);
     const [users, setUsers] = useState<ManagedUser[]>([]);
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
@@ -139,6 +142,20 @@ export function UsersPage() {
             <PageHeader
                 title="Users"
                 description="Manage staff and customer accounts — roles, profiles, and restrictions."
+                actions={
+                    <Button type="button" onClick={() => setCreateOpen(true)}>
+                        <UserPlus className="size-4" />
+                        Create user
+                    </Button>
+                }
+            />
+            <CreateUserDialog
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+                onCreated={(created) => {
+                    setCreateOpen(false);
+                    navigate(`/users/${created.id}`);
+                }}
             />
 
             <Stagger className="grid gap-3 sm:grid-cols-3">

@@ -29,6 +29,8 @@ export type ManagedUser = {
   phone?: string | null;
   role: UserRole;
   status: UserStatus;
+  email_verified_at?: string | null;
+  phone_verified_at?: string | null;
   avatar_id?: string | null;
   avatar_preset?: string | null;
   avatar?: { id: string; path: string } | null;
