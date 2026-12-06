@@ -436,6 +436,23 @@ export async function pruneOldBackups(retentionDays = env.backup.retentionDays) 
   return { removed };
 }
 
+/**
+ * Permanently remove one dated backup folder (ZIPs + manifest).
+ * Returns `not_found` for unknown stamps and `busy` while a backup is being written.
+ */
+export async function deleteBackup(stamp: string): Promise<"deleted" | "not_found" | "busy"> {
+  if (!isValidBackupStamp(stamp)) return "not_found";
+  const root = backupRootDir();
+  const dir = path.join(root, stamp);
+  // Prevent path escape even if the stamp is somehow weird.
+  if (!dir.startsWith(root + path.sep)) return "not_found";
+  if (await pathExists(path.join(root, LOCK_NAME))) return "busy";
+  if (!(await pathExists(dir))) return "not_found";
+  await fs.rm(dir, { recursive: true, force: true });
+  console.log(`[backup] Deleted ${stamp}`);
+  return "deleted";
+}
+
 export async function runBackup(options?: { stamp?: string }): Promise<BackupManifest> {
   const stamp = options?.stamp ?? formatStamp();
   if (!isValidBackupStamp(stamp)) {

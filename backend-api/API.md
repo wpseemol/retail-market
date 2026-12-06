@@ -1362,6 +1362,7 @@ Stamp format: `YYYY-MM-DD_HHmm` (server local time). Developers can SSH/copy the
 | POST | `/run` | Create a backup now · `201` `{ message, backup }` · `409 BACKUP_IN_PROGRESS` |
 | GET | `/:stamp/uploads` | ZIP download · stamp `YYYY-MM-DD_HHmm` + kind Zod · DB role re-verified |
 | GET | `/:stamp/database` | SQL ZIP download · same |
+| DELETE | `/:stamp` | Permanently deletes that backup folder (both ZIPs + manifest) · stamp Zod `YYYY-MM-DD_HHmm` · DB role re-verified · `200` `{ message, stamp }` · `404 BACKUP_NOT_FOUND` · `409 BACKUP_IN_PROGRESS` while a run holds the lock. The dashboard asks for confirmation first (cannot be undone). |
 
 ---
 

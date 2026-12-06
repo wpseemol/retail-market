@@ -8,10 +8,12 @@ import {
     HardDrive,
     Loader2,
     RefreshCw,
+    Trash2,
 } from "lucide-react";
 import { useToastMessages } from "@/hooks/use-toast-messages";
 import { ApiError, apiDownload, apiFetch } from "@/lib/api";
 import { saveBlob } from "@/components/products/productCsvDownload";
+import { useConfirm } from "@/components/providers/ConfirmProvider";
 import { SettingsSection } from "@/components/settings/SettingsSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,11 +53,13 @@ function scheduleLabel(config: BackupConfig) {
 
 export function BackupSettingsPage() {
     const { token } = useSiteSettings();
+    const confirm = useConfirm();
     const [backups, setBackups] = useState<BackupRow[]>([]);
     const [config, setConfig] = useState<BackupConfig | null>(null);
     const [loading, setLoading] = useState(true);
     const [running, setRunning] = useState(false);
     const [downloading, setDownloading] = useState<string | null>(null);
+    const [deleting, setDeleting] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
     useToastMessages(success, error);
@@ -99,6 +103,37 @@ export function BackupSettingsPage() {
         }
     }
 
+    async function onDelete(item: BackupRow) {
+        const ok = await confirm({
+            title: `Delete backup ${item.stamp}?`,
+            description: (
+                <>
+                    This permanently removes the uploads ZIP, the database SQL ZIP and the manifest
+                    for this backup from the server. <strong>This cannot be undone</strong> — download
+                    anything you still need first.
+                </>
+            ),
+            confirmLabel: "Delete backup",
+        });
+        if (!ok) return;
+
+        setDeleting(item.stamp);
+        setError(null);
+        setSuccess(null);
+        try {
+            await apiFetch<{ message: string }>(
+                `${ENDPOINT}/${encodeURIComponent(item.stamp)}`,
+                { method: "DELETE", token },
+            );
+            setBackups((prev) => prev.filter((b) => b.stamp !== item.stamp));
+            setSuccess(`Backup ${item.stamp} deleted`);
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Could not delete the backup");
+        } finally {
+            setDeleting(null);
+        }
+    }
+
     async function onDownload(stamp: string, kind: "uploads" | "database") {
         const key = `${stamp}:${kind}`;
         setDownloading(key);
@@ -130,7 +165,7 @@ export function BackupSettingsPage() {
     return (
         <SettingsSection
             title="Backups"
-            description="Monthly automatic ZIPs of uploads and the database SQL dump. Same card layout as Social login — run anytime, download as super admin only."
+            description="Monthly automatic ZIPs of uploads and the database SQL dump. Same card layout as Social login — run anytime, download or delete as super admin only."
             icon={DatabaseBackup}
         >
             <div className="space-y-4">
@@ -275,6 +310,21 @@ export function BackupSettingsPage() {
                                             </p>
                                         </div>
                                     </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                        disabled={deleting === item.stamp || running}
+                                        onClick={() => void onDelete(item)}
+                                    >
+                                        {deleting === item.stamp ? (
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                        ) : (
+                                            <Trash2 className="size-3.5" />
+                                        )}
+                                        {deleting === item.stamp ? "Deleting…" : "Delete"}
+                                    </Button>
                                 </div>
 
                                 <div className="grid gap-3 md:grid-cols-2">

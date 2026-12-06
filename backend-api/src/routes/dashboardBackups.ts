@@ -3,10 +3,10 @@ import type { Response } from "express";
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { env } from "../lib/env.js";
-import { listBackups, resolveBackupFile, runBackup } from "../lib/backup.js";
+import { deleteBackup, listBackups, resolveBackupFile, runBackup } from "../lib/backup.js";
 import { requireAuth, requireRoles } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { backupDownloadParamsSchema } from "../validators/backup.js";
+import { backupDeleteParamsSchema, backupDownloadParamsSchema } from "../validators/backup.js";
 
 export const dashboardBackupsRouter = Router();
 
@@ -73,6 +73,34 @@ dashboardBackupsRouter.post(
         code: status === 409 ? "BACKUP_IN_PROGRESS" : "BACKUP_FAILED",
       });
     }
+  }),
+);
+
+dashboardBackupsRouter.delete(
+  "/:stamp",
+  asyncHandler(async (req, res) => {
+    const ok = await assertActiveSuperAdmin(req.auth!.userId, res);
+    if (!ok) return;
+
+    const parsed = backupDeleteParamsSchema.safeParse(req.params);
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: parsed.error.issues[0]?.message ?? "Invalid backup stamp",
+        code: "INVALID_STAMP",
+      });
+    }
+
+    const result = await deleteBackup(parsed.data.stamp);
+    if (result === "not_found") {
+      return res.status(404).json({ message: "Backup not found", code: "BACKUP_NOT_FOUND" });
+    }
+    if (result === "busy") {
+      return res.status(409).json({
+        message: "A backup is running right now. Try again when it finishes.",
+        code: "BACKUP_IN_PROGRESS",
+      });
+    }
+    res.json({ message: "Backup deleted", stamp: parsed.data.stamp });
   }),
 );
 

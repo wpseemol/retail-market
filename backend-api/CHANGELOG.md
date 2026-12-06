@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Backups: delete an archive
+
+- `lib/backup.ts`: `deleteBackup(stamp)` removes one dated backup folder (stamp-validated, path-escape guard, refuses while a backup holds the lock).
+- `validators/backup.ts`: `backupDeleteParamsSchema`. `routes/dashboardBackups.ts`: `DELETE /api/dashboard/backups/:stamp` (super_admin, DB role re-checked). Documented in `API.md`.
+
 ### Product card theme setting
 
 - `prisma/schema.prisma` + migration `20261206150000_shop_card_theme`: `site_settings.shop_card_theme` (`VARCHAR(24)`, default `classic`). **Run `pnpm db:migrate` / `prisma migrate deploy`.**

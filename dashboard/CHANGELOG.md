@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Backups: delete with confirmation
+
+- `pages/system/settings/audit/BackupSettingsPage.tsx`: each archive card has a red **Delete** button. It opens the shared `useConfirm` popup (title names the stamp, says the ZIPs + manifest are removed and it cannot be undone; **Delete backup** / **Cancel**). While the request runs the button shows a spinner; on success the card disappears and a toast confirms, errors show as a toast. Calls the new `DELETE /api/dashboard/backups/:stamp`.
+
 ### Stores page: compact cards + list view
 
 - `components/stores/StoreCard.tsx` (new): grid tile (slim 64 px banner, overlapping logo, name + slug, colour-coded status pill, Owner / Page style, Edit + Design buttons) and a one-line list row with fixed columns. Status colours: active green, pending amber, suspended orange, banned red, inactive grey.

@@ -13,4 +13,6 @@ export const backupDownloadParamsSchema = z.object({
   kind: backupKindSchema,
 });
 
+export const backupDeleteParamsSchema = z.object({ stamp: backupStampSchema });
+
 export type BackupDownloadParams = z.infer<typeof backupDownloadParamsSchema>;
