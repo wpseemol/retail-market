@@ -159,6 +159,7 @@ dashboardChatDataRouter.get(
             select: {
               id: true,
               side: true,
+              staff: true,
               body: true,
               created_at: true,
               product: { select: { id: true, name: true, slug: true } },
@@ -188,7 +189,7 @@ dashboardChatDataRouter.get(
                 chat.customer.phone ?? "",
                 chat.customer_deleted_at?.toISOString() ?? "",
                 m.id,
-                m.side,
+                m.staff ? "website_support" : m.side,
                 m.body,
                 m.product?.name ?? "",
                 m.product ? `${env.frontendUrl}/shop/${m.product.slug}` : "",
@@ -218,7 +219,7 @@ dashboardChatDataRouter.get(
               deleted_by_customer_at: chat.customer_deleted_at?.toISOString() ?? null,
               messages: chat.messages.map((m) => ({
                 id: m.id.toString(),
-                sender: m.side,
+                sender: m.staff ? "website_support" : m.side,
                 body: m.body,
                 product: m.product
                   ? { id: m.product.id.toString(), name: m.product.name, url: `${env.frontendUrl}/shop/${m.product.slug}` }

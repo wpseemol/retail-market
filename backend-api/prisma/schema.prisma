@@ -1608,6 +1608,8 @@ model StoreChatMessage {
   body       String   @db.Text
   /// Product this message shows as a card (details, photo, price, link).
   product_id BigInt?  @db.UnsignedBigInt
+  /// Written by website support (moderator / admin / super admin answering as the platform, not as the store).
+  staff      Boolean  @default(false)
   created_at DateTime @default(now())
 
   chat    StoreChat @relation(fields: [chat_id], references: [id], onDelete: Cascade)

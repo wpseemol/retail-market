@@ -61,5 +61,20 @@ export const sendChatSchema = z
       .optional(),
   })
   .strict();
+/** Super admin / admin write first to a shopper or a store owner ("Message" in the dashboard). */
+export const directChatSchema = z
+  .object({
+    user_id: z
+      .string()
+      .trim()
+      .regex(/^\d{1,19}$/, "Pick who to message"),
+    message: chatBody,
+  })
+  .strict();
+export const directTargetsQuerySchema = z
+  .object({
+    q: withSafeInput(z.string().trim().max(80, "Search is too long")).optional(),
+  })
+  .strict();
 export const wsTicketSchema = z.object({ as: chatSideSchema.default("customer") }).strict();
 export const storeSlugParamSchema = z.object({ slug });

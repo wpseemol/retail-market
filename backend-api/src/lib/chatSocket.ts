@@ -179,6 +179,15 @@ export function emitToUsers(userIds: Array<string | bigint>, event: ChatEvent, s
   }
 }
 
+/**
+ * Deliver an event to the shopper of a chat. In a support chat the "shopper" can be a store owner
+ * answering website support from the dashboard (a store-side socket), so those chats are sent to
+ * all of that user's sockets; store chats only go to the storefront (customer-side) ones.
+ */
+export function emitToChatCustomer(chat: { vendor_id: bigint | null; customer_id: bigint }, event: ChatEvent) {
+  emitToUsers([chat.customer_id], event, chat.vendor_id === null ? undefined : "customer");
+}
+
 async function broadcastPresence(vendorId: string, force = false) {
   const set = watchers.get(vendorId);
   if (!set || set.size === 0) return;
@@ -270,14 +279,17 @@ async function relayTyping(client: Client, chatId: bigint) {
     select: { id: true, vendor_id: true, customer_id: true },
   });
   if (!chat) return;
-  const event: ChatEvent = { type: "typing", chat_id: chat.id.toString(), side: client.side };
-  if (client.side === "customer") {
+  // In a support chat the shopper may be a store owner typing from the dashboard (a store-side socket).
+  const asCustomer =
+    client.side === "customer" || (chat.vendor_id === null && chat.customer_id.toString() === client.userId);
+  const event: ChatEvent = { type: "typing", chat_id: chat.id.toString(), side: asCustomer ? "customer" : "store" };
+  if (asCustomer) {
     if (chat.customer_id.toString() !== client.userId) return;
     emitToUsers(await chatRecipientIds(chat.vendor_id), event, "store");
   } else {
     const members = await chatRecipientIds(chat.vendor_id);
     if (!members.includes(client.userId)) return;
-    emitToUsers([chat.customer_id], event, "customer");
+    emitToChatCustomer(chat, event);
   }
 }
 

@@ -8,21 +8,27 @@ import {
   chatInclude,
   chatScopeFor,
   hiddenFromCustomer,
+  isChatOversight,
   markChatRead,
   messageInclude,
   postChatMessage,
+  previewText,
   resolveChatAccess,
   toPublicChat,
   toPublicChatMessage,
   userStoreId,
 } from "../lib/storeChat.js";
 import { requireAuth } from "../middleware/auth.js";
+import { notifyUsers } from "../lib/notifications.js";
+import { toPublicMedia } from "../lib/user.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { parseBigIntId } from "../utils/ids.js";
 import {
   chatAsQuerySchema,
   chatListQuerySchema,
   chatThreadQuerySchema,
+  directChatSchema,
+  directTargetsQuerySchema,
   sendChatSchema,
   startChatSchema,
   storeSlugParamSchema,
@@ -173,10 +179,16 @@ storeChatRouter.get(
     if (parsed.data.as === "store") {
       const scope = await chatScopeFor(req.auth!.userId, req.auth!.user.role);
       if (!scope) return res.json({ unread_count: 0 });
-      const unread_count = await prisma.storeChat.count({
-        where: { ...unreadWhere(scope), store_unread: { gt: 0 } },
-      });
-      return res.json({ unread_count });
+      const [teamUnread, supportUnread] = await Promise.all([
+        prisma.storeChat.count({ where: { ...unreadWhere(scope), store_unread: { gt: 0 } } }),
+        // A store owner can also be written to by website support (a support chat where they are the "shopper").
+        scope.kind === "store"
+          ? prisma.storeChat.count({
+              where: { vendor_id: null, customer_id: req.auth!.userId, customer_unread: { gt: 0 } },
+            })
+          : 0,
+      ]);
+      return res.json({ unread_count: teamUnread + supportUnread });
     }
     const unread_count = await prisma.storeChat.count({
       where: { customer_id: req.auth!.userId, customer_unread: { gt: 0 } },
@@ -359,7 +371,10 @@ storeChatRouter.post(
 
     const access = await resolveChatAccess(id, req.auth!.userId, as.data.as, req.auth!.role);
     if (!access) return res.status(404).json({ message: "Conversation not found" });
-    const { chat, side } = access;
+    const { chat, side, member } = access;
+    // Website support: anyone answering a support chat, or a super admin / admin answering a store's
+    // chat without being on that store's team. The shopper sees these with a "Website support" badge.
+    const staff = side === "store" && (chat.vendor_id === null || !member);
 
     // A shopper can bring up another product mid-chat: it appears as a card in the conversation.
     // In a store chat it must be one of that store's products (platform chats accept any).
@@ -389,10 +404,128 @@ storeChatRouter.post(
       productId,
       senderId: req.auth!.userId,
       body: parsed.data.body,
+      staff,
       senderName: `${user.first_name} ${user.last_name}`.trim(),
       storeName: chat.vendor?.shop_name ?? "Support team",
     });
     return res.status(201).json({ message });
+  }),
+);
+
+/** Super admins and admins can write first to a shopper or a store owner. */
+function requireOversight(req: Request, res: Response) {
+  if (isChatOversight(req.auth!.role)) return true;
+  res.status(403).json({ message: "Only super admins and admins can message users directly", code: "FORBIDDEN" });
+  return false;
+}
+
+const DIRECT_ROLES = ["customer", "vendor"] as const;
+
+/** People website support can message: shoppers and store people (search by name, email, phone or shop name). */
+storeChatRouter.get(
+  "/direct/targets",
+  statusLimiter,
+  asyncHandler(async (req, res) => {
+    if (!requireOversight(req, res)) return;
+    const parsed = directTargetsQuerySchema.safeParse(req.query);
+    if (!parsed.success) return validationError(res, parsed.error, "Invalid query");
+    const q = parsed.data.q ?? "";
+    if (q.length < 2) return res.json({ users: [] });
+
+    const users = await prisma.user.findMany({
+      where: {
+        id: { not: req.auth!.userId },
+        role: { in: [...DIRECT_ROLES] },
+        status: "active",
+        deleted_at: null,
+        OR: [
+          { first_name: { contains: q } },
+          { last_name: { contains: q } },
+          { email: { contains: q } },
+          { phone: { contains: q } },
+          { username: { contains: q } },
+          { vendorProfile: { is: { shop_name: { contains: q }, deleted_at: null } } },
+        ],
+      },
+      orderBy: { first_name: "asc" },
+      take: 12,
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+        phone: true,
+        role: true,
+        avatar: true,
+        avatar_preset: true,
+        vendorProfile: { select: { shop_name: true } },
+      },
+    });
+    return res.json({
+      users: users.map((u) => ({
+        id: u.id.toString(),
+        name: `${u.first_name} ${u.last_name}`.trim(),
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        avatar: toPublicMedia(u.avatar),
+        avatar_preset: u.avatar_preset,
+        store_name: u.vendorProfile?.shop_name ?? null,
+      })),
+    });
+  }),
+);
+
+/**
+ * Website support writes first. It lands in that person's support chat (the one shoppers start with
+ * "Message support"), marked as website support. Shoppers read it under Messages; a store owner
+ * under Customer chats → Website support.
+ */
+storeChatRouter.post(
+  "/direct",
+  sendLimiter,
+  asyncHandler(async (req, res) => {
+    if (!requireOversight(req, res)) return;
+    const parsed = directChatSchema.safeParse(req.body);
+    if (!parsed.success) return validationError(res, parsed.error);
+
+    const targetId = BigInt(parsed.data.user_id);
+    if (targetId === req.auth!.userId) {
+      return res.status(400).json({ message: "You cannot message yourself", code: "OWN_ACCOUNT" });
+    }
+    const target = await prisma.user.findFirst({
+      where: { id: targetId, role: { in: [...DIRECT_ROLES] }, status: "active", deleted_at: null },
+      select: { id: true, role: true },
+    });
+    if (!target) {
+      return res.status(404).json({ message: "Only active shoppers and store owners can be messaged", code: "USER_NOT_FOUND" });
+    }
+
+    const existing = await prisma.storeChat.findFirst({ where: { vendor_id: null, customer_id: target.id } });
+    const chat = existing ?? (await prisma.storeChat.create({ data: { vendor_id: null, customer_id: target.id } }));
+
+    const user = req.auth!.user;
+    const message = await postChatMessage({
+      chat,
+      side: "store",
+      staff: true,
+      senderId: req.auth!.userId,
+      body: parsed.data.message,
+      senderName: `${user.first_name} ${user.last_name}`.trim(),
+      storeName: "Website support",
+    });
+    // Store owners work in the dashboard, so ring their bell (shoppers see the badge on the storefront).
+    if (target.role === "vendor") {
+      await notifyUsers([target.id], {
+        type: "store_chat",
+        title: "New message from website support",
+        body: previewText(parsed.data.message, 160),
+        link: `/chats?c=${chat.id.toString()}`,
+      }).catch(() => undefined);
+    }
+
+    const full = await prisma.storeChat.findUniqueOrThrow({ where: { id: chat.id }, include: chatInclude });
+    return res.status(201).json({ chat: toPublicChat(full, "store", undefined, true), message });
   }),
 );
 

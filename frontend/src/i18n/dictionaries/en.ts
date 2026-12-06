@@ -646,6 +646,8 @@ const en = {
         loginRequired: "You need to log in to chat with this store.",
         ownStore: "This is your own store.",
         supportName: "Support team",
+        supportBadge: "Website support",
+        supportBadgeHint: "Sent by the website support team, not by the store.",
         buttonProduct: "Chat about this product",
         newChat: "New chat",
         start: {

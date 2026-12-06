@@ -283,14 +283,29 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
                       className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
                         m.side === "customer"
                           ? "rounded-br-sm bg-brand-primary text-white"
-                          : "rounded-bl-sm border border-border-default bg-bg-surface text-text-primary"
+                          : m.staff
+                            ? "rounded-bl-sm border border-brand-primary/40 bg-brand-tint text-text-primary"
+                            : "rounded-bl-sm border border-border-default bg-bg-surface text-text-primary"
                       }`}
                     >
                       {m.body}
                     </div>
                   ) : null}
-                  <span className="px-1 text-[11px] text-text-secondary">
-                    {m.side === "customer" ? copy.you : storeName} · {formatChatTime(m.created_at, locale)}
+                  <span className="flex items-center gap-1.5 px-1 text-[11px] text-text-secondary">
+                    {m.side === "customer" ? (
+                      copy.you
+                    ) : m.staff ? (
+                      <span
+                        title={t.storeChat.supportBadgeHint}
+                        className="inline-flex items-center gap-1 rounded-full bg-brand-primary px-2 py-0.5 text-[10px] font-semibold text-white"
+                      >
+                        <Headset className="size-3" aria-hidden />
+                        {t.storeChat.supportBadge}
+                      </span>
+                    ) : (
+                      storeName
+                    )}{" "}
+                    · {formatChatTime(m.created_at, locale)}
                   </span>
                 </li>
               ))}

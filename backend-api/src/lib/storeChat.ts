@@ -2,7 +2,7 @@ import type { Prisma, StoreChat, StoreChatMessage } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { toPublicMedia } from "./user.js";
 import { notifyUsers } from "./notifications.js";
-import { chatRecipientIds, emitToUsers, PLATFORM_CHAT_ID, storeMemberIds, storePresence, type ChatSide } from "./chatSocket.js";
+import { chatRecipientIds, emitToChatCustomer, emitToUsers, PLATFORM_CHAT_ID, storeMemberIds, storePresence, type ChatSide } from "./chatSocket.js";
 
 export const CHAT_PAGE_SIZE = 100;
 
@@ -44,6 +44,8 @@ export type PublicChatMessage = {
   body: string;
   /** Product the message shows as a card, or null. */
   product: PublicChatProduct | null;
+  /** Written by website support (not by the store). Screens show it with a "Website support" badge. */
+  staff: boolean;
   created_at: string;
 };
 
@@ -60,13 +62,14 @@ export function toPublicChatProduct(product: MessageProduct): PublicChatProduct 
 }
 
 export function toPublicChatMessage(
-  m: Pick<StoreChatMessage, "id" | "side" | "body" | "created_at"> & { product?: MessageProduct | null },
+  m: Pick<StoreChatMessage, "id" | "side" | "body" | "created_at" | "staff"> & { product?: MessageProduct | null },
 ): PublicChatMessage {
   return {
     id: m.id.toString(),
     side: m.side === "store" ? "store" : "customer",
     body: m.body,
     product: m.product ? toPublicChatProduct(m.product) : null,
+    staff: m.staff,
     created_at: m.created_at.toISOString(),
   };
 }
@@ -227,13 +230,16 @@ export async function postChatMessage(params: {
   storeName: string;
   /** Shows this product as a card in the message; the chat's current product follows it. */
   productId?: bigint;
+  /** Written by website support (an admin / moderator answering as the platform, not the store). */
+  staff?: boolean;
 }): Promise<PublicChatMessage> {
   const { chat, side, senderId, body, productId } = params;
+  const staff = params.staff ?? false;
   const wasStoreUnread = chat.store_unread;
 
   const [message] = await prisma.$transaction([
     prisma.storeChatMessage.create({
-      data: { chat_id: chat.id, sender_id: senderId, side, body, product_id: productId ?? null },
+      data: { chat_id: chat.id, sender_id: senderId, side, body, product_id: productId ?? null, staff },
       include: messageInclude,
     }),
     prisma.storeChat.update({
@@ -251,7 +257,7 @@ export async function postChatMessage(params: {
   const members = await storeMemberIds(chat.vendor_id);
   const recipients = await chatRecipientIds(chat.vendor_id);
   const event = { type: "message" as const, chat_id: chat.id.toString(), message: publicMessage };
-  emitToUsers([chat.customer_id], event, "customer");
+  emitToChatCustomer(chat, event);
   emitToUsers(recipients, event, "store");
 
   if (side === "customer" && wasStoreUnread === 0) {
@@ -282,5 +288,5 @@ export async function markChatRead(chat: StoreChat, side: ChatSide) {
   });
   const event = { type: "read" as const, chat_id: chat.id.toString(), side };
   if (side === "customer") emitToUsers(await chatRecipientIds(chat.vendor_id), event, "store");
-  else emitToUsers([chat.customer_id], event, "customer");
+  else emitToChatCustomer(chat, event);
 }

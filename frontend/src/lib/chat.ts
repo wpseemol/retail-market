@@ -45,6 +45,8 @@ export type ChatMessage = {
   /** Empty when the message is only a product card. */
   body: string;
   product?: ChatMessageProduct | null;
+  /** Written by website support (not by the store): shown with a "Website support" badge. */
+  staff?: boolean;
   created_at: string;
 };
 
