@@ -460,7 +460,9 @@ async function completeSocialLogin(
     }
 
     // Email/password account (or unlinked): link provider (trusted verified email).
-    // Keep the existing password so the user can still sign in either way.
+    // If the email was never verified, whoever registered it may not own it, so the
+    // provider proves ownership: drop that password and sign out its sessions.
+    const unprovenEmail = !byEmail.email_verified_at;
     user = await prisma.user.update({
       where: { id: byEmail.id },
       data: {
@@ -469,14 +471,20 @@ async function completeSocialLogin(
         email_verified_at: byEmail.email_verified_at ?? new Date(),
         first_name: byEmail.first_name || identity.givenName,
         last_name: byEmail.last_name || identity.familyName,
+        ...(unprovenEmail ? { password: null } : {}),
       },
       include: userWithAvatarInclude,
     });
+    if (unprovenEmail) {
+      await revokeUserSessions(user.id);
+    }
 
     const result = await markLoginAndIssueTokens(
       user,
       req,
-      `${label} linked to your existing account. You can sign in with ${label} or your password.`,
+      unprovenEmail
+        ? `${label} linked to your account. Set a new password from your account page if you want one.`
+        : `${label} linked to your existing account. You can sign in with ${label} or your password.`,
       200,
       provider,
     );

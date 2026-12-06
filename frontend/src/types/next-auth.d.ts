@@ -4,8 +4,6 @@ import type { ApiUser } from "@/lib/api";
 /** Shared session fields (Auth.js client uses `@auth/core/types.Session`). */
 type AppSessionFields = {
   backendUser?: ApiUser;
-  /** Short-lived backend access JWT (prefer server-only use). */
-  accessToken?: string;
   error?: string;
   user: DefaultSession["user"] & {
     id?: string;

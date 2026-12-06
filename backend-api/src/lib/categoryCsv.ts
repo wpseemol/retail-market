@@ -270,7 +270,11 @@ export function classifyImageRef(value: string): ImageRef {
   }
   const relative = decoded.slice("/uploads/".length);
   const absolute = path.resolve(UPLOADS_ROOT, relative);
-  if (!absolute.startsWith(UPLOADS_ROOT + path.sep)) {
+  const kycRoot = path.resolve(UPLOADS_ROOT, "seller-kyc");
+  if (
+    !absolute.startsWith(UPLOADS_ROOT + path.sep) ||
+    absolute.toLowerCase().startsWith(kycRoot.toLowerCase() + path.sep)
+  ) {
     return { kind: "invalid", message: "Image URL must point to an uploaded image" };
   }
   return {

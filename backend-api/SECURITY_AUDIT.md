@@ -3,9 +3,9 @@
 Tracked from the root index: [`../SECURITY_AUDIT.md`](../SECURITY_AUDIT.md).
 Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD`) and log the fix in `CHANGELOG.md`.
 
-- **Last audit:** 2026-10-15 (re-check; no earlier item fixed yet)
+- **Last audit:** 2026-12-06 (full re-audit of auth, sessions, uploads, orders, reviews; fixes applied)
 - **Method:** `pnpm audit` + manual code review of `src/`
-- **Totals:** 1 Critical · 7 High · 7 Medium · 6 Low · 4 Info (open: 0 Critical · 1 High · 6 Medium · 5 Low · 4 Info)
+- **Totals:** 1 Critical · 9 High · 10 Medium · 9 Low · 4 Info (open: 0 Critical · 1 High (partial) · 0 Medium · 5 Low · 3 Info)
 
 ## Summary
 
@@ -17,25 +17,33 @@ Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD
 | BE-04 | High | No rate limiting or lockout on login / register | Fixed 2026-10-24 |
 | BE-05 | High | Unhandled promise rejections crash the server (oversized ids) | Fixed 2026-10-15 |
 | BE-06 | High | Variant generation can exhaust memory / DB | Fixed 2026-10-24 |
-| BE-07 | High | Guest review "ownership" = knowing an email or phone | Open |
-| BE-08 | Medium | Social login account pre-hijacking | Open |
-| BE-09 | Medium | Regex HTML sanitizer can be bypassed (latent stored XSS) | Open |
+| BE-07 | High | Guest review "ownership" = knowing an email or phone | Partial 2026-12-06 |
+| BE-08 | Medium | Social login account pre-hijacking | Fixed 2026-12-06 |
+| BE-09 | Medium | Regex HTML sanitizer can be bypassed (latent stored XSS) | Fixed 2026-12-06 |
 | BE-10 | Medium | Spoofable `X-Forwarded-For` for rate limits / session IPs | Fixed 2026-10-24 |
-| BE-11 | Medium | Sessions survive password change; no logout endpoint | Open |
-| BE-12 | Medium | No abuse limits on guest checkout; stock never reserved | Partial 2026-10-30 (rate limits); stock still open |
-| BE-13 | Medium | Vendors see other stores' items and full customer contact on orders | Open |
+| BE-11 | Medium | Sessions survive password change; no logout endpoint | Fixed 2026-12-06 |
+| BE-12 | Medium | No abuse limits on guest checkout; stock never reserved | Fixed 2026-12-06 |
+| BE-13 | Medium | Vendors see other stores' items and full customer contact on orders | Fixed 2026-12-06 |
 | BE-14 | Low | Leftover temp uploads inside the public `uploads/` folder | Open |
 | BE-15 | Low | No security headers (`helmet`, `nosniff`, `X-Powered-By`) | Fixed 2026-10-24 |
 | BE-16 | Low | Raw Prisma error messages returned to clients | Open |
-| BE-17 | Low | Account enumeration on register / login | Open |
-| BE-18 | Low | Vendor business-logic gaps (self-publish shop, search masked PII) | Open |
-| BE-19 | Info | `jwt.verify` doesn't pin `algorithms` | Open |
+| BE-17 | Low | Account enumeration on register / login | Partial 2026-12-06 (login timing) |
+| BE-18 | Low | Vendor business-logic gaps (self-publish shop, search masked PII) | Partial 2026-12-06 (shop forced `pending`) |
+| BE-19 | Info | `jwt.verify` doesn't pin `algorithms` | Fixed 2026-12-06 |
 | BE-20 | Info | Order numbers use `Math.random()` (9,000 per day) | Open |
 | BE-21 | Info | Unbounded `page` allows huge OFFSET scans | Open |
 | BE-22 | Info | `withSafeInput` on passwords rejects valid passwords | Open |
-| BE-23 | Medium | Public product API exposes `cost_price` | Open |
+| BE-23 | Medium | Public product API exposes `cost_price` | Fixed 2026-12-06 |
 | BE-24 | High | Express deps: `proxy-addr` 2.0.7 (critical advisory) + `qs` 6.15.3 DoS ×2 | Fixed 2026-10-15 |
 | BE-25 | Low | `deepmerge-ts` < 8 via `prisma` CLI (stack exhaustion, build-time) | Open |
+| BE-26 | High | KYC secret reveal accepted any password | Fixed 2026-12-06 |
+| BE-27 | High | `/uploads/seller-kyc` block bypassed with `%2D`, `//` or `..` | Fixed 2026-12-06 |
+| BE-28 | Medium | Storefront login account limit bypassed with an extra `identifier` field | Fixed 2026-12-06 |
+| BE-29 | Medium | No per-account cap on 2FA codes or password re-checks | Fixed 2026-12-06 |
+| BE-30 | Medium | Prototype pollution through home-block image `field` path | Fixed 2026-12-06 |
+| BE-31 | Low | Safe-input regex backtracking on long strings (ReDoS) | Fixed 2026-12-06 |
+| BE-32 | Low | `.env.example` placeholder secrets pass the production length check | Fixed 2026-12-06 |
+| BE-33 | Low | No pixel limit on sharp decode (decompression bomb) | Fixed 2026-12-06 |
 
 ## Details
 
@@ -79,16 +87,19 @@ Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD
 - **Where:** `src/routes/productReviews.ts:186-197, 237-268`, `src/lib/productReviews.ts:25-41, 97-108`
 - **Issue:** Knowing someone's email or phone reveals whether they bought a product, their order id and shipping name, and lets an attacker post, edit or delete reviews as them.
 - **Fix:** Require a one-time code (or order number + email) for guests; stop returning `orderId` / `authorName` from `check-eligibility`.
+- **Status:** Partial 2026-12-06 — signed-in callers are matched by account only; guest email/phone only match guest orders and guest reviews, so a registered customer can't be impersonated; `orderId` is no longer returned and `authorName` is shortened (`Rahim K.`). Guest orders still rely on knowing the checkout email/phone — add an emailed/SMS code to close this fully.
 
 ### BE-08 · Medium · Social login pre-hijacking
 - **Where:** `src/controllers/customerAuthController.ts:149-160, 423-435`
 - **Issue:** An attacker registers the victim's email with a password; when the victim later signs in with Google/Facebook/Apple, the provider is linked and the attacker's password still works.
 - **Fix:** When linking to an unverified account, clear the password and revoke sessions, or require email verification before password login.
+- **Status:** Fixed 2026-12-06 — linking to an account with no `email_verified_at` clears its password and revokes its sessions (`customerAuthController.ts`).
 
 ### BE-09 · Medium · Bypassable HTML sanitizer
 - **Where:** `src/lib/richHtml.ts:3, 55-77`
 - **Issue:** The tag regex requires whitespace after the tag name, so `<iframe/srcdoc=...>` and `<a/href="javascript&colon;...">` pass unchanged. Not rendered as HTML anywhere today, but it's stored XSS waiting to happen.
 - **Fix:** Replace with an allowlist sanitizer (`sanitize-html` or DOMPurify + jsdom).
+- **Status:** Fixed 2026-12-06 — `rebuildAllowedHtml` tokenizes tags, keeps only allowlisted tags/attributes, escapes everything else, decodes entities before checking `href` (rejects `javascript:`, `//host`, `/\host`). Mirrored in `frontend/src/lib/safeHtml.ts`.
 
 ### BE-10 · Medium · Spoofable client IP
 - **Where:** `src/server.ts:43` (`trust proxy 1`), `src/lib/rateLimit.ts:18`, `src/lib/userSession.ts:80-86`, `src/routes/publicAnalytics.ts:37-43`
@@ -100,17 +111,20 @@ Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD
 - **Where:** `src/middleware/auth.ts:32-39`, `src/routes/dashboardAuth.ts:396-399`
 - **Issue:** Password change doesn't revoke sessions, `requireAuth` never checks `sid`, and there is no logout endpoint. Customer refresh tokens last 365 days.
 - **Fix:** Revoke other sessions on password change; add `POST /logout` for customers and staff (dashboard counterpart: DB-02); optionally check `sid` / token version in `requireAuth`.
+- **Status:** Fixed 2026-12-06 — `requireAuth` checks the `sid` session (`401 SESSION_REVOKED`); `POST /api/auth/logout` + `POST /api/dashboard/auth/logout`; password change and 2FA enable/disable revoke other sessions. Customer refresh tokens no longer rotate (the storefront couldn't persist rotations); revocation still ends them.
 
 ### BE-12 · Medium · Checkout abuse and overselling
 - **Where:** `src/routes/customerOrders.ts:106, 160-169`
 - **Issue:** Order placement has no rate limit (each order fans out notifications and an SSLCommerz session) and stock is checked but never decremented.
 - **Fix:** Rate-limit order placement and payment retry; decrement stock atomically (`updateMany where stock_qty >= qty`) in the order transaction.
-- **Status:** Partial 2026-10-30 — `orderPlaceLimiter` (10 / 10 min), `shippingQuoteLimiter`, `paymentRetryLimiter`, and a global `/api` limiter (300 / min) in `src/lib/rateLimit.ts` (memory or Redis via `REDIS_URL`). Stock decrement still open.
+- **Status:** Partial 2026-10-30 — `orderPlaceLimiter` (10 / 10 min), `shippingQuoteLimiter`, `paymentRetryLimiter`, and a global `/api` limiter (300 / min) in `src/lib/rateLimit.ts` (memory or Redis via `REDIS_URL`).
+- **Status:** Fixed 2026-12-06 — `src/lib/orderStock.ts` reserves stock atomically in the order transaction (`409 ITEM_UNAVAILABLE`) and releases it once on cancel/delete (`Order.stock_reserved`).
 
 ### BE-13 · Medium · Vendor order over-exposure
 - **Where:** `src/routes/dashboardOrders.ts:117-177, 198-215, 397-437`
 - **Issue:** On multi-store orders a vendor sees other stores' items/prices and the customer's full email and phone, including in CSV export.
 - **Fix:** For vendors, filter `items` to their own products and mask contact details (`maskEmail`).
+- **Status:** Fixed 2026-12-06 — `forVendor()` in `dashboardOrders.ts` keeps only the vendor's lines and nulls customer email/phone, street address and payment transaction ids (list, detail, CSV).
 
 ### BE-14 · Low · Temp uploads in public folder
 - **Where:** `src/routes/dashboardProducts.ts:878-885`, `src/middleware/upload.ts:63-69`
@@ -128,10 +142,12 @@ Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD
 ### BE-17 · Low · Account enumeration
 - **Where:** `src/controllers/customerAuthController.ts:135-146, 187-202`
 - **Fix:** Generic messages; run a dummy bcrypt compare when the user doesn't exist.
+- **Status:** Partial 2026-12-06 — both login handlers run a dummy bcrypt compare for unknown accounts. Register still answers "email taken".
 
 ### BE-18 · Low · Vendor business-logic gaps
 - **Where:** `src/routes/dashboardVendors.ts:57, 467` (vendor can create an `active` shop); `src/routes/dashboardReviews.ts:120-129` (search on masked `author_email` / `author_phone`).
 - **Fix:** Force `pending` for vendor-created shops; disable email/phone search for vendors.
+- **Status:** Partial 2026-12-06 — vendor-created shops are always `pending`. Review search on masked contact is still open.
 
 ### BE-19 – BE-22 · Info
 - **BE-19:** `src/lib/token.ts:60` — pin `algorithms: ["HS256"]` in `jwt.verify`.
@@ -143,6 +159,7 @@ Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD
 - **Where:** `src/lib/productCatalog.ts:128` (`cost_price: decimalToNumber(row.cost_price)` inside `toPublicProduct`), served by `GET /api/products` and `GET /api/products/:idOrSlug`.
 - **Issue:** Found 2026-10-08. Every product currently has it `null`, but once a vendor fills it in, anyone can read the store's purchase cost / margin.
 - **Fix:** Drop `cost_price` from `toPublicProduct` (keep it only in dashboard serializers).
+- **Status:** Fixed 2026-12-06.
 
 ### BE-24 · High · Vulnerable Express dependencies
 - **Where:** `express@4.22.2` → `proxy-addr@2.0.7`, `qs@6.15.3` (`pnpm-lock.yaml`)
@@ -154,6 +171,16 @@ Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD
 - **Where:** `prisma` → `@prisma/config` → `deepmerge-ts` (GHSA-ggr8-5vv4-36mx)
 - **Issue:** Found 2026-10-15. Stack exhaustion on recursive objects; only reached by the Prisma CLI config loader, not request handling.
 - **Fix:** Upgrade `prisma` / `@prisma/client` when a release pulls `deepmerge-ts@>=8`, or override it.
+
+### BE-26 – BE-33 · Found 2026-12-06
+- **BE-26 (High):** `routes/dashboardKyc.ts` `/reveal` checked `if (!ok)` on an object, so any password revealed KYC provider secrets. Fixed — uses the guard's `ok`/`status`/`body`.
+- **BE-27 (High):** `server.ts` blocked `/uploads/seller-kyc` by raw prefix; `express.static` decodes and normalises, so `seller%2Dkyc`, `//seller-kyc`, `products/../seller-kyc` served ID scans. Fixed — decoded + normalised first-segment check; dotfiles denied.
+- **BE-28 (Medium):** `loginAccountLimiter` keyed on `email || identifier || username`; the storefront handler reads only `email`, so a random `identifier` gave a fresh bucket each try. Fixed — per-route key functions.
+- **BE-29 (Medium):** `/login/2fa`, `/2fa/confirm`, `/2fa/disable`, `/2fa/recovery-codes`, change-password had only the IP limit. Fixed — 6 / 15 min per account for codes, 10 / 15 min per user for re-checks.
+- **BE-30 (Medium):** home-block image `field` path accepted `constructor.prototype.x` / `__proto__`. Fixed — schema refine + `setByPath` guard.
+- **BE-31 (Low):** `\bselect\b.+\bfrom\b` and `preg_replace\s*\([^)]*\/e` backtrack badly on long input. Fixed — bounded quantifiers (also in frontend/dashboard copies).
+- **BE-32 (Low):** `JWT_SECRET="change-me-to-a-long-random-secret"` passes the 32-byte check. Fixed — placeholder patterns refused in production.
+- **BE-33 (Low):** sharp decoded up to its 268 MP default. Fixed — `limitInputPixels: 50_000_000`.
 
 ## Done well
 - SSLCommerz settlement re-validates with the gateway (tran_id, amount, currency); fail/cancel only touch pending attempts.
@@ -172,3 +199,4 @@ Update the **Status** column when an item is fixed (`Open` → `Fixed YYYY-MM-DD
 | 2026-10-08 | Added BE-23 (found while adding `/api/products/price-range`). |
 | 2026-10-15 | Re-audit: BE-01 – BE-23 all still open in code (`sharp` still resolves to 0.35.4; `rateLimit` now keys on `req.ip`, but `userSession.ts` / `publicAnalytics.ts` still read raw `X-Forwarded-For`). Added BE-24, BE-25 from `pnpm audit`. |
 | 2026-10-15 | Fixed BE-01, BE-02, BE-03, BE-05, BE-24. Workspace `pnpm audit` down to 2 high (BE-25 `deepmerge-ts`, FE-02 `braces` — no patch yet). |
+| 2026-12-06 | Full re-audit. Fixed BE-08, BE-09, BE-11, BE-12, BE-13, BE-19, BE-23; partial BE-07, BE-17, BE-18. Found and fixed BE-26 – BE-33. Verified live: logout → `401 SESSION_REVOKED`, login limit 429 after 8 even with extra fields, 2FA 429 after 6, KYC path tricks all 404. |

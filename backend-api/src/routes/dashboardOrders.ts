@@ -231,6 +231,57 @@ function toDetailOrder(
   };
 }
 
+/**
+ * Vendors only read orders (the platform fulfils them), and one order can span
+ * several stores. They see their own lines and no customer contact details.
+ */
+type VendorLens = { storeIds: bigint[]; itemIds: Set<string> };
+
+async function vendorLensFor(
+  role: string,
+  userId: bigint,
+  orderIds: bigint[],
+): Promise<VendorLens | null> {
+  if (role !== "vendor") return null;
+  const { actorStoreIds } = await import("../lib/vendorAccess.js");
+  const storeIds = (await actorStoreIds(userId, role)) ?? [];
+  const items =
+    storeIds.length === 0 || orderIds.length === 0
+      ? []
+      : await prisma.orderItem.findMany({
+          where: { order_id: { in: orderIds }, product: { vendor_id: { in: storeIds } } },
+          select: { id: true },
+        });
+  return { storeIds, itemIds: new Set(items.map((i) => i.id.toString())) };
+}
+
+function hideContact<T extends { phone: string | null; line1: string; line2: string | null }>(
+  address: T,
+): T {
+  return { ...address, phone: null, line1: "", line2: null };
+}
+
+function forVendor<T extends ReturnType<typeof toPublicOrder>>(order: T, lens: VendorLens | null): T {
+  if (!lens) return order;
+  const items = order.items.filter((item) => lens.itemIds.has(item.id));
+  const out: T = {
+    ...order,
+    items,
+    item_count: items.reduce((n, i) => n + i.quantity, 0),
+    customer: { ...order.customer, email: null, phone: null },
+    billing: order.billing ? hideContact(order.billing) : null,
+  };
+  const detail = out as T & {
+    addresses?: Array<ReturnType<typeof publicAddress>>;
+    payments?: Array<{ transaction_id: string | null }>;
+  };
+  if (detail.addresses) detail.addresses = detail.addresses.map(hideContact);
+  if (detail.payments) {
+    detail.payments = detail.payments.map((p) => ({ ...p, transaction_id: null }));
+  }
+  return out;
+}
+
 async function vendorScopedWhere(
   role: string,
   userId: bigint,
@@ -417,8 +468,13 @@ dashboardOrdersRouter.get(
       countByStatus(buildWhere(scope, filters, false)),
     ]);
 
+    const lens = await vendorLensFor(
+      req.auth!.role,
+      req.auth!.userId,
+      rows.map((r) => r.id),
+    );
     return res.json({
-      orders: rows.map(toPublicOrder),
+      orders: rows.map((row) => forVendor(toPublicOrder(row), lens)),
       pagination: {
         page,
         limit,
@@ -471,8 +527,13 @@ dashboardOrdersRouter.get(
       "Payment method", "Paid via", "Payment status", "Subtotal", "Delivery fee", "Discount",
       "Total", "Currency", "Courier", "Tracking number",
     ];
+    const lens = await vendorLensFor(
+      req.auth!.role,
+      req.auth!.userId,
+      rows.map((r) => r.id),
+    );
     const lines = rows.map((row) => {
-      const o = toPublicOrder(row);
+      const o = forVendor(toPublicOrder(row), lens);
       return [
         o.order_number, o.placed_at, o.status, o.customer.name,
         o.customer.phone?.replace(/^\+?880(?=1\d{9}$)/, "0"), o.customer.email,
@@ -626,18 +687,10 @@ dashboardOrdersRouter.get(
       return res.status(404).json({ message: "Order not found" });
     }
 
-    const vendorStoreIds =
-      req.auth!.role === "vendor"
-        ? ((await import("../lib/vendorAccess.js")).actorStoreIds(
-            req.auth!.userId,
-            req.auth!.role,
-          ))
-        : Promise.resolve(null);
+    const lens = await vendorLensFor(req.auth!.role, req.auth!.userId, [order.id]);
 
     return res.json({
-      order: toDetailOrder(order, {
-        vendorStoreIds: await vendorStoreIds,
-      }),
+      order: forVendor(toDetailOrder(order, { vendorStoreIds: lens?.storeIds ?? null }), lens),
       next_statuses: NEXT_STATUSES[order.status],
     });
   }),

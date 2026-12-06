@@ -939,7 +939,8 @@ dashboardVendorsRouter.post("/", async (req, res) => {
     : await uniqueVendorSlug(data.shop_name, (s) => slugTaken(s));
 
   // Create UI: draft → pending, publish → active (default draft).
-  const status: UserStatus = data.status ?? "pending";
+  // Only super admin may publish; a vendor's new store waits for review.
+  const status: UserStatus = isSuper ? (data.status ?? "pending") : "pending";
   // House store (owned by super_admin) has no partner fee; partner stores default 3%.
   const ownerIsPlatform = ownerRole === "super_admin";
 

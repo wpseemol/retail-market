@@ -1,11 +1,21 @@
 /* Caches successful same-origin reads so a page you already opened can load again while offline. */
-const CACHE = "niyenin-pages-v3";
+const CACHE = "niyenin-pages-v4";
+/** Signed-in pages and API reads hold personal data; never keep them on the device. */
+const PRIVATE_PREFIXES = ["/api", "/account", "/checkout", "/wishlist", "/cart", "/login", "/register", "/orders"];
 let locale = "en";
 
 self.addEventListener("message", (event) => {
+    if (event.data && event.data.type === "logout") {
+        event.waitUntil(caches.delete(CACHE));
+        return;
+    }
     const next = event.data && event.data.type === "locale" ? event.data.locale : "";
     if (next === "bn" || next === "en") locale = next;
 });
+
+function isPrivatePath(pathname) {
+    return PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
 
 self.addEventListener("install", () => {
     self.skipWaiting();
@@ -38,6 +48,7 @@ function shouldHandle(request) {
     if (url.pathname.includes("webpack-hmr") || url.pathname.includes("hot-update")) return false;
     if (url.pathname.startsWith("/_next/webpack")) return false;
     if (request.headers.has("range")) return false;
+    if (isPrivatePath(url.pathname)) return false;
     return true;
 }
 
@@ -62,7 +73,13 @@ async function fromNetwork(request) {
     if (self.navigator.onLine !== false) {
         try {
             const response = await fetch(request);
-            if (response && response.ok && (response.type === "basic" || response.type === "default")) {
+            const cacheControl = (response && response.headers.get("Cache-Control")) || "";
+            if (
+                response &&
+                response.ok &&
+                (response.type === "basic" || response.type === "default") &&
+                !/no-store|private/i.test(cacheControl)
+            ) {
                 try {
                     await cache.put(key, response.clone());
                 } catch {

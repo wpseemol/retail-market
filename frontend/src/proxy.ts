@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { safeNextPath } from "@/lib/authRedirect";
 import { readSessionToken } from "@/lib/sessionToken";
 
 // /checkout is public: guests can order; orders merge after email/phone verification.
@@ -34,16 +35,7 @@ export async function proxy(request: NextRequest) {
 
   // Already logged in → never show login/register
   if (loggedIn && AUTH_PAGES.has(pathname)) {
-    const next = request.nextUrl.searchParams.get("next");
-    const dest =
-      next &&
-      next.startsWith("/") &&
-      !next.startsWith("//") &&
-      !AUTH_PAGES.has(next) &&
-      next !== "/auth/login" &&
-      next !== "/auth/register"
-        ? next
-        : "/account";
+    const dest = safeNextPath(request.nextUrl.searchParams.get("next"));
     return NextResponse.redirect(new URL(dest, request.url));
   }
 

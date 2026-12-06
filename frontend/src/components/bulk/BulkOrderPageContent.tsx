@@ -25,7 +25,7 @@ import {
     queryCacheId,
     withCatalogCache,
 } from "@/lib/rxdb/withCache";
-import { saveLastOnlineOrder } from "@/lib/payment";
+import { isTrustedGatewayUrl, saveLastOnlineOrder } from "@/lib/payment";
 import type { CustomerAddress } from "@/lib/validators/customerAddress";
 import {
     BULK_MAX_LINES,
@@ -390,7 +390,7 @@ function BulkOrderForm({ account }: { account: AccountContact }) {
                     order_number: data.order.order_number,
                     email: account.email.trim().toLowerCase(),
                 });
-                if (data.payment.gateway_url) {
+                if (isTrustedGatewayUrl(data.payment.gateway_url)) {
                     window.location.assign(data.payment.gateway_url);
                     return;
                 }

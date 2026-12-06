@@ -21,7 +21,8 @@ export type PaymentChannel = "bkash" | "nagad" | "rocket" | "card" | "other";
 export type OrderAddress = {
   type: string;
   full_name: string;
-  phone: string;
+  /** Hidden (null) for vendors — the platform handles delivery. */
+  phone: string | null;
   line1: string;
   line2: string | null;
   city: string;

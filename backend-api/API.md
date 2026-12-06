@@ -42,6 +42,12 @@ Content-Type: application/json
 | `super_admin`, `admin`, `moderator` | `JWT_STAFF_ACCESS_EXPIRES_IN` (default `15m`) | `JWT_STAFF_REFRESH_EXPIRES_IN` (default `365d`) | Dashboard stay logged in ~1 year; access rotates via refresh |
 | `vendor` | `JWT_VENDOR_ACCESS_EXPIRES_IN` (default `1h`) | `JWT_VENDOR_REFRESH_EXPIRES_IN` (default `365d`) | Store owner dashboard stay logged in ~1 year |
 
+**Session revocation.** Every access token carries `sid` (`user_sessions.id`). `requireAuth` rejects a token whose session is revoked with **`401 SESSION_REVOKED`**, so logout and "sign out other devices" take effect immediately, not when the access token expires.
+
+- `POST /api/auth/logout` and `POST /api/dashboard/auth/logout` revoke the current session (see below).
+- Changing the password (`/api/auth/me/password`, `/api/dashboard/auth/change-password`), enabling 2FA while signed in, or disabling 2FA signs out every **other** session of that user.
+- Staff refresh tokens rotate with reuse detection (an old refresh token revokes the session). **Customer refresh returns the same `refreshToken`** with a new access token: the storefront refreshes inside React Server Components, where a rotated cookie could not be saved. Revoking the session still ends it.
+
 ### Common error shape
 
 ```json
@@ -71,7 +77,9 @@ Limits are per client IP (or account field where noted). Storage is **in-memory*
 | Scope | Limit | Notes |
 |-------|-------|-------|
 | Global `/api/*` | 300 / minute / IP | Skips `GET /api/health` and SSLCOMMERZ success/fail/cancel/IPN |
-| Login (IP / account) | 40 / 15 min · 8 / 15 min | Storefront + dashboard share the IP bucket |
+| Login (IP / account) | 40 / 15 min · 8 / 15 min | Storefront + dashboard share the IP bucket. The account bucket keys on the field each route reads (storefront `email`; dashboard `identifier` → `email` → `phone` → `username`), so extra body fields cannot open a new bucket |
+| Authenticator code | 6 / 15 min / account | `POST /api/dashboard/auth/login/2fa` and `/2fa/confirm`, keyed by the verified challenge / setup token (`TWO_FACTOR_LOGIN_RATE_LIMITED`, `TWO_FACTOR_CONFIRM_RATE_LIMITED`) |
+| Password / code re-check | 10 / 15 min / user | `/api/auth/me/password`, `/api/dashboard/auth/change-password`, `/2fa/disable`, `/2fa/recovery-codes` (`CREDENTIAL_CHECK_RATE_LIMITED`) |
 | Register | 10 / hour IP · 3 / hour email | |
 | Refresh / social | 60 / 15 min · 20 / 15 min | |
 | Place order / wholesale | 10 / 10 min / IP | `POST /api/customer/orders`, `/bulk` |
@@ -91,6 +99,9 @@ Limits are per client IP (or account field where noted). Storage is **in-memory*
 Local Docker: `pnpm docker:db` starts Redis on `6379`; set `REDIS_URL=redis://127.0.0.1:6379` (leave empty on Spaceship).
 
 ### Security (all string bodies)
+
+Uploaded files under `/uploads/*` are public **except** `seller-kyc/`, which is blocked after URL-decoding and path normalisation (`%2D`, `//`, `..`, upper-case all return `404 PRIVATE_UPLOAD`). Images over ~50 megapixels are refused before decoding. JSON bodies are capped at 100 KB.
+
 
 String fields are checked for SQL-like payloads, PHP tags/code, JavaScript (`eval`, `Function`, `document.cookie`, …), HTML/script tags, and `javascript:` / `on*=` handlers. Rejected with a clear `message`.
 
@@ -317,7 +328,7 @@ Auth: Bearer **`super_admin`** or **`admin`**. Drives **Content → Home content
 | GET | `/:key` | One block content |
 | PATCH | `/:key` | Body `{ content: object }` · Zod per block · safe-input · **`promo_slider`** slides require unique image paths + storefront `cta_href` starting with `/` (legacy `/shop?product=slug` normalized to `/shop/slug`) |
 | POST | `/:key/reset` | Restore seeded defaults |
-| POST | `/:key/images` | Multipart field **`image`** · query/body **`field`** (dot path, e.g. `product_image` or `slides.0.image`) · max **1 MB** · always resized · writes URL into block JSON |
+| POST | `/:key/images` | Multipart field **`image`** · query/body **`field`** (dot path, e.g. `product_image` or `slides.0.image`; `__proto__` / `prototype` / `constructor` segments are rejected) · max **1 MB** · always resized · writes URL into block JSON |
 
 **Promo slider:** `bg_image`, `autoplay_ms` (2000–20000), `slides[]` (`price`, `tagline`, `highlight_text`, `sub_highlight`, `category_tag`, `title_line1`, `title_line2`, `cta_label`, `cta_href`, `image`, `image_alt`) · 1–8 slides.
 
@@ -387,15 +398,15 @@ Numeric id or product slug.
 
 ## Product reviews — `/api/products/:idOrSlug/reviews`
 
-Purchase-verified reviews. A review is only accepted when an order with `status: delivered` **and** `payment_status: paid` contains the product and its checkout `customer_email` **or** `customer_phone` matches what the reviewer enters (a signed-in customer's own orders also match via `Authorization: Bearer`). Cash-on-delivery orders become `paid` when marked delivered. One review per customer per product (matched by email, phone, account or order); `(order_id, product_id)` is unique in the database.
+Purchase-verified reviews. A review is only accepted when an order with `status: delivered` **and** `payment_status: paid` contains the product and belongs to the reviewer. A signed-in customer (`Authorization: Bearer`) is matched by account only — email/phone in the body are ignored. A guest is matched by checkout `customer_email` **or** `customer_phone`, and only against **guest** orders and reviews (`user_id` null), so knowing a registered customer's email does not let anyone review, edit or delete as them. Cash-on-delivery orders become `paid` when marked delivered. One review per customer per product (matched by email, phone, account or order); `(order_id, product_id)` is unique in the database.
 
 `:idOrSlug` is the numeric id or slug of an **active** product (404 otherwise). The task spec's `/api/v1/products/:id/reviews*` paths map to these.
 
 | Method | Path | Notes |
 |--------|------|-------|
 | GET | `/?page=&limit=&sort=` | Approved reviews only. `limit` ≤ 20, `sort`: `newest` (default) \| `highest` \| `lowest` → `{ summary: { average, count, breakdown: { "1".."5" } }, reviews, pagination }` |
-| POST | `/check-eligibility` | JSON `{ email?, phone? }` (at least one unless signed in; phone accepts `017…` / `8801…` / `+8801…`) → `{ canReview: true, orderId, authorName }` (`authorName` is the full name from the order, used to prefill the review form) · `{ canReview: false, reason: "not_purchased", message }` · `{ canReview: false, reason: "already_reviewed", message, review }` where `review` is the caller's own review (public object + `status`) so they can edit or delete it · **10 requests / 10 min per IP** (429 `REVIEW_ELIGIBILITY_RATE_LIMITED`) |
-| POST | `/` | **multipart/form-data**: `email?`, `phone?`, `author_name?` (2–80; defaults to the order's shipping name), `rating` (1–5), `title?` (≤ 150), `comment` (10–2000), `images` (0–4 files) → **201** `{ message, status, review }` · **403** `REVIEW_NOT_ELIGIBLE` with message `Only customers who purchased and received this product can leave a review.` · **409** `REVIEW_ALREADY_SUBMITTED` · **400** validation / upload errors · **5 submissions / hour per IP** (429 `REVIEW_SUBMIT_RATE_LIMITED`) |
+| POST | `/check-eligibility` | JSON `{ email?, phone? }` (at least one unless signed in; phone accepts `017…` / `8801…` / `+8801…`) → `{ canReview: true, authorName }` (`authorName` is a short form of the order name, e.g. `Rahim K.`, used to prefill the review form; the order id is not returned) · `{ canReview: false, reason: "not_purchased", message }` · `{ canReview: false, reason: "already_reviewed", message, review }` where `review` is the caller's own review (public object + `status`) so they can edit or delete it · **10 requests / 10 min per IP** (429 `REVIEW_ELIGIBILITY_RATE_LIMITED`) |
+| POST | `/` | **multipart/form-data**: `email?`, `phone?`, `author_name?` (2–80; defaults to the short order name, e.g. `Rahim K.`), `rating` (1–5), `title?` (≤ 150), `comment` (10–2000), `images` (0–4 files) → **201** `{ message, status, review }` · **403** `REVIEW_NOT_ELIGIBLE` with message `Only customers who purchased and received this product can leave a review.` · **409** `REVIEW_ALREADY_SUBMITTED` · **400** validation / upload errors · **5 submissions / hour per IP** (429 `REVIEW_SUBMIT_RATE_LIMITED`) |
 | PATCH | `/:reviewId` | Author edits their own review. **multipart/form-data**: `email?`, `phone?` (proof of ownership; optional when signed in), `author_name?`, `rating`, `title?`, `comment`, `keep_images` (repeat or comma-separate the ids of existing photos to keep; others are deleted), `images` (new files; kept + new ≤ 4) → `{ message, status, review }` (own review object). An approved review goes back to `pending` when `REVIEWS_REQUIRE_APPROVAL=true`; `hidden` / `rejected` stay as staff left them. **403** `REVIEW_NOT_OWNER` when the contact/account doesn't own this review · **20 changes / hour per IP** (429 `REVIEW_MANAGE_RATE_LIMITED`) |
 | DELETE | `/:reviewId` | Author permanently deletes their own review and its photos. JSON `{ email?, phone? }` (optional when signed in) → `{ message, id }` · **403** `REVIEW_NOT_OWNER` · shares the 20 / hour limit. The storefront confirms in a modal first. The buyer can write a new review afterwards. |
 
@@ -546,13 +557,19 @@ Facebook JS SDK user token. Verified server-side with `debug_token` using the Ap
 
 Sign in with Apple `id_token` (RS256, Apple JWKS; `aud` must equal the Services ID). `firstName` / `lastName` are optional — Apple only sends the name on first consent.
 
-All three share account resolution: linked provider → sign in; same verified email on a password account → link; email linked to another provider → 409 `LINKED_TO_OTHER_PROVIDER`; staff → 403 `STAFF_USE_DASHBOARD`; otherwise create customer. `login_method` on `user_sessions` records `google` / `facebook` / `apple`.
+All three share account resolution: linked provider → sign in; same email on a password account → link (if that account's email was **never verified**, the provider proves ownership: the old password is cleared and its sessions are revoked, so whoever registered the address first cannot keep access); email linked to another provider → 409 `LINKED_TO_OTHER_PROVIDER`; staff → 403 `STAFF_USE_DASHBOARD`; otherwise create customer. `login_method` on `user_sessions` records `google` / `facebook` / `apple`.
 
 ### `POST /api/auth/refresh`
 
 ```json
 { "refreshToken": "..." }
 ```
+
+Returns a new `accessToken` and the **same** `refreshToken` (customers only; see *Session revocation*). `401 SESSION_REVOKED` after logout.
+
+### `POST /api/auth/logout`
+
+No auth required. Body `{ "refreshToken"?: "..." }` and/or `Authorization: Bearer <accessToken>`. Revokes that session → `200 { message: "Signed out", revoked: boolean }` (always 200, so a stale client can still clear itself). Shares the refresh limit (60 / 15 min / IP).
 
 ### `GET /api/auth/me` — Bearer customer
 
@@ -968,6 +985,8 @@ Notification `data.link` is a dashboard path (e.g. `/orders/12`).
 
 Auth: Bearer **staff**. Vendors only see orders that include their products and cannot change them; status / tracking / bulk routes need `super_admin`, `admin` or `moderator`.
 
+**Vendor view** (list, detail and CSV export): `items` holds only the vendor's own lines (`item_count` matches), `customer.email` / `customer.phone` are `null`, address `phone` is `null` and `line1` / `line2` are blank (city / state / country stay), payment `transaction_id` is `null`, and `settlements` only lists their stores. Order totals are unchanged.
+
 | Method | Path | Notes |
 |--------|------|--------|
 | GET | `/?page=&limit=&status=&q=&payment_status=&payment_method=` | List (`limit` ≤ 100). Returns `orders`, `pagination`, `summary` (counts per status for everything you can see — KPI cards) and `status_counts` (same, narrowed by `q` / payment filters) |
@@ -1068,7 +1087,7 @@ Requires CSRF (`X-CSRF-Token` and/or `csrfToken`). Optional `captchaToken` when 
 
 Or recovery: `{ "challengeToken": "...", "code": "XXXX-XXXX-XXXX", "recovery": true }`.
 
-Rate-limited like login. On success returns the same session payload as password login (`accessToken`, `refreshToken`, `sessionId`, `home`, `user`). Codes: `TWO_FACTOR_CHALLENGE_EXPIRED`, `TWO_FACTOR_INVALID`, `TWO_FACTOR_NOT_ENABLED`.
+Rate-limited like login, plus **6 code attempts / 15 min per account**. On success returns the same session payload as password login (`accessToken`, `refreshToken`, `sessionId`, `home`, `user`). Codes: `TWO_FACTOR_CHALLENGE_EXPIRED`, `TWO_FACTOR_INVALID`, `TWO_FACTOR_NOT_ENABLED`.
 
 ### Staff authenticator (TOTP) — `/api/dashboard/auth/2fa/*`
 
@@ -1087,6 +1106,10 @@ Secrets and recovery hashes are encrypted with `SETTINGS_ENCRYPTION_KEY` (`lib/s
 ```json
 { "refreshToken": "..." }
 ```
+
+### `POST /api/dashboard/auth/logout`
+
+Same contract as `POST /api/auth/logout`: body `{ "refreshToken"?: "..." }` and/or Bearer → revokes that session → `200 { message, revoked }`. The dashboard calls it from **Log out** before clearing local tokens.
 
 ### `GET /api/dashboard/auth/me` — STAFF
 
@@ -1111,6 +1134,8 @@ Multipart field **`avatar`** · max **5 MB** · JPEG/PNG/WebP/GIF. Clears `avata
   "confirm_password": "..."
 }
 ```
+
+Signs out every other session of this user (the current one stays). 10 attempts / 15 min per user.
 
 ### Workspace gates
 
@@ -1347,7 +1372,7 @@ Access uses **`VendorMember`** (not only `vendors.user_id`). Cap: **1 owner + 2 
 | DELETE | `/:idOrSlug/members/:userId` | Remove a **helper** (not the owner) · team managers only |
 | GET | `/:idOrSlug/history` | Audit log |
 | DELETE | `/:idOrSlug/history` | Clear audit log (DB delete) · super or owner |
-| POST | `/` | Create (`shop_name`, `slug?`, `description?`, `search_tags?`, `shop_name_bn?`, `description_bn?`, `user_id?` required for super, `status?`) · partner default `commission` + `3%`; **super_admin owner** → `0%` · owner membership row · admin/moderator → 403 |
+| POST | `/` | Create (`shop_name`, `slug?`, `description?`, `search_tags?`, `shop_name_bn?`, `description_bn?`, `user_id?` required for super, `status?` — honoured for super_admin only; a vendor's new store is always `pending` until a super admin activates it) · partner default `commission` + `3%`; **super_admin owner** → `0%` · owner membership row · admin/moderator → 403 |
 | PATCH | `/:idOrSlug` | Update settings (incl. Bangla, theme, `search_tags?`) · **super or owner**. Fee fields (**super_admin only**, partner stores): `fee_plan` (`commission`\|`rent`\|`both`), `commission_percent` (0–100), `rent_amount`, `rent_period` (`monthly`\|`yearly`). House stores owned by `super_admin` always stay `commission` / `0%`. Owner change via `user_id` is **super_admin** only |
 | POST | `/:idOrSlug/logo` | Multipart **`logo`** · max **5 MB** · always resized |
 | POST | `/:idOrSlug/banner` | Multipart **`banner`** · max **5 MB** · always resized |

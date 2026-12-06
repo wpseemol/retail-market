@@ -33,7 +33,7 @@ export type ReviewStatus = "pending" | "approved" | "hidden" | "rejected";
 export type OwnReview = PublicReview & { status: ReviewStatus };
 
 export type EligibilityResponse =
-  | { canReview: true; orderId: string; authorName: string }
+  | { canReview: true; authorName: string }
   | { canReview: false; reason: "not_purchased"; message: string }
   | { canReview: false; reason: "already_reviewed"; message: string; review: OwnReview | null };
 

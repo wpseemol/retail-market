@@ -53,7 +53,14 @@ for (const key of required) {
 // A guessable signing key lets anyone mint a super_admin token, so production must not start without real secrets.
 if (isProduction) {
   const weak = (["JWT_SECRET", "SETTINGS_ENCRYPTION_KEY", "API_PUBLIC_KEY", "API_SECRET_KEY"] as const).filter(
-    (key) => Buffer.byteLength(process.env[key]?.trim() ?? "", "utf8") < MIN_SECRET_BYTES,
+    (key) => {
+      const value = process.env[key]?.trim() ?? "";
+      // The `.env.example` placeholders are long enough to pass the length check.
+      return (
+        Buffer.byteLength(value, "utf8") < MIN_SECRET_BYTES ||
+        /change-?me|replace-?me|your[-_]|example|placeholder/i.test(value)
+      );
+    },
   );
   if (weak.length > 0) {
     console.error(

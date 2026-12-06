@@ -5,6 +5,17 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Security audit: session, redirects, offline cache, proxy and sanitizer
+- `src/lib/safeHtml.ts`: allowlist rebuild of rich HTML (stray `<` / `>` escaped, entity-hidden `javascript:` and `//host` links dropped); the unsafe-input fallback re-escapes text instead of decoding entities into markup.
+- `src/auth.ts`, `src/types/next-auth.d.ts`: the backend access token is no longer on the client-visible session (`/api/auth/session`) (FE-05). `src/lib/sessionToken.ts` adds `readServerSessionToken()`; `src/app/actions/auth.ts` uses it.
+- `src/app/actions/auth.ts` `logoutAction`: revokes the backend session (`POST /api/auth/logout`) before clearing the cookie. `src/lib/logoutSession.ts` also clears the offline cache.
+- `public/sw.js`: never caches `/api`, `/account`, `/checkout`, `/wishlist`, `/cart`, `/login`, `/register`, `/orders` or `no-store` / `private` responses; cache renamed `niyenin-pages-v4` so old caches holding personal data are dropped; a `logout` message wipes it.
+- `src/lib/authRedirect.ts`, `src/proxy.ts`: one `safeNextPath` rejects `\`, tabs/newlines and anything that resolves off-site (`/\t/evil.com`) (FE-04).
+- `src/app/api/backend/[...path]/route.ts`: refuses `dashboard/*` paths and `.` / `..` / slash-bearing segments; segments are re-encoded (FE-12). With the API keeping customer refresh tokens stable, the ~1-hour forced logout is gone (FE-11).
+- `src/lib/payment.ts` `isTrustedGatewayUrl` used by `CheckoutPageContent.tsx`, `CheckoutResultContent.tsx`, `BulkOrderPageContent.tsx`: only follow HTTPS `*.sslcommerz.com` payment links (FE-10).
+- `next.config.ts`: `Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'` (FE-06 still needs a script policy).
+- `src/lib/validators/customerAuth.ts`: bounded safe-input regexes. `src/lib/reviews.ts`: eligibility no longer returns `orderId`.
+
 ### Shop price range slider: modern style
 
 - `components/shop/ShopSidebar.tsx`: slimmer gradient track whose fill now lines up exactly with the thumbs, value bubbles above the thumbs on hover / drag, and the MIN / MAX field labels fixed (the `text-2.5` class did not exist, so they rendered oversized; now `text-[10px]`).

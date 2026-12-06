@@ -63,7 +63,7 @@ export function signChatTicket(userId: bigint, side: ChatSide) {
 function readTicket(raw: string | null): TicketPayload | null {
   if (!raw) return null;
   try {
-    const decoded = jwt.verify(raw, env.jwtSecret) as Partial<TicketPayload>;
+    const decoded = jwt.verify(raw, env.jwtSecret, { algorithms: ["HS256"] }) as Partial<TicketPayload>;
     if (decoded.typ !== "chat_ws" || !decoded.sub) return null;
     if (decoded.as !== "customer" && decoded.as !== "store") return null;
     return { typ: "chat_ws", sub: decoded.sub, as: decoded.as };

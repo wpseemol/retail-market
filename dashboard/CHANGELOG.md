@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Security audit: real logout, gateway hardening, vendor order view
+- `src/lib/api.ts` `signOutStaff()` + `src/components/dashboard/nav-user.tsx`: **Log out** now calls `POST /api/dashboard/auth/logout` (revokes the server session) before clearing local tokens (DB-02).
+- `api/gateway.js`: forwards the staff IP (`X-Real-Client-Ip` + `X-Client-Ip-Secret`, only when `PROXY_IP_SECRET` is set on the dashboard host) and `User-Agent`, so login limits and the sessions list see the real person instead of Vercel; rejects `.` / `..` / `\` in proxied paths.
+- `src/lib/validators/category.ts`, `src/lib/validators/safeInput.ts`: bounded the `select … from` and `preg_replace /e` safe-input regexes (no catastrophic backtracking on long text).
+- `src/lib/orders.ts`: `OrderAddress.phone` may be `null` — vendors no longer receive customer phone / street address on orders.
+
 ### Customer chats: moderators answer chats without a product
 
 - `lib/rbac.ts`: `STORE_CHAT_ROLES` now includes `moderator` (sidebar link, route, unread badge, online presence for the support team).

@@ -16,4 +16,9 @@ export async function logoutSession(dispatch: AppDispatch) {
     /* cookie already cleared by the server action */
   }
   dispatch(clearClientAuth());
+  // Drop any pages the offline cache kept from this account.
+  navigator.serviceWorker?.controller?.postMessage({ type: "logout" });
+  if ("caches" in window) {
+    void caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))));
+  }
 }

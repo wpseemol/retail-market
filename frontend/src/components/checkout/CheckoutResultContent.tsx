@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
-import { readLastOnlineOrder } from "@/lib/payment";
+import { isTrustedGatewayUrl, readLastOnlineOrder } from "@/lib/payment";
 import { retryPaymentSchema } from "@/lib/validators/checkout";
 
 type ResultStatus = "success" | "review" | "failed" | "cancelled";
@@ -127,6 +127,11 @@ export default function CheckoutResultContent() {
                 "/api/payments/sslcommerz/retry",
                 { body: parsed.data },
             );
+            if (!isTrustedGatewayUrl(data.gateway_url)) {
+                setRetrying(false);
+                setError("Could not reach the payment gateway. Please try again.");
+                return;
+            }
             window.location.assign(data.gateway_url);
         } catch (err) {
             setRetrying(false);

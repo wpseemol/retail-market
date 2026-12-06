@@ -111,6 +111,30 @@ export function forceLogout(reason?: string) {
   window.location.assign(qs ? `/login?${qs}` : "/login");
 }
 
+/** User-initiated logout: revoke the server session, then clear local tokens. */
+export async function signOutStaff(): Promise<void> {
+  const refreshToken = readStoredRefreshToken();
+  const accessToken = useAuthStore.getState().token;
+  if (refreshToken || accessToken) {
+    try {
+      await fetch(`${API_URL}/api/dashboard/auth/logout`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          ...bearerHeaders(accessToken),
+        },
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      });
+    } catch {
+      /* offline — local tokens are still cleared below */
+    }
+  }
+  clearStaffSessionStorage();
+  useAuthStore.getState().logout();
+}
+
 let refreshPromise: Promise<string | null> | null = null;
 
 /**

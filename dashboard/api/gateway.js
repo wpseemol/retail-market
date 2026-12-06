@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 const API_ORIGIN = "https://api.niyenin.com";
 
 function header(req, name) {
@@ -22,6 +24,19 @@ function targetPath(req) {
   const raw = req.url || "/api";
   if (raw.startsWith("/api/") || raw === "/api") return raw.split("?")[0];
   return "/api";
+}
+
+/** Real staff IP for API rate limits; trusted only with the shared PROXY_IP_SECRET. */
+function clientIpHeaders(req) {
+  const secret = process.env.PROXY_IP_SECRET?.trim();
+  if (!secret) return {};
+  const parts = header(req, "x-forwarded-for")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const ip = (parts.at(-1) || header(req, "x-real-ip")).replace(/^\[|\]$/g, "");
+  if (!ip || ip.length > 45 || isIP(ip) === 0) return {};
+  return { "X-Client-Ip-Secret": secret, "X-Real-Client-Ip": ip };
 }
 
 function search(req) {
@@ -110,13 +125,21 @@ export default async function handler(req, res) {
   try {
     const targetBase = (process.env.API_PROXY_TARGET || API_ORIGIN).replace(/\/$/, "");
     const method = req.method || "GET";
-    const upstreamUrl = `${targetBase}${targetPath(req)}${search(req)}`;
+    const path = targetPath(req);
+    if (/(^|\/)\.{1,2}(\/|$)|\\/.test(path)) {
+      send(res, 404, JSON.stringify({ message: "Not found" }), { "Content-Type": "application/json" });
+      return;
+    }
+    const upstreamUrl = `${targetBase}${path}${search(req)}`;
     const body = method === "GET" || method === "HEAD" ? undefined : await readBody(req);
     const headers = {
       "X-Public-Key": publicKey,
       "X-Api-Secret": secretKey,
       Accept: header(req, "accept") || "application/json",
+      ...clientIpHeaders(req),
     };
+    const userAgent = header(req, "user-agent");
+    if (userAgent) headers["User-Agent"] = userAgent.slice(0, 2000);
     const bearer = staffBearer(req);
     const contentType = header(req, "content-type");
     const csrf = header(req, "x-csrf-token");

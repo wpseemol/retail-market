@@ -103,6 +103,9 @@ const FREE_FORM_PRESETS: ReadonlySet<ImagePresetKey> = new Set([
 /** Allowed difference between the upload's aspect ratio and the preset's. Mirrors the dashboard. */
 export const IMAGE_RATIO_TOLERANCE = 0.03;
 
+/** A 1 MB PNG can claim 30k×30k pixels; refuse to decode anything past ~50 MP. */
+const MAX_INPUT_PIXELS = 50_000_000;
+
 function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
 }
@@ -137,7 +140,7 @@ export async function checkImageDimensions(
   let width: number;
   let height: number;
   try {
-    const meta = await sharp(buffer, { animated: false }).metadata();
+    const meta = await sharp(buffer, { animated: false, limitInputPixels: MAX_INPUT_PIXELS }).metadata();
     if (!meta.width || !meta.height) throw new Error("no size");
     const rotated = (meta.orientation ?? 1) >= 5;
     width = rotated ? meta.height : meta.width;
@@ -186,7 +189,7 @@ export async function optimizeImage(
   quality = 80,
 ): Promise<OptimizedImage> {
   const { width, height, format } = IMAGE_PRESETS[preset];
-  const img = sharp(buffer, { failOn: "error", animated: false })
+  const img = sharp(buffer, { failOn: "error", animated: false, limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .resize({ width, height, fit: "inside", withoutEnlargement: true });
 

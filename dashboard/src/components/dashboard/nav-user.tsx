@@ -20,8 +20,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import type { StaffUser } from "@/lib/api";
-import { useAuthStore } from "@/store/auth";
+import { signOutStaff, type StaffUser } from "@/lib/api";
 import { AvatarPresetSvg, isAvatarPresetId } from "@/lib/avatarPresets";
 
 function initials(user: StaffUser) {
@@ -65,7 +64,6 @@ function UserAvatar({ user, className }: { user: StaffUser; className?: string }
 export function NavUser({ user }: { user: StaffUser }) {
   const { isMobile } = useSidebar();
   const navigate = useNavigate();
-  const logout = useAuthStore((state) => state.logout);
   const name =
     `${user.first_name} ${user.last_name}`.trim() ||
     user.username ||
@@ -133,8 +131,7 @@ export function NavUser({ user }: { user: StaffUser }) {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
-                logout();
-                navigate("/login");
+                void signOutStaff().finally(() => navigate("/login"));
               }}
             >
               <LogOut />

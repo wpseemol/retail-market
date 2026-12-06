@@ -21,20 +21,26 @@ export type EligibilityResult =
   | { ok: true; order: EligibleOrder }
   | { ok: false; reason: "not_purchased" | "already_reviewed" };
 
+/**
+ * Signed-in customers are matched by account only. Guests are matched by checkout
+ * email/phone, and only against guest orders/reviews — knowing a registered
+ * customer's email must not let someone review or edit as them.
+ */
 function contactFilters(contact: ReviewContact, userId?: bigint) {
   const order: Prisma.OrderWhereInput[] = [];
   const review: Prisma.ProductReviewWhereInput[] = [];
-  if (contact.email) {
-    order.push({ customer_email: contact.email });
-    review.push({ author_email: contact.email });
-  }
-  if (contact.phone) {
-    order.push({ customer_phone: contact.phone });
-    review.push({ author_phone: contact.phone });
-  }
   if (userId) {
     order.push({ user_id: userId });
     review.push({ user_id: userId });
+    return { order, review };
+  }
+  if (contact.email) {
+    order.push({ customer_email: contact.email, user_id: null });
+    review.push({ author_email: contact.email, user_id: null });
+  }
+  if (contact.phone) {
+    order.push({ customer_phone: contact.phone, user_id: null });
+    review.push({ author_phone: contact.phone, user_id: null });
   }
   return { order, review };
 }
@@ -108,6 +114,13 @@ export async function findOwnReview(productId: bigint, contact: ReviewContact, u
 
 export function publicAuthorName(fullName: string) {
   return fullName.trim().replace(/\s+/g, " ") || "Verified buyer";
+}
+
+/** "Rahim Uddin Khan" → "Rahim K." — a suggestion for the review form, not the full name. */
+export function shortAuthorName(fullName: string) {
+  const parts = publicAuthorName(fullName).split(" ");
+  if (parts.length < 2) return parts[0]!;
+  return `${parts[0]} ${parts.at(-1)!.charAt(0).toUpperCase()}.`;
 }
 
 export async function removeReviewMediaFiles(rows: Pick<Media, "file_path" | "file_name">[]) {

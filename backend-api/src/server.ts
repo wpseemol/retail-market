@@ -88,7 +88,7 @@ app.use(
   }),
 );
 app.use(requireAppKeys);
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 app.use("/api", (req, res, next) => {
   if (isGlobalRateLimitExempt(req)) return next();
   return globalApiLimiter(req, res, next);
@@ -97,13 +97,31 @@ app.use("/api", (req, res, next) => {
 // Public uploaded files — e.g. /uploads/users/photos/<file>
 // KYC scans stay private: never serve /uploads/seller-kyc/* without auth
 // (use /api/seller-applications/.../file or dashboard document file routes).
-app.use("/uploads/seller-kyc", (_req, res) => {
-  res.status(404).json({ message: "Not found", code: "PRIVATE_UPLOAD" });
+// Match on the decoded, normalised path: express.static decodes `%2D` and folds
+// `//`, so a plain prefix check on the raw URL could be walked around.
+app.use("/uploads", (req, res, next) => {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent((req.path || "/").split("?")[0] ?? "/");
+  } catch {
+    return res.status(400).json({ message: "Bad path" });
+  }
+  const firstSegment = path.posix
+    .normalize(decoded.replace(/\\/g, "/"))
+    .split("/")
+    .find((part) => part.length > 0)
+    ?.toLowerCase();
+  if (firstSegment === "seller-kyc") {
+    return res.status(404).json({ message: "Not found", code: "PRIVATE_UPLOAD" });
+  }
+  return next();
 });
 app.use(
   "/uploads",
   express.static(path.resolve(process.cwd(), "uploads"), {
     maxAge: env.nodeEnv === "production" ? "7d" : 0,
+    dotfiles: "deny",
+    index: false,
   }),
 );
 

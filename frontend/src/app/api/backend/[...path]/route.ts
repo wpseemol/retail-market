@@ -7,6 +7,19 @@ import type { AuthTokenResponse } from "@/lib/api";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
+/** Customer token must only reach storefront routes, and never via `..` tricks. */
+function isAllowedPath(path: string[]) {
+  if (path.length === 0) return false;
+  if (path[0]?.toLowerCase() === "dashboard") return false;
+  return path.every(
+    (segment) =>
+      segment.length > 0 &&
+      segment !== "." &&
+      segment !== ".." &&
+      !/[\\/\u0000-\u001f\u007f]/.test(segment),
+  );
+}
+
 /**
  * BFF: attach backend accessToken from Auth.js JWT cookie.
  * On 401, rotate via backend refresh once for this request.
@@ -14,14 +27,17 @@ type RouteContext = { params: Promise<{ path: string[] }> };
  */
 async function proxy(request: NextRequest, context: RouteContext) {
   const { path } = await context.params;
-  const targetPath = `/api/${path.join("/")}`;
+  if (!isAllowedPath(path)) {
+    return NextResponse.json({ message: "Not found" }, { status: 404 });
+  }
+  const targetPath = `/api/${path.map(encodeURIComponent).join("/")}`;
   const search = new URL(request.url).search;
 
-  const session = await auth();
+  // Lets Auth.js refresh an expired access token and rewrite the cookie.
+  await auth();
   const token = await readSessionToken(request);
   const accessToken =
-    (typeof token?.accessToken === "string" ? token.accessToken : undefined) ??
-    session?.accessToken;
+    typeof token?.accessToken === "string" ? token.accessToken : undefined;
   const refreshToken =
     typeof token?.refreshToken === "string" ? token.refreshToken : undefined;
 

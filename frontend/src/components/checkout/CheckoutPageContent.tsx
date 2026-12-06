@@ -32,7 +32,7 @@ import { MAX_LINE_QUANTITY } from "@/lib/cartTypes";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/money";
 import { validateCheckoutContact } from "@/lib/validators/checkout";
-import { saveLastOnlineOrder } from "@/lib/payment";
+import { isTrustedGatewayUrl, saveLastOnlineOrder } from "@/lib/payment";
 import { useShippingQuote } from "@/hooks/useShippingQuote";
 import { ShippingSummaryValue } from "@/components/cart/ShippingSummaryValue";
 
@@ -522,7 +522,7 @@ export default function CheckoutPageContent() {
                 });
                 setRedirecting(true);
                 void dispatch(removeOrderedLines(orderedIds));
-                if (data.payment.gateway_url) {
+                if (isTrustedGatewayUrl(data.payment.gateway_url)) {
                     window.location.assign(data.payment.gateway_url);
                     return;
                 }

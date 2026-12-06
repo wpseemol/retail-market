@@ -367,7 +367,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             : session.user?.name,
       };
       session.backendUser = token.backendUser as ApiUser | undefined;
-      session.accessToken = token.accessToken as string | undefined;
       session.error = token.error as string | undefined;
       return session;
     },

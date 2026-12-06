@@ -16,6 +16,20 @@ export function readLastOnlineOrder(): LastOnlineOrder | null {
   }
 }
 
+/** Only follow a payment link that points at SSLCOMMERZ over HTTPS. */
+export function isTrustedGatewayUrl(raw: string | null | undefined): raw is string {
+  if (!raw) return false;
+  try {
+    const url = new URL(raw);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "sslcommerz.com" || url.hostname.endsWith(".sslcommerz.com"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function saveLastOnlineOrder(value: LastOnlineOrder) {
   try {
     sessionStorage.setItem(LAST_ONLINE_ORDER_KEY, JSON.stringify(value));

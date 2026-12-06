@@ -62,7 +62,7 @@ function signToken(
 }
 
 function verifyToken(token: string, expectedTyp: TokenType): AuthTokenPayload {
-  const decoded = jwt.verify(token, env.jwtSecret);
+  const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] });
 
   if (
     typeof decoded !== "object" ||

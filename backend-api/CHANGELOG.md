@@ -5,6 +5,28 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Security audit: fixes across auth, sessions, uploads, orders and reviews
+- `src/routes/dashboardKyc.ts`: `POST /reveal` treated the password check's result object as always "ok", so any password revealed the KYC provider secrets. Now returns the guard's status/body on failure.
+- `src/lib/richHtml.ts`: rich HTML is rebuilt from an allowlist tokenizer (tags + attributes), stray `<` / `>` escaped, entity-hidden `javascript:` and `//host` / `/\host` links rejected (BE-09).
+- `src/lib/productCatalog.ts`: `cost_price` removed from public product JSON (BE-23).
+- Stock is reserved when an order is placed and released once on cancel / delete: `prisma/schema.prisma` `Order.stock_reserved` (migration `20261206200000_order_stock_reserved`), new `src/lib/orderStock.ts`, `src/routes/customerOrders.ts` (atomic `stock_qty >= qty` update, `409 ITEM_UNAVAILABLE`), `src/routes/dashboardOrders.ts` (status → cancelled and deletes run in a transaction) (BE-12).
+- `src/validators/customerAuth.ts`: bounded the `select … from` and `preg_replace /e` safe-input patterns so long strings can't stall the regex engine.
+- `src/routes/dashboardHomeBlocks.ts`: image `field` paths reject `__proto__` / `prototype` / `constructor`, and `setByPath` refuses inherited keys (prototype pollution).
+- `src/lib/rateLimit.ts`: the login account bucket now keys on the field each route actually reads (`customerLoginAccountLimiter`, `staffLoginAccountLimiter`); before, sending a random `identifier` next to `email` gave unlimited storefront guesses. New `credentialCheckLimiter` (10 / 15 min / user) on `/api/auth/me/password`, `/api/dashboard/auth/change-password`, `/2fa/disable`, `/2fa/recovery-codes`.
+- `src/routes/dashboardAuth.ts`: 6 authenticator attempts / 15 min per account on `/login/2fa` and `/2fa/confirm`, keyed by the verified token.
+- `src/lib/password.ts` + both login handlers: dummy bcrypt compare when the account doesn't exist, so response time doesn't reveal registered emails (BE-17, login part).
+- Sessions (BE-11): `src/middleware/auth.ts` rejects access tokens whose `sid` session is revoked (`401 SESSION_REVOKED`); `src/lib/userSession.ts` adds `revokeSession`, `revokeUserSessions`, `revokeSessionByRefreshToken`, `handleLogout`; new `POST /api/auth/logout` and `POST /api/dashboard/auth/logout`; password change and 2FA enable/disable sign out other sessions.
+- `src/lib/userSession.ts`: customer refresh keeps the same refresh token. The storefront refreshes in Server Components where the rotated token was lost, so the next refresh looked like token theft and logged shoppers out about an hour after sign-in.
+- `src/controllers/customerAuthController.ts`: social sign-in that links to an account whose email was never verified now clears that password and revokes its sessions (BE-08).
+- `src/server.ts`: `/uploads/seller-kyc` is blocked after decoding + normalising the path (`seller%2Dkyc`, `//seller-kyc`, `products/../seller-kyc` used to slip past the raw prefix check); static serving denies dotfiles and directory indexes; explicit `express.json({ limit: "100kb" })`. `src/lib/categoryCsv.ts` won't read KYC files as category images.
+- `src/routes/dashboardOrders.ts`: vendors see only their own order lines, no customer email/phone/street address and no payment transaction ids, in list, detail and CSV (BE-13).
+- `src/routes/dashboardVendors.ts`: a vendor-created store is always `pending`; only super admin can create it `active` (BE-18, first half).
+- Reviews (BE-07, partly): `src/lib/productReviews.ts` matches signed-in callers by account only and guests only against guest orders/reviews; `src/routes/productReviews.ts` `check-eligibility` no longer returns `orderId`, and `authorName` is shortened (`Rahim K.`).
+- `src/lib/env.ts`: production refuses `.env.example` placeholder secrets even when they are long enough.
+- `src/lib/imageOptimize.ts`: `limitInputPixels` (50 MP) on every sharp decode (decompression bombs).
+- `src/lib/token.ts`, `src/lib/totp.ts`, `src/lib/chatSocket.ts`: `jwt.verify` pinned to `HS256` (BE-19).
+- `API.md`: session revocation, logout endpoints, new rate limits, vendor order view, review identity rules, store status, upload privacy. `SECURITY_AUDIT.md` statuses updated.
+
 ### Chat routing: no product → moderators, product → its store
 
 - `prisma/schema.prisma` + migration `20261206190000_chat_product_support` (applied locally): `StoreChat.vendor_id` is nullable (NULL = platform chat answered by moderators) and `product_id` (nullable, FK `SET NULL`) records the product being discussed.

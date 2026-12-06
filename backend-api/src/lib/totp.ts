@@ -160,7 +160,7 @@ export function verifyTwoFactorToken(
   token: string,
   expected: TwoFactorPurpose,
 ): TwoFactorTokenPayload {
-  const decoded = jwt.verify(token, env.jwtSecret);
+  const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] });
   if (
     typeof decoded !== "object" ||
     decoded === null ||

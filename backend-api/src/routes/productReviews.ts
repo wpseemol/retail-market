@@ -16,7 +16,7 @@ import {
   findEligibleOrder,
   findOwnReview,
   loadReviewMedia,
-  publicAuthorName,
+  shortAuthorName,
   removeReviewMediaFiles,
   REVIEW_ALREADY_SUBMITTED_MESSAGE,
   REVIEW_NOT_PURCHASED_MESSAGE,
@@ -273,8 +273,7 @@ productReviewsRouter.post(
     }
     return res.json({
       canReview: true,
-      orderId: result.order.id.toString(),
-      authorName: publicAuthorName(result.order.author_name),
+      authorName: shortAuthorName(result.order.author_name),
     });
   }),
 );
@@ -324,7 +323,7 @@ productReviewsRouter.post(
             product_id: product.id,
             user_id: order.user_id,
             order_id: order.id,
-            author_name: author_name ?? order.author_name,
+            author_name: author_name ?? shortAuthorName(order.author_name),
             author_email: order.customer_email ?? email ?? null,
             author_phone: order.customer_phone ?? phone ?? null,
             rating,

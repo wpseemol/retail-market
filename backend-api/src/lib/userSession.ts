@@ -187,11 +187,24 @@ export async function rotateUserSession(input: {
     return null;
   }
 
-  const tokens = issueAuthTokens({
+  const claims = {
     sub: input.userId.toString(),
     role: input.role,
     sid: existing.id,
-  });
+  };
+  /**
+   * Storefront refreshes can run where the cookie cannot be rewritten (React
+   * Server Components), so a rotated refresh token would be lost and the next
+   * refresh would look like token theft. Customers keep their refresh token;
+   * revoking the session row still signs them out everywhere.
+   */
+  const keepRefresh = input.role === "customer";
+  const tokens = keepRefresh
+    ? {
+        ...issueAuthTokens(claims),
+        refreshToken: input.oldRefreshToken,
+      }
+    : issueAuthTokens(claims);
 
   const ua = reqUserAgent(input.req);
   const parsed = parseUserAgent(ua);
@@ -208,7 +221,7 @@ export async function rotateUserSession(input: {
       os: parsed.os ?? existing.os,
       login_method: "refresh",
       last_activity_at: new Date(),
-      expires_at: expiresAtFromDuration(refreshTtl),
+      expires_at: keepRefresh ? existing.expires_at : expiresAtFromDuration(refreshTtl),
     },
   });
 

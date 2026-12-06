@@ -3,6 +3,8 @@
 import { signOut } from "@/auth";
 import { auth } from "@/auth";
 import { appKeyRecord, SERVER_API_URL, type ApiUser } from "@/lib/api";
+import { backendFetch } from "@/lib/session";
+import { readServerSessionToken } from "@/lib/sessionToken";
 
 export type AuthActionResult =
   | {
@@ -19,6 +21,18 @@ export type AuthActionResult =
     };
 
 export async function logoutAction(): Promise<{ ok: true }> {
+  const token = await readServerSessionToken().catch(() => null);
+  const refreshToken = typeof token?.refreshToken === "string" ? token.refreshToken : "";
+  const accessToken = typeof token?.accessToken === "string" ? token.accessToken : "";
+  if (refreshToken || accessToken) {
+    // Revoke the backend session so a copied cookie stops working too.
+    await backendFetch("/api/auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      accessToken: accessToken || null,
+    }).catch(() => undefined);
+  }
   await signOut({ redirect: false });
   return { ok: true };
 }
@@ -37,14 +51,16 @@ export async function getSessionAction(): Promise<{
 /** Re-fetch `/api/auth/me` for profile/avatar updates (Redux + UI). */
 export async function syncSessionUserAction(): Promise<AuthActionResult> {
   const session = await auth();
-  if (!session?.accessToken) {
+  const token = session?.backendUser ? await readServerSessionToken() : null;
+  const accessToken = typeof token?.accessToken === "string" ? token.accessToken : "";
+  if (!accessToken) {
     return { ok: false, message: "Not authenticated", status: 401 };
   }
 
   const upstream = await fetch(`${SERVER_API_URL}/api/auth/me`, {
     headers: {
       Accept: "application/json",
-      Authorization: `Bearer ${session.accessToken}`,
+      Authorization: `Bearer ${accessToken}`,
       ...appKeyRecord(),
     },
   });
