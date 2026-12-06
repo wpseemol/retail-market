@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Headset, Loader2, Package, SendHorizontal, Store, Trash2 } from "lucide-react";
+import { ArrowLeft, Headset, Loader2, Package, Paperclip, SendHorizontal, Store, Trash2 } from "lucide-react";
+import ChatProductCard from "@/components/chat/ChatProductCard";
 import DeleteChatDialog from "@/components/chat/DeleteChatDialog";
+import { ProductChip, ProductPicker, type ChatProductChoice } from "@/components/chat/StartChatDialog";
 import StorePresenceBadge from "@/components/chat/StorePresenceBadge";
 import { useI18n } from "@/components/providers/LocaleProvider";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { useChatSocket } from "@/hooks/useChatSocket";
+import { refreshChatUnread } from "@/hooks/useChatUnread";
 import { ApiError, apiFetch } from "@/lib/api";
 import { CHAT_MESSAGE_MAX, formatChatTime, type ChatEvent, type ChatMessage, type StoreChat } from "@/lib/chat";
 import { format } from "@/i18n/config";
@@ -28,6 +31,8 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
   const copy = t.storeChat.thread;
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [attached, setAttached] = useState<ChatProductChoice | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
   const [chat, setChat] = useState<StoreChat | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +72,8 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
         setChat(data.chat);
         merge(data.messages, mode === "full");
         setError(null);
+        // Opening / refreshing the thread marks it read on the server, so the header badge drops.
+        if (mode === "full" || data.messages.length > 0) void refreshChatUnread();
       } catch (err) {
         if (mode === "full") {
           setError(err instanceof ApiError && err.status === 404 ? copy.notFound : err instanceof ApiError ? err.message : copy.loadFailed);
@@ -130,10 +137,16 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
     try {
       const data = await apiFetch<{ message: ChatMessage }>(`/api/chat/conversations/${chatId}/messages?as=customer`, {
         method: "POST",
-        body: { body: values.body },
+        body: { body: values.body, ...(attached ? { product_id: attached.id } : {}) },
       });
       merge([data.message]);
       form.reset({ body: "" });
+      if (attached) {
+        setAttached(null);
+        setAttachOpen(false);
+        // The chat's product follows the card, so refresh the header.
+        void load("poll");
+      }
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : copy.sendFailed);
     }
@@ -264,15 +277,18 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
             <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-live="polite">
               {messages.map((m) => (
                 <li key={m.id} className={`flex flex-col gap-1 ${m.side === "customer" ? "items-end" : "items-start"}`}>
-                  <div
-                    className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                      m.side === "customer"
-                        ? "rounded-br-sm bg-brand-primary text-white"
-                        : "rounded-bl-sm border border-border-default bg-bg-surface text-text-primary"
-                    }`}
-                  >
-                    {m.body}
-                  </div>
+                  {m.product ? <ChatProductCard product={m.product} /> : null}
+                  {m.body ? (
+                    <div
+                      className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                        m.side === "customer"
+                          ? "rounded-br-sm bg-brand-primary text-white"
+                          : "rounded-bl-sm border border-border-default bg-bg-surface text-text-primary"
+                      }`}
+                    >
+                      {m.body}
+                    </div>
+                  ) : null}
                   <span className="px-1 text-[11px] text-text-secondary">
                     {m.side === "customer" ? copy.you : storeName} · {formatChatTime(m.created_at, locale)}
                   </span>
@@ -325,9 +341,30 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
                 </FormItem>
               )}
             />
+            {attached ? (
+              <ProductChip product={attached} onRemove={() => setAttached(null)} removeLabel={copy.attachRemove} />
+            ) : attachOpen && !isSupport ? (
+              <div className="flex flex-col gap-1.5 rounded-lg border border-border-default bg-bg-base p-3">
+                <p className="m-0 text-xs text-text-secondary">{copy.attachHint}</p>
+                <ProductPicker onPick={(product) => setAttached(product)} onlyShop={chat.store.name} />
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs tabular-nums text-text-secondary">
-                {length}/{CHAT_MESSAGE_MAX} <span className="ml-2 hidden sm:inline">{copy.hint}</span>
+              <span className="flex items-center gap-3 text-xs tabular-nums text-text-secondary">
+                <span>
+                  {length}/{CHAT_MESSAGE_MAX} <span className="ml-2 hidden sm:inline">{copy.hint}</span>
+                </span>
+                {isSupport || attached ? null : (
+                  <button
+                    type="button"
+                    onClick={() => setAttachOpen((open) => !open)}
+                    aria-expanded={attachOpen}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-default px-2 py-1 font-medium not-italic text-text-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
+                  >
+                    <Paperclip className="size-3.5" aria-hidden="true" />
+                    {copy.attach}
+                  </button>
+                )}
               </span>
               <button
                 type="submit"

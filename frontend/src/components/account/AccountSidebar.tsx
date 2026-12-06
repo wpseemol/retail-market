@@ -103,7 +103,7 @@ export default function AccountSidebar() {
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectAuthUser);
   const { t } = useI18n();
-  const chatUnread = useChatUnread(Boolean(user));
+  const chatUnread = useChatUnread(Boolean(user)).count;
 
   const fullName = user
     ? `${user.first_name} ${user.last_name}`.trim()

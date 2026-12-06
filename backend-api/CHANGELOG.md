@@ -5,6 +5,14 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: product cards inside messages
+
+- Migration `20261206230000_chat_message_product`: `store_chat_messages.product_id` (FK, SET NULL) and a data fix that turns old `About this product: … /shop/<slug>` text messages into cards.
+- `src/lib/storeChat.ts`: messages carry `product` (`messageInclude`, `toPublicChatProduct`); `postChatMessage` takes `productId` (replaces `contextBody`), saves the card on the message and re-points the chat's product.
+- `src/routes/storeChat.ts` + `src/validators/storeChat.ts`: starting from a product puts the card on the shopper's first message; `POST /conversations/:id/messages` accepts `product_id` (shoppers only; same-store products in store chats).
+- `src/routes/dashboardChatData.ts`: the export lists each message's product.
+- `API.md`: documented.
+
 ### Chats: shopper delete, auto-delete retention, super admin backup
 
 - Migration `20261206220000_chat_retention`: `store_chats.customer_deleted_at` and singleton table `chat_settings` (`retention_months`, `last_purge_at`, `last_purge_count`).

@@ -182,7 +182,7 @@ export default function StartChatDialog({
   );
 }
 
-function ProductChip({
+export function ProductChip({
   product,
   onRemove,
   removeLabel,
@@ -220,7 +220,14 @@ function ProductChip({
 }
 
 /** Optional product search (header-search endpoint). Picking a product routes the chat to its store. */
-function ProductPicker({ onPick }: { onPick: (product: ChatProductChoice) => void }) {
+export function ProductPicker({
+  onPick,
+  onlyShop,
+}: {
+  onPick: (product: ChatProductChoice) => void;
+  /** Only list products sold by this store (name as the search returns it). */
+  onlyShop?: string;
+}) {
   const { t } = useI18n();
   const copy = t.storeChat.start;
   const [query, setQuery] = useState("");
@@ -252,7 +259,7 @@ function ProductPicker({ onPick }: { onPick: (product: ChatProductChoice) => voi
     };
   }, [query, ready]);
 
-  const shown = ready ? results : [];
+  const shown = ready ? (onlyShop ? results.filter((r) => r.shop === onlyShop) : results) : [];
 
   return (
     <div className="flex flex-col gap-2">

@@ -1,5 +1,4 @@
 import { Router, type Request, type Response } from "express";
-import { env } from "../lib/env.js";
 import { prisma } from "../lib/prisma.js";
 import { rateLimit } from "../lib/rateLimit.js";
 import { recordHeartbeat, signChatTicket, storePresence, CHAT_WS_PATH } from "../lib/chatSocket.js";
@@ -10,6 +9,7 @@ import {
   chatScopeFor,
   hiddenFromCustomer,
   markChatRead,
+  messageInclude,
   postChatMessage,
   resolveChatAccess,
   toPublicChat,
@@ -283,17 +283,14 @@ storeChatRouter.post(
           data: { vendor_id: store ? store.id : null, customer_id: customerId, ...productData },
         });
 
-    // A product question starts with a line naming the product and linking to its storefront page,
-    // so the team sees exactly what it is about even after the chat moves on to another product.
+    // The first question about a product carries that product's card (photo, price, link), so the
+    // team sees exactly what it is about even after the chat moves on to another product.
     const newProduct = product && (!existing || existing.product_id !== product.id || hiddenFromCustomer(existing));
-    const contextBody = newProduct
-      ? `About this product: ${product.name}\n${env.frontendUrl}/shop/${product.slug}`
-      : undefined;
 
     const user = req.auth!.user;
     const message = await postChatMessage({
       chat,
-      contextBody,
+      productId: newProduct ? product.id : undefined,
       side: "customer",
       senderId: req.auth!.userId,
       body: parsed.data.message,
@@ -329,6 +326,7 @@ storeChatRouter.get(
       },
       orderBy: { id: after ? "asc" : "desc" },
       take: CHAT_PAGE_SIZE,
+      include: messageInclude,
     });
     if (!after) messages.reverse();
 
@@ -363,10 +361,32 @@ storeChatRouter.post(
     if (!access) return res.status(404).json({ message: "Conversation not found" });
     const { chat, side } = access;
 
+    // A shopper can bring up another product mid-chat: it appears as a card in the conversation.
+    // In a store chat it must be one of that store's products (platform chats accept any).
+    let productId: bigint | undefined;
+    if (parsed.data.product_id) {
+      if (side !== "customer") {
+        return res.status(400).json({ message: "Only shoppers can attach a product", code: "PRODUCT_NOT_ALLOWED" });
+      }
+      const product = await prisma.product.findFirst({
+        where: { id: BigInt(parsed.data.product_id), status: "active", deleted_at: null },
+        select: { id: true, vendor_id: true },
+      });
+      if (!product) return res.status(404).json({ message: "Product not found", code: "PRODUCT_NOT_FOUND" });
+      if (chat.vendor_id !== null && product.vendor_id !== chat.vendor_id) {
+        return res.status(400).json({
+          message: "This product is sold by another store. Start a chat with that store instead.",
+          code: "PRODUCT_STORE_MISMATCH",
+        });
+      }
+      productId = product.id;
+    }
+
     const user = req.auth!.user;
     const message = await postChatMessage({
       chat,
       side,
+      productId,
       senderId: req.auth!.userId,
       body: parsed.data.body,
       senderName: `${user.first_name} ${user.last_name}`.trim(),

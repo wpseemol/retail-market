@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PromoAdSlider from "./PromoAdSlider";
 import AccountMenu from "./AccountMenu";
+import { useChatUnread, useChatUnreadSync } from "@/hooks/useChatUnread";
 import CategoryBrowseMenu from "./CategoryBrowseMenu";
 import HeaderSearch from "./HeaderSearch";
 import MobileAppTabBar from "./MobileAppTabBar";
@@ -141,6 +142,10 @@ export default function Header({
         cartLinesLoaded ||
         (cartHeaderReady && !(cartCount > 0 && cartTotal <= 0));
     const wishlistCount = useAppSelector(selectWishlistCount);
+    // Shopper chat: the header owns the single socket + poll; the account menu / badges just read it.
+    const signedIn = useAppSelector((state) => Boolean(state.auth.user));
+    useChatUnreadSync(signedIn);
+    const chatUnread = useChatUnread(signedIn).count;
     const chromeHydrated = useAppSelector((state) => state.siteChrome.hydrated);
     const configuredNav = useAppSelector(selectHeaderNav);
     const headerNav =
@@ -311,6 +316,7 @@ export default function Header({
                         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                         className="shrink-0 rounded-md p-1.5 text-text-primary hover:bg-bg-subtle focus:outline-none"
                     >
+                        <span className="relative inline-flex">
                         <svg
                             width="24"
                             height="24"
@@ -328,6 +334,8 @@ export default function Header({
                                 <path d="M4 6h16M4 12h16M4 18h16" />
                             )}
                         </svg>
+                        <NavCountBadge count={isMobileMenuOpen ? 0 : chatUnread} ariaHidden />
+                        </span>
                     </button>
                     <div className="min-w-0 flex-1">
                         <HeaderSearch

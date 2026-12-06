@@ -11,18 +11,62 @@ export function previewText(body: string, max = 140) {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
+/** What a product card inside a chat needs: name, photo, price and the slug for the link. */
+export const messageProductSelect = {
+  id: true,
+  name: true,
+  name_bn: true,
+  slug: true,
+  price: true,
+  compare_at_price: true,
+  thumbnail: true,
+} satisfies Prisma.ProductSelect;
+
+/** Query fragment: load each message together with its product card (if any). */
+export const messageInclude = { product: { select: messageProductSelect } } satisfies Prisma.StoreChatMessageInclude;
+
+type MessageProduct = Prisma.ProductGetPayload<{ select: typeof messageProductSelect }>;
+
+export type PublicChatProduct = {
+  id: string;
+  name: string;
+  name_bn: string | null;
+  slug: string;
+  price: number;
+  compare_at_price: number | null;
+  thumbnail: ReturnType<typeof toPublicMedia>;
+};
+
 export type PublicChatMessage = {
   id: string;
   side: ChatSide;
+  /** Can be empty when the message is only a product card. */
   body: string;
+  /** Product the message shows as a card, or null. */
+  product: PublicChatProduct | null;
   created_at: string;
 };
 
-export function toPublicChatMessage(m: Pick<StoreChatMessage, "id" | "side" | "body" | "created_at">): PublicChatMessage {
+export function toPublicChatProduct(product: MessageProduct): PublicChatProduct {
+  return {
+    id: product.id.toString(),
+    name: product.name,
+    name_bn: product.name_bn,
+    slug: product.slug,
+    price: Number(product.price),
+    compare_at_price: product.compare_at_price === null ? null : Number(product.compare_at_price),
+    thumbnail: toPublicMedia(product.thumbnail),
+  };
+}
+
+export function toPublicChatMessage(
+  m: Pick<StoreChatMessage, "id" | "side" | "body" | "created_at"> & { product?: MessageProduct | null },
+): PublicChatMessage {
   return {
     id: m.id.toString(),
     side: m.side === "store" ? "store" : "customer",
     body: m.body,
+    product: m.product ? toPublicChatProduct(m.product) : null,
     created_at: m.created_at.toISOString(),
   };
 }
@@ -181,23 +225,23 @@ export async function postChatMessage(params: {
   body: string;
   senderName: string;
   storeName: string;
-  /** Optional line saved just before the message (e.g. "About this product: …" + its link). */
-  contextBody?: string;
+  /** Shows this product as a card in the message; the chat's current product follows it. */
+  productId?: bigint;
 }): Promise<PublicChatMessage> {
-  const { chat, side, senderId, body, contextBody } = params;
+  const { chat, side, senderId, body, productId } = params;
   const wasStoreUnread = chat.store_unread;
 
-  const context = contextBody
-    ? await prisma.storeChatMessage.create({ data: { chat_id: chat.id, sender_id: senderId, side, body: contextBody } })
-    : null;
-
   const [message] = await prisma.$transaction([
-    prisma.storeChatMessage.create({ data: { chat_id: chat.id, sender_id: senderId, side, body } }),
+    prisma.storeChatMessage.create({
+      data: { chat_id: chat.id, sender_id: senderId, side, body, product_id: productId ?? null },
+      include: messageInclude,
+    }),
     prisma.storeChat.update({
       where: { id: chat.id },
       data: {
         last_message_at: new Date(),
-        last_message_preview: previewText(body, 160),
+        last_message_preview: previewText(body.trim() || "📦", 160),
+        ...(productId ? { product_id: productId } : {}),
         ...(side === "customer" ? { store_unread: { increment: 1 } } : { customer_unread: { increment: 1 } }),
       },
     }),
@@ -206,11 +250,9 @@ export async function postChatMessage(params: {
   const publicMessage = toPublicChatMessage(message);
   const members = await storeMemberIds(chat.vendor_id);
   const recipients = await chatRecipientIds(chat.vendor_id);
-  for (const m of context ? [toPublicChatMessage(context), publicMessage] : [publicMessage]) {
-    const event = { type: "message" as const, chat_id: chat.id.toString(), message: m };
-    emitToUsers([chat.customer_id], event, "customer");
-    emitToUsers(recipients, event, "store");
-  }
+  const event = { type: "message" as const, chat_id: chat.id.toString(), message: publicMessage };
+  emitToUsers([chat.customer_id], event, "customer");
+  emitToUsers(recipients, event, "store");
 
   if (side === "customer" && wasStoreUnread === 0) {
     const presence = await storePresence(chat.vendor_id);

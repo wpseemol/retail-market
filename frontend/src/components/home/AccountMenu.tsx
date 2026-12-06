@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { UserRound } from "lucide-react";
+import { MessageCircle, UserRound } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutSession } from "@/lib/logoutSession";
 import type { ApiUser } from "@/lib/api";
@@ -13,6 +13,9 @@ import {
   isAvatarPresetId,
 } from "@/lib/avatarPresets";
 import { authSwitchHref } from "@/lib/authRedirect";
+import { format } from "@/i18n/config";
+import { useChatUnread, type ChatUnreadState } from "@/hooks/useChatUnread";
+import NavCountBadge from "./NavCountBadge";
 
 function initials(first: string, last: string, email: string) {
   const value = `${first.trim()[0] ?? ""}${last.trim()[0] ?? ""}`.toUpperCase();
@@ -67,7 +70,65 @@ const links = [
   { href: "/account", key: "myAccount" },
   { href: "/account/orders", key: "myOrders" },
   { href: "/account/addresses", key: "myAddresses" },
+  { href: "/account/messages", key: "myMessages" },
 ] as const;
+
+/**
+ * "You have new messages" note shown when the menu opens: who wrote, a preview and one tap to read it.
+ * A single conversation opens directly; several open the Messages list.
+ */
+function UnreadNotice({ unread, onNavigate }: { unread: ChatUnreadState; onNavigate: () => void }) {
+  const { t, locale } = useI18n();
+  const copy = t.account.unread;
+  if (unread.count <= 0 || unread.chats.length === 0) return null;
+
+  const first = unread.chats[0]!;
+  const single = unread.chats.length === 1;
+  const storeLabel = first.storeName
+    ? (locale === "bn" && first.storeNameBn) || first.storeName
+    : null;
+  const from = single
+    ? storeLabel
+      ? format(copy.from, { store: storeLabel })
+      : copy.fromSupport
+    : format(copy.fromMany, {
+        store: storeLabel ?? t.storeChat.supportName,
+        others: String(unread.chats.length - 1),
+      });
+
+  return (
+    <Link
+      href={single ? `/account/messages/${first.id}` : "/account/messages"}
+      onClick={onNavigate}
+      className="mx-2 mb-2 flex items-start gap-2.5 rounded-lg border border-brand-primary/40 bg-brand-tint/50 px-3 py-2.5 text-left transition-colors hover:border-brand-primary"
+    >
+      <span className="relative mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white">
+        <MessageCircle className="size-4" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[13px] font-semibold text-text-primary">
+          {unread.count === 1 ? copy.one : format(copy.many, { count: String(unread.count) })}
+        </span>
+        <span className="truncate text-xs text-text-secondary">{from}</span>
+        {single && first.preview ? (
+          <span className="truncate text-xs italic text-text-secondary">“{first.preview}”</span>
+        ) : null}
+        <span className="mt-0.5 text-xs font-semibold text-brand-primary">
+          {single ? copy.open : copy.openAll} →
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+function CountPill({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-bold leading-5 text-white tabular-nums">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
 
 type AccountMenuProps = {
   onNavigate?: () => void;
@@ -85,6 +146,7 @@ export default function AccountMenu({
   const user = useAppSelector((state) => state.auth.user);
   const hydrated = useAppSelector((state) => state.auth.hydrated);
   const [open, setOpen] = useState(false);
+  const unread = useChatUnread(Boolean(user));
   const rootRef = useRef<HTMLDivElement>(null);
   // Keep product/shop URL so login returns here (not a bare /login → /account bounce).
   const loginHref = authSwitchHref("/login", pathname);
@@ -163,15 +225,17 @@ export default function AccountMenu({
             <p className="truncate text-[12px] text-text-secondary">{user.email}</p>
           </div>
         </div>
+        <UnreadNotice unread={unread} onNavigate={() => onNavigate?.()} />
         <nav className="flex flex-col gap-1">
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={onNavigate}
-              className="rounded-xl px-3.5 py-3 text-[14px] font-medium text-text-primary active:bg-bg-subtle"
+              className="flex items-center rounded-xl px-3.5 py-3 text-[14px] font-medium text-text-primary active:bg-bg-subtle"
             >
               {t.account[link.key]}
+              {link.href === "/account/messages" ? <CountPill count={unread.count} /> : null}
             </Link>
           ))}
         </nav>
@@ -197,10 +261,18 @@ export default function AccountMenu({
         type="button"
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label={
+          unread.count > 0
+            ? `${firstName} — ${format(t.account.unread.badge, { count: String(unread.count) })}`
+            : undefined
+        }
         onClick={() => setOpen((value) => !value)}
         className="inline-flex items-center gap-2 rounded-full border border-border-default bg-bg-surface pl-1 pr-3 py-1 hover:border-brand-primary transition-colors cursor-pointer"
       >
-        <UserAvatar user={user} sizeClass="size-8" textClass="text-xs" />
+        <span className="relative inline-flex shrink-0">
+          <UserAvatar user={user} sizeClass="size-8" textClass="text-xs" />
+          <NavCountBadge count={unread.count} ariaHidden />
+        </span>
         <span className="max-w-28 truncate text-[13px] font-semibold text-text-primary">
           {firstName}
         </span>
@@ -221,7 +293,7 @@ export default function AccountMenu({
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-56 rounded-xl border border-border-default bg-bg-surface shadow-lg py-2 z-50"
+          className="absolute right-0 mt-2 w-64 rounded-xl border border-border-default bg-bg-surface shadow-lg py-2 z-50"
         >
           <div className="px-3 pb-2 mb-1 border-b border-border-default flex items-center gap-2.5">
             <UserAvatar user={user} sizeClass="size-9" textClass="text-xs" />
@@ -232,15 +304,17 @@ export default function AccountMenu({
               <p className="text-xs text-text-secondary truncate">{user.email}</p>
             </div>
           </div>
+          <UnreadNotice unread={unread} onNavigate={() => setOpen(false)} />
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="block px-3 py-2 text-sm text-text-primary hover:bg-bg-subtle hover:text-brand-primary"
+              className="flex items-center px-3 py-2 text-sm text-text-primary hover:bg-bg-subtle hover:text-brand-primary"
             >
               {t.account[link.key]}
+              {link.href === "/account/messages" ? <CountPill count={unread.count} /> : null}
             </Link>
           ))}
           <button

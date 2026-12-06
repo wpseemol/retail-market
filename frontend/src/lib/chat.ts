@@ -36,10 +36,15 @@ export type StoreChat = {
   created_at: string;
 };
 
+/** Product shown as a card inside a message (photo, price, link). */
+export type ChatMessageProduct = ChatProductRef & { price: number; compare_at_price: number | null };
+
 export type ChatMessage = {
   id: string;
   side: ChatSide;
+  /** Empty when the message is only a product card. */
   body: string;
+  product?: ChatMessageProduct | null;
   created_at: string;
 };
 

@@ -19,10 +19,22 @@ export type StoreChat = {
   created_at: string;
 };
 
+/** Product shown as a card inside a message. */
+export type ChatMessageProduct = {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  compare_at_price: number | null;
+  thumbnail: { path: string } | null;
+};
+
 export type ChatMessage = {
   id: string;
   side: ChatSide;
+  /** Empty when the message is only a product card. */
   body: string;
+  product?: ChatMessageProduct | null;
   created_at: string;
 };
 

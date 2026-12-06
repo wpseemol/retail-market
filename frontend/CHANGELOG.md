@@ -5,6 +5,19 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Header: new-message badge like the cart bag
+
+- `src/hooks/useChatUnread.ts`: rewritten as one shared store. `useChatUnreadSync` (mounted once in `Header.tsx`) fetches the shopper's unread chats, listens on the chat WebSocket for store replies, polls every 60 s as a fallback and refreshes when the tab regains focus. `useChatUnread` just reads it and now returns `{ count, chats }` (count = total unread messages). `refreshChatUnread()` is called after the thread is read and after a delete so the badge drops at once.
+- `src/components/home/AccountMenu.tsx`: green count badge (`NavCountBadge`) on the avatar. Opening the menu shows a highlighted note — "You have N new messages", who wrote, a preview, and a button that opens that chat (or the Messages list when there are several). New "Messages" menu item with a count. Same note in the mobile drawer.
+- `src/components/home/Header.tsx`: badge on the mobile hamburger; `MobileAppTabBar.tsx`: badge on the Account tab; `AccountSidebar.tsx` uses the shared count.
+- `StoreChatThread.tsx` / `StoreChatInbox.tsx`: refresh the badge. `src/i18n/dictionaries/{en,bn}.ts`: `account.myMessages` and `account.unread.*`.
+
+### Messages: product cards and "Attach a product"
+
+- `src/components/chat/ChatProductCard.tsx` (new): product details inside a conversation (photo, name, ৳ price, link to `/shop/<slug>`); `StoreChatThread.tsx` shows it above the message text.
+- `StoreChatThread.tsx`: new **Attach a product** button under the composer (store chats only list that store's products): the picked product travels as `product_id`, shows as a card in the chat, and the header product updates. `StartChatDialog.tsx` exports `ProductPicker` (new `onlyShop`) and `ProductChip`.
+- `src/lib/chat.ts`: `ChatMessageProduct`, `ChatMessage.product`. `src/i18n/dictionaries/{en,bn}.ts`: `thread.viewProduct`, `attach`, `attachHint`, `attachRemove`.
+
 ### Messages: shoppers can delete a conversation
 
 - `src/components/chat/DeleteChatDialog.tsx` (new): confirm popup, then `DELETE /api/chat/conversations/:id`. Used by `StoreChatInbox.tsx` (trash button on every row) and `StoreChatThread.tsx` (Delete chat button, then back to Messages).

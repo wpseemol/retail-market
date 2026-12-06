@@ -16,10 +16,12 @@ import {
 import { useAuthStore } from "@/store/auth";
 import { toast } from "sonner";
 import { ApiError, apiFetch } from "@/lib/api";
+import { formatPriceAs } from "@/lib/priceFormats";
 import {
     CHAT_MESSAGE_MAX,
     formatChatTime,
     productPageUrl,
+    type ChatMessageProduct,
     type ChatEvent,
     type ChatMessage,
     type StoreChat,
@@ -85,6 +87,54 @@ function CustomerAvatar({
                 </AvatarFallback>
             )}
         </Avatar>
+    );
+}
+
+/** Product details inside a conversation: photo, name, price and a link to the storefront page. */
+function ProductMessageCard({ product }: { product: ChatMessageProduct }) {
+    const hasOffer =
+        product.compare_at_price !== null &&
+        product.compare_at_price > product.price;
+    return (
+        <a
+            href={productPageUrl(product.slug)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full max-w-72 items-center gap-3 rounded-xl border border-border bg-card p-2.5 text-left shadow-sm transition-colors hover:border-brand-primary/60"
+        >
+            {product.thumbnail?.path ? (
+                <img
+                    src={product.thumbnail.path}
+                    alt=""
+                    className="size-14 shrink-0 rounded-lg border border-border/60 bg-background object-contain"
+                />
+            ) : (
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted">
+                    <Package className="size-5 text-muted-foreground" aria-hidden />
+                </span>
+            )}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="line-clamp-2 text-sm font-medium leading-snug">
+                    {product.name}
+                </span>
+                <span className="flex items-baseline gap-1.5">
+                    <span className="text-sm font-semibold text-brand-primary">
+                        {formatPriceAs(product.price, "symbol_before")}
+                    </span>
+                    {hasOffer ? (
+                        <span className="text-xs text-muted-foreground line-through">
+                            {formatPriceAs(
+                                product.compare_at_price ?? 0,
+                                "symbol_before",
+                            )}
+                        </span>
+                    ) : null}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                    Open product <ExternalLink className="size-3" aria-hidden />
+                </span>
+            </span>
+        </a>
     );
 }
 
@@ -651,19 +701,24 @@ function ChatThread({
                                     : "items-start",
                             )}
                         >
-                            <div
-                                className={cn(
-                                    "max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
-                                    m.side === "store"
-                                        ? "rounded-br-sm bg-brand-primary text-white"
-                                        : "rounded-bl-sm border border-border bg-card text-foreground",
-                                )}
-                            >
-                                <MessageText
-                                    text={m.body}
-                                    onDark={m.side === "store"}
-                                />
-                            </div>
+                            {m.product ? (
+                                <ProductMessageCard product={m.product} />
+                            ) : null}
+                            {m.body ? (
+                                <div
+                                    className={cn(
+                                        "max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
+                                        m.side === "store"
+                                            ? "rounded-br-sm bg-brand-primary text-white"
+                                            : "rounded-bl-sm border border-border bg-card text-foreground",
+                                    )}
+                                >
+                                    <MessageText
+                                        text={m.body}
+                                        onDark={m.side === "store"}
+                                    />
+                                </div>
+                            ) : null}
                             <span className="px-1 text-[11px] text-muted-foreground">
                                 {m.side === "store"
                                     ? chat.oversight

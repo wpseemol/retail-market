@@ -8,6 +8,7 @@ import StartChatDialog from "@/components/chat/StartChatDialog";
 import StorePresenceBadge from "@/components/chat/StorePresenceBadge";
 import { useI18n } from "@/components/providers/LocaleProvider";
 import { useChatSocket } from "@/hooks/useChatSocket";
+import { refreshChatUnread } from "@/hooks/useChatUnread";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatChatTime, type ChatEvent, type StoreChat } from "@/lib/chat";
 
@@ -107,7 +108,10 @@ export default function StoreChatInbox() {
           chatId={deleteId}
           open={deleteId !== null}
           onOpenChange={(open) => !open && setDeleteId(null)}
-          onDeleted={(id) => setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev))}
+          onDeleted={(id) => {
+            setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
+            void refreshChatUnread();
+          }}
         />
 
         {chats === null && !error ? (

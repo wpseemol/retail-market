@@ -50,6 +50,16 @@ export const startChatSchema = z
     message: chatBody,
   })
   .strict();
-export const sendChatSchema = z.object({ body: chatBody }).strict();
+/** `product_id` (shoppers only) shows that product as a card in the message. */
+export const sendChatSchema = z
+  .object({
+    body: chatBody,
+    product_id: z
+      .string()
+      .trim()
+      .regex(/^\d{1,19}$/, "Invalid product")
+      .optional(),
+  })
+  .strict();
 export const wsTicketSchema = z.object({ as: chatSideSchema.default("customer") }).strict();
 export const storeSlugParamSchema = z.object({ slug });

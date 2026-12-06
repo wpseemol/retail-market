@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Customer chats: product cards in the thread
+
+- `src/pages/chats/StoreChatsPage.tsx`: messages with a product show a card (photo, name, ৳ price, Open product link to the storefront) instead of link text. `src/lib/storeChat.ts`: `ChatMessageProduct`, `ChatMessage.product`.
+
 ### Customer chats: retention & backup (super admin)
 
 - `src/components/chats/ChatDataDialog.tsx` (new) + `src/pages/chats/StoreChatsPage.tsx`: super admin gets a **Retention & backup** button. A shadcn `Form` picks automatic deletion (off / 1 / 2 / 3 / 6 months, confirm popup before turning it on), shows how many chats are due and can delete them now (confirm), and downloads a JSON (training) or CSV (spreadsheet) backup of every chat with shopper name, email and phone (confirm popup).

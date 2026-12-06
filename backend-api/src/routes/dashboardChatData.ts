@@ -119,6 +119,8 @@ const CSV_HEADER = [
   "message_id",
   "sender",
   "message",
+  "message_product",
+  "message_product_url",
   "sent_at",
 ];
 
@@ -152,7 +154,16 @@ dashboardChatDataRouter.get(
           vendor: { select: { id: true, shop_name: true } },
           product: { select: { id: true, name: true, slug: true } },
           customer: { select: { id: true, first_name: true, last_name: true, email: true, phone: true } },
-          messages: { orderBy: { id: "asc" }, select: { id: true, side: true, body: true, created_at: true } },
+          messages: {
+            orderBy: { id: "asc" },
+            select: {
+              id: true,
+              side: true,
+              body: true,
+              created_at: true,
+              product: { select: { id: true, name: true, slug: true } },
+            },
+          },
         },
       });
       if (chats.length === 0) break;
@@ -179,6 +190,8 @@ dashboardChatDataRouter.get(
                 m.id,
                 m.side,
                 m.body,
+                m.product?.name ?? "",
+                m.product ? `${env.frontendUrl}/shop/${m.product.slug}` : "",
                 m.created_at.toISOString(),
               ]
                 .map(csvCell)
@@ -207,6 +220,9 @@ dashboardChatDataRouter.get(
                 id: m.id.toString(),
                 sender: m.side,
                 body: m.body,
+                product: m.product
+                  ? { id: m.product.id.toString(), name: m.product.name, url: `${env.frontendUrl}/shop/${m.product.slug}` }
+                  : null,
                 sent_at: m.created_at.toISOString(),
               })),
             })}`,

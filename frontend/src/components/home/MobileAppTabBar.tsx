@@ -7,6 +7,7 @@ import { useI18n } from "@/components/providers/LocaleProvider";
 import { useAppSelector } from "@/store/hooks";
 import { selectCartItemCount } from "@/store/cartSlice";
 import { selectAuthUser } from "@/store/authSlice";
+import { useChatUnread } from "@/hooks/useChatUnread";
 import { format } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import NavCountBadge from "./NavCountBadge";
@@ -27,6 +28,7 @@ export default function MobileAppTabBar({ hidden = false }: Props) {
   const cartCount = useAppSelector(selectCartItemCount);
   const user = useAppSelector(selectAuthUser);
   const accountHref = user ? "/account" : "/login";
+  const chatUnread = useChatUnread(Boolean(user)).count;
 
   const tabs = [
     {
@@ -57,6 +59,7 @@ export default function MobileAppTabBar({ hidden = false }: Props) {
       label: t.mobileNav.account,
       icon: UserRound,
       match: user ? "/account" : "/login",
+      badge: chatUnread,
     },
   ] as const;
 
