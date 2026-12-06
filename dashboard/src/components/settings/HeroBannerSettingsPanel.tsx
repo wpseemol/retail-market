@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ImagePlus, Upload } from "lucide-react";
+import { CheckCircle2, ImagePlus, Lightbulb, Upload } from "lucide-react";
 import { ApiError, apiFetch, apiUpload } from "@/lib/api";
 import {
   heroToSideFormValues,
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -24,6 +25,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useStableCallback } from "@/hooks/use-stable-callback";
+import { useConfirm } from "@/components/providers/ConfirmProvider";
+import { PromoProductLinkField } from "@/components/settings/home/PromoProductLinkField";
 import {
   checkImageDimensions,
   imageUploadHint,
@@ -133,6 +136,7 @@ function HeroImageSlot({
   onPick,
   inputRef,
   onFile,
+  notice,
 }: {
   slot: HomeHeroImageSlot;
   hero: HomeHeroDto | null;
@@ -141,13 +145,16 @@ function HeroImageSlot({
   onPick: () => void;
   inputRef: (el: HTMLInputElement | null) => void;
   onFile: (file: File | null) => void;
+  /** Note shown under the image row (tips, or what an auto-fill from a product did). */
+  notice?: { tone: "tip" | "done"; text: string } | null;
 }) {
   const { src, isCustom } = displayImage(hero, slot);
   const label = SLOT_LABEL[slot];
   const isBg = slot.endsWith("_bg");
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-background p-3">
+    <div className="rounded-xl border border-border bg-background p-3">
+    <div className="flex items-center gap-3">
       <div
         className={cn(
           "relative h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/40",
@@ -211,6 +218,24 @@ function HeroImageSlot({
         )}
         {uploading ? "Uploading…" : isCustom ? "Change" : "Replace"}
       </Button>
+    </div>
+    {notice ? (
+      <p
+        className={cn(
+          "mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] leading-snug",
+          notice.tone === "done"
+            ? "border-brand-primary/40 bg-brand-primary/10 text-foreground"
+            : "border-border bg-muted/40 text-muted-foreground",
+        )}
+      >
+        {notice.tone === "done" ? (
+          <CheckCircle2 className="mt-px size-3.5 shrink-0 text-brand-primary" />
+        ) : (
+          <Lightbulb className="mt-px size-3.5 shrink-0" />
+        )}
+        <span>{notice.text}</span>
+      </p>
+    ) : null}
     </div>
   );
 }
@@ -301,6 +326,8 @@ export function HeroBannerSettingsPanel({
 }: Props) {
   const onError = useStableCallback(onErrorProp);
   const onSuccess = useStableCallback(onSuccessProp);
+  const confirm = useConfirm();
+  const [productNotice, setProductNotice] = useState<string | null>(null);
   const [hero, setHero] = useState<HomeHeroDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadingSlot, setUploadingSlot] = useState<HomeHeroImageSlot | null>(
@@ -381,6 +408,45 @@ export function HeroBannerSettingsPanel({
       onSuccess(data.message ?? "Home hero saved");
     } catch (err) {
       onError(err instanceof ApiError ? err.message : "Save failed");
+    }
+  }
+
+  /**
+   * A product was picked for the side CTA: fill the link and headline, then (after a confirm)
+   * replace the side product image with that product's photo, fitted to the card on the server.
+   */
+  async function onProductPicked(picked: { id: string; href: string; name: string }) {
+    form.setValue("side_cta_href", picked.href, { shouldDirty: true, shouldValidate: true });
+    form.setValue("side_headline", picked.name.slice(0, 200), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+    const ok = await confirm({
+      title: `Use “${picked.name}” photo for the side card?`,
+      description:
+        "The current side product image is replaced right away with this product's photo, fitted to the card size. The old image is deleted and cannot be restored. The link and headline are filled in the form and go live when you save.",
+      confirmLabel: "Replace image",
+      tone: "warning",
+    });
+    if (!ok) {
+      setProductNotice(null);
+      return;
+    }
+    setUploadingSlot("side_product");
+    try {
+      const data = await apiFetch<HomeHeroApiResponse>(
+        "/api/dashboard/home-hero/images/side_product/from-product",
+        { method: "POST", token, body: { product_id: picked.id } },
+      );
+      setHero(data.hero);
+      setProductNotice(picked.name);
+      onSuccess(data.message ?? "Side product image updated");
+    } catch (err) {
+      setProductNotice(null);
+      onError(err instanceof ApiError ? err.message : "Could not use the product image");
+    } finally {
+      setUploadingSlot(null);
     }
   }
 
@@ -471,6 +537,17 @@ export function HeroBannerSettingsPanel({
                   fileRefs.current.side_product = el;
                 }}
                 onFile={(f) => void onImageFile("side_product", f)}
+                notice={
+                  productNotice
+                    ? {
+                        tone: "done",
+                        text: `Filled from “${productNotice}”. Its photo was fitted to 440 × 480 px (11:12) and centred on a transparent background, so it sits evenly in the card. A transparent PNG/WebP cut-out looks best — upload your own any time.`,
+                      }
+                    : {
+                        tone: "tip",
+                        text: "Tip: search a product in “CTA link” below and its photo is fitted to this size for you (440 × 480 px, 11:12, transparent background).",
+                      }
+                }
               />
               <HeroImageSlot
                 slot="side_bg"
@@ -577,8 +654,20 @@ export function HeroBannerSettingsPanel({
                 <FormItem>
                   <FormLabel>CTA link</FormLabel>
                   <FormControl>
-                    <Input placeholder="/shop" {...field} />
+                    <PromoProductLinkField
+                      token={token}
+                      value={field.value}
+                      disabled={form.formState.isSubmitting || !!uploadingSlot}
+                      onChange={field.onChange}
+                      onProductPicked={(picked) => void onProductPicked(picked)}
+                    />
                   </FormControl>
+                  <FormDescription>
+                    A storefront path such as{" "}
+                    <code className="text-xs">/shop/your-product-slug</code>.
+                    Searching a product fills this link and the headline, and offers
+                    to use its photo as the side product image.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

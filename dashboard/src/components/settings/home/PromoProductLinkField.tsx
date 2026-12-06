@@ -19,6 +19,7 @@ type Props = {
   onChange: (href: string) => void;
   /** Optional: fill slide image + alt from the picked product. */
   onProductPicked?: (product: {
+    id: string;
     href: string;
     name: string;
     image: string | null;
@@ -92,6 +93,7 @@ export function PromoProductLinkField({
     const href = productHref(product.slug);
     onChange(href);
     onProductPicked?.({
+      id: product.id,
       href,
       name: product.name,
       image: product.thumbnail?.path ?? null,

@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Side promo: search a product to fill the link, headline and image
+
+- `src/components/settings/HeroBannerSettingsPanel.tsx`: the side card "CTA link" now uses `PromoProductLinkField` (product search). Picking a product fills the link and headline in the form, then (after a confirm, because the current image is replaced and deleted) calls the new `from-product` endpoint so the product photo becomes the side product image, fitted to the card size. The side product image row shows a tip, and after a pick a notice saying what was filled and at what size. `HeroImageSlot` got an optional `notice`.
+- `src/components/settings/home/PromoProductLinkField.tsx`: the picked-product payload now includes the product `id`.
+
 ### Hero slider editor: one motion section, animation times, cursor styles + sizes
 
 - `src/components/settings/HeroSliderEditor.tsx`: "Slider settings" and "Slide motion" merged into **Slider & motion** (autoplay; Image animation + time; Text animation + time; "Reset animations to default" with a confirm). The slide-to-slide Animation / Animation speed fields are gone. **Mouse cursor** card: pick one of 4 built-in SVG styles (previewed) or "Upload my own", plus Small / Medium / Big size for the built-in ones; the upload + click point only appear for "Upload my own". Older content with an uploaded icon opens as "Upload my own".

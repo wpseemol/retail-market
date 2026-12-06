@@ -313,6 +313,7 @@ Auth: Bearer **`super_admin`** or **`admin`**. Drives **Content → Home content
 | GET | `/` | Full hero for the editor |
 | PATCH | `/` | Zod body · safe strings · optional discount percents (0–100) · `main_price_label` must use Taka (`৳`, `Tk`, `BDT`); `$`, `€`, `£`, `¥`, `USD`, `dollar` → 400 |
 | POST | `/images/:slot` | Multipart field **`image`** · slots `main_product`\|`main_bg`\|`side_product`\|`side_bg` · max **1 MB** · always resized |
+| POST | `/images/side_product/from-product` | JSON `{ product_id }` (digits). Uses that catalog product's thumbnail as the side product image: the photo is fitted inside the `heroSideProduct` box (440 × 480, 11:12) with a little margin, centred on a transparent canvas, then goes through the normal size check / resize / re-encode (WebP, ≤ 1 MB) and replaces (deletes) the previous side image. 404 unknown product · 400 `PRODUCT_HAS_NO_IMAGE` · 422 `PRODUCT_IMAGE_UNREADABLE`. No file upload. |
 
 Table: `home_hero_banners` (id = 1).
 

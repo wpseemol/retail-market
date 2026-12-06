@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Side promo image from a product
+
+- `src/routes/dashboardHomeHero.ts`: `POST /api/dashboard/home-hero/images/side_product/from-product` (`{ product_id }`, `super_admin` / `admin`) sets the side card product image from a catalog product's thumbnail and deletes the previous side image.
+- `src/lib/heroProductImage.ts` (new): `composeSideProductImage` fits the photo inside the `heroSideProduct` box with margin on a transparent 440 × 480 canvas, so it passes the normal finalize pipeline (size check, resize, WebP, ≤ 1 MB).
+- `API.md`: documented the endpoint.
+
 ### Hero slider: animation times, 4 SVG cursors + sizes, slide transition removed
 
 - `src/lib/homeBlocks.ts`, `src/validators/homeBlocks.ts`: `hero_slider` drops `transition` / `transition_ms` (removed `HERO_SLIDER_TRANSITIONS`); adds `image_animation_ms` / `text_animation_ms` (300–2000), `cursor_style` (`triangle` | `arrow` | `ring` | `diamond` | `custom`) and `cursor_size` (`small` | `medium` | `big`). Defaults keep older content valid; old keys are stripped on the next save.

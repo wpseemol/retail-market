@@ -1,13 +1,16 @@
 import { Router } from "express";
+import { z } from "zod";
 import { currentMediaDisk } from "../config/storage.config.js";
 import {
+  finalizeCategoryImageBuffer,
   finalizeCategoryImageUpload,
   CATEGORY_IMAGE_MAX_BYTES,
   PRODUCT_IMAGES_RELATIVE,
   sanitizeOriginalName,
 } from "../lib/categoryImage.js";
 import type { ImagePresetKey } from "../lib/imageOptimize.js";
-import { deleteMediaFile } from "../lib/storage/files.js";
+import { deleteMediaFile, readMediaFile } from "../lib/storage/files.js";
+import { composeSideProductImage } from "../lib/heroProductImage.js";
 import { prisma } from "../lib/prisma.js";
 import { revalidateFrontend } from "../lib/revalidate.js";
 import { requireAuth, requireRoles } from "../middleware/auth.js";
@@ -273,3 +276,113 @@ dashboardHomeHeroRouter.post(
     }
   },
 );
+
+const fromProductSchema = z.object({
+  product_id: z.string().trim().regex(/^\d{1,18}$/, "Invalid product"),
+});
+
+/** Source photos are capped before decoding (same ceiling as product uploads). */
+const PRODUCT_SOURCE_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Use a catalog product's photo as the side-card product image.
+ * The photo is fitted inside the preset box with a little breathing room and centred on a
+ * transparent canvas of the exact preset size, then goes through the normal finalize
+ * pipeline (size check, resize, re-encode). So it always sits well in the card.
+ */
+dashboardHomeHeroRouter.post("/images/side_product/from-product", async (req, res) => {
+  const parsed = fromProductSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: parsed.error.issues[0]?.message ?? "Validation failed",
+    });
+  }
+
+  const product = await prisma.product.findUnique({
+    where: { id: BigInt(parsed.data.product_id) },
+    select: { name: true, thumbnail: true },
+  });
+  if (!product) return res.status(404).json({ message: "Product not found" });
+  const thumb = product.thumbnail;
+  if (!thumb) {
+    return res.status(400).json({
+      message: "This product has no image yet. Upload one on the product first.",
+      code: "PRODUCT_HAS_NO_IMAGE",
+    });
+  }
+
+  const source = await readMediaFile(
+    thumb.file_path,
+    thumb.file_name,
+    PRODUCT_SOURCE_MAX_BYTES,
+    thumb.disk,
+  );
+  if (!source) {
+    return res.status(422).json({
+      message: "The product image could not be read. Upload it again on the product.",
+      code: "PRODUCT_IMAGE_UNREADABLE",
+    });
+  }
+
+  let composed: Buffer;
+  try {
+    composed = await composeSideProductImage(source);
+  } catch {
+    return res.status(422).json({
+      message: "The product image could not be processed.",
+      code: "PRODUCT_IMAGE_UNREADABLE",
+    });
+  }
+
+  const finalized = await finalizeCategoryImageBuffer(
+    composed,
+    "image/webp",
+    SLOT_PRESET.side_product,
+  );
+  if (!finalized.ok) {
+    return res.status(400).json({
+      message: finalized.message.replace(/^Category/i, "Side product image"),
+      code: finalized.code?.replace(/^CATEGORY_/, "HERO_"),
+    });
+  }
+
+  const meta = SLOT_FIELD.side_product;
+  const existing = await ensureHomeHeroBanner();
+  try {
+    const media = await prisma.media.create({
+      data: {
+        user_id: req.auth!.userId,
+        disk: currentMediaDisk(),
+        file_name: finalized.fileName,
+        original_name: sanitizeOriginalName(`${product.name}.webp`),
+        file_path: PRODUCT_IMAGES_RELATIVE,
+        file_size: BigInt(finalized.size),
+        mime_type: finalized.detected.mime,
+        alt_text: product.name.slice(0, 255),
+        collection_name: "site_banners",
+        is_public: true,
+        mediable_type: "HomeHeroBanner",
+        mediable_id: BigInt(1),
+        sort_order: 0,
+      },
+    });
+    const row = await prisma.homeHeroBanner.update({
+      where: { id: 1 },
+      data: { [meta.idField]: media.id },
+      include: HERO_MEDIA_INCLUDE,
+    });
+    const previousMedia = existing[meta.relation];
+    if (previousMedia && previousMedia.id !== media.id) {
+      await deleteMediaFile(previousMedia.file_path, previousMedia.file_name);
+      await prisma.media.delete({ where: { id: previousMedia.id } }).catch(() => undefined);
+    }
+    revalidateFrontend(["home", "site-settings"]);
+    return res.json({
+      message: `Side product image set from “${product.name}”`,
+      hero: toDashboardHero(row),
+    });
+  } catch (err) {
+    await deleteMediaFile(PRODUCT_IMAGES_RELATIVE, finalized.fileName);
+    throw err;
+  }
+});
