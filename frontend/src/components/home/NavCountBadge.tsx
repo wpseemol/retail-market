@@ -35,7 +35,8 @@ export default function NavCountBadge({
         className,
       )}
     >
-      {label}
+      {/* Geist digits sit about 1px above the middle of the circle; nudge them down to look centred. */}
+      <span className="relative top-px">{label}</span>
     </span>
   );
 }

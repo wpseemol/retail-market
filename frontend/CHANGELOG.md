@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Count badge: number centred in the circle
+
+- `src/components/home/NavCountBadge.tsx`: the digits sat about 1px above the middle of the green circle (measured on a zoomed screenshot); the label is now wrapped in a span nudged down 1px. Applies to cart, wishlist, account and tab-bar badges.
+- `src/app/globals.css`: `nav-badge-pop` now animates the `scale` property only. Tailwind v4 positions the badge with `translate`, so the old `transform: translate(50%, -50%)` keyframes offset it twice and made it jump while popping in.
+
 ### Header: new-message badge like the cart bag
 
 - `src/hooks/useChatUnread.ts`: rewritten as one shared store. `useChatUnreadSync` (mounted once in `Header.tsx`) fetches the shopper's unread chats, listens on the chat WebSocket for store replies, polls every 60 s as a fallback and refreshes when the tab regains focus. `useChatUnread` just reads it and now returns `{ count, chats }` (count = total unread messages). `refreshChatUnread()` is called after the thread is read and after a delete so the badge drops at once.

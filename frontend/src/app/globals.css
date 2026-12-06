@@ -144,16 +144,18 @@
 /* Header / mobile nav count badge — soft pop when cart/wishlist count changes.
    Keep translate-x/y 1/2 so the pip stays centered on the icon corner. */
 @keyframes nav-badge-pop {
+  /* Tailwind v4 positions the pip with the `translate` property, so only `scale` is animated here;
+     animating `transform: translate(...)` as well would offset it twice and make it jump. */
   0% {
-    transform: translate(50%, -50%) scale(0.55);
+    scale: 0.55;
     opacity: 0.4;
   }
   55% {
-    transform: translate(50%, -50%) scale(1.12);
+    scale: 1.12;
     opacity: 1;
   }
   100% {
-    transform: translate(50%, -50%) scale(1);
+    scale: 1;
     opacity: 1;
   }
 }
