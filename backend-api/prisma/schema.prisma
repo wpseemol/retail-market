@@ -262,26 +262,26 @@ model Media {
   created_at      DateTime        @default(now())
   updated_at      DateTime        @updatedAt
 
-  uploader            User?            @relation("MediaUploader", fields: [user_id], references: [id], onDelete: SetNull)
-  avatarForUsers      User[]           @relation("UserAvatar")
-  categoryImages      Category[]       @relation("CategoryImage")
-  brandImages         Brand[]          @relation("BrandImage")
-  siteSettingsOg      SiteSettings[]   @relation("SiteSettingsOgImage")
-  siteSettingsFavicon SiteSettings[]   @relation("SiteSettingsFavicon")
-  siteSettingsLogin   SiteSettings[]   @relation("SiteSettingsLoginLogo")
-  siteSettingsLoginPanel SiteSettings[] @relation("SiteSettingsLoginImage")
-  homeHeroMainProduct HomeHeroBanner[] @relation("HomeHeroMainProduct")
-  homeHeroMainBg      HomeHeroBanner[] @relation("HomeHeroMainBg")
-  homeHeroSideProduct HomeHeroBanner[] @relation("HomeHeroSideProduct")
-  homeHeroSideBg      HomeHeroBanner[] @relation("HomeHeroSideBg")
-  productThumbnails   Product[]        @relation("ProductThumbnail")
-  variantImages       ProductVariant[] @relation("VariantImage")
-  vendorLogos         Vendor[]         @relation("VendorLogo")
-  vendorBanners       Vendor[]         @relation("VendorBanner")
-  vendorOgImages      Vendor[]         @relation("VendorOgImage")
-  brandBanners        Brand[]          @relation("BrandBanner")
-  brandOgImages       Brand[]          @relation("BrandOgImage")
-  sellerDocuments     SellerApplicationDocument[]
+  uploader               User?                       @relation("MediaUploader", fields: [user_id], references: [id], onDelete: SetNull)
+  avatarForUsers         User[]                      @relation("UserAvatar")
+  categoryImages         Category[]                  @relation("CategoryImage")
+  brandImages            Brand[]                     @relation("BrandImage")
+  siteSettingsOg         SiteSettings[]              @relation("SiteSettingsOgImage")
+  siteSettingsFavicon    SiteSettings[]              @relation("SiteSettingsFavicon")
+  siteSettingsLogin      SiteSettings[]              @relation("SiteSettingsLoginLogo")
+  siteSettingsLoginPanel SiteSettings[]              @relation("SiteSettingsLoginImage")
+  homeHeroMainProduct    HomeHeroBanner[]            @relation("HomeHeroMainProduct")
+  homeHeroMainBg         HomeHeroBanner[]            @relation("HomeHeroMainBg")
+  homeHeroSideProduct    HomeHeroBanner[]            @relation("HomeHeroSideProduct")
+  homeHeroSideBg         HomeHeroBanner[]            @relation("HomeHeroSideBg")
+  productThumbnails      Product[]                   @relation("ProductThumbnail")
+  variantImages          ProductVariant[]            @relation("VariantImage")
+  vendorLogos            Vendor[]                    @relation("VendorLogo")
+  vendorBanners          Vendor[]                    @relation("VendorBanner")
+  vendorOgImages         Vendor[]                    @relation("VendorOgImage")
+  brandBanners           Brand[]                     @relation("BrandBanner")
+  brandOgImages          Brand[]                     @relation("BrandOgImage")
+  sellerDocuments        SellerApplicationDocument[]
 
   @@index([user_id])
   @@index([collection_name])
@@ -367,22 +367,22 @@ model Category {
 
 /// Shared product brands (create brands first, then assign on products).
 model Brand {
-  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  id             BigInt  @id @default(autoincrement()) @db.UnsignedBigInt
   /// Brand logo / mark from `medias` (collection: product_images).
-  image_id    BigInt?   @unique @db.UnsignedBigInt
-  name        String    @db.VarChar(120)
+  image_id       BigInt? @unique @db.UnsignedBigInt
+  name           String  @db.VarChar(120)
   /// Optional Bangla name; the storefront falls back to `name` when empty.
-  name_bn     String?   @db.VarChar(120)
-  slug        String    @unique @db.VarChar(140)
-  description String?   @db.VarChar(500)
+  name_bn        String? @db.VarChar(120)
+  slug           String  @unique @db.VarChar(140)
+  description    String? @db.VarChar(500)
   /// Optional Bangla description; falls back to `description` when empty.
   description_bn String? @db.VarChar(500)
-  is_active   Boolean   @default(true)
-  sort_order  Int       @default(0)
+  is_active      Boolean @default(true)
+  sort_order     Int     @default(0)
   /// Store whose vendor may customize this brand's showcase page (assigned by admins).
-  vendor_id   BigInt?   @db.UnsignedBigInt
+  vendor_id      BigInt? @db.UnsignedBigInt
   /// Wide showcase banner (uploads/shops/, collection `brand_banners`).
-  banner_id   BigInt?   @unique @db.UnsignedBigInt
+  banner_id      BigInt? @unique @db.UnsignedBigInt
 
   seo_title       String? @db.VarChar(70)
   seo_description String? @db.VarChar(170)
@@ -395,9 +395,9 @@ model Brand {
   /// Layout, about, contact, social, policies, announcement (validated by `showcaseSchema`).
   showcase        Json?
 
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
 
   image    Media?    @relation("BrandImage", fields: [image_id], references: [id], onDelete: SetNull)
   banner   Media?    @relation("BrandBanner", fields: [banner_id], references: [id], onDelete: SetNull)
@@ -451,29 +451,29 @@ model Vendor {
   showcase        Json?
 
   /// Monetization: commission %, fixed rent, or both (super_admin only).
-  fee_plan            VendorFeePlan     @default(commission)
+  fee_plan           VendorFeePlan     @default(commission)
   /// Percent of product subtotal (0–100). Required when fee_plan is commission or both.
-  commission_percent  Decimal?          @db.Decimal(5, 2)
+  commission_percent Decimal?          @db.Decimal(5, 2)
   /// Fixed rent amount (BDT). Required when fee_plan is rent or both.
-  rent_amount         Decimal?          @db.Decimal(12, 2)
-  rent_period         VendorRentPeriod?
+  rent_amount        Decimal?          @db.Decimal(12, 2)
+  rent_period        VendorRentPeriod?
 
-  created_at              DateTime        @default(now())
-  updated_at              DateTime        @updatedAt
-  deleted_at              DateTime?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
 
-  user         User                     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  logo         Media?                   @relation("VendorLogo", fields: [logo_id], references: [id], onDelete: SetNull)
-  banner       Media?                   @relation("VendorBanner", fields: [banner_id], references: [id], onDelete: SetNull)
-  og_image     Media?                   @relation("VendorOgImage", fields: [og_image_id], references: [id], onDelete: SetNull)
-  brands       Brand[]                  @relation("VendorBrands")
-  products     Product[]
-  history      VendorHistory[]
-  members             VendorMember[]
-  settlements         OrderVendorSettlement[]
-  sellerApplications  SellerApplication[]
-  supportTickets      SupportTicket[]
-  storeChats          StoreChat[]
+  user               User                    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  logo               Media?                  @relation("VendorLogo", fields: [logo_id], references: [id], onDelete: SetNull)
+  banner             Media?                  @relation("VendorBanner", fields: [banner_id], references: [id], onDelete: SetNull)
+  og_image           Media?                  @relation("VendorOgImage", fields: [og_image_id], references: [id], onDelete: SetNull)
+  brands             Brand[]                 @relation("VendorBrands")
+  products           Product[]
+  history            VendorHistory[]
+  members            VendorMember[]
+  settlements        OrderVendorSettlement[]
+  sellerApplications SellerApplication[]
+  supportTickets     SupportTicket[]
+  storeChats         StoreChat[]
 
   @@map("vendors")
 }
@@ -519,57 +519,58 @@ model VendorHistory {
 /// Parent sellable item. Price/stock on the product are used for `simple`
 /// products; for `variable` products use `ProductVariant` rows instead.
 model Product {
-  id                  BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
-  vendor_id           BigInt?       @db.UnsignedBigInt
-  category_id         BigInt?       @db.UnsignedBigInt
-  brand_id            BigInt?       @db.UnsignedBigInt
+  id                   BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  vendor_id            BigInt?       @db.UnsignedBigInt
+  category_id          BigInt?       @db.UnsignedBigInt
+  brand_id             BigInt?       @db.UnsignedBigInt
   /// Primary thumbnail from `medias` (files under uploads/products/).
-  thumbnail_id        BigInt?       @unique @db.UnsignedBigInt
-  name                String        @db.VarChar(255)
-  slug                String        @unique @db.VarChar(270)
-  sku                 String?       @unique @db.VarChar(100)
-  barcode             String?       @db.VarChar(64)
+  thumbnail_id         BigInt?       @unique @db.UnsignedBigInt
+  name                 String        @db.VarChar(255)
+  slug                 String        @unique @db.VarChar(270)
+  sku                  String?       @unique @db.VarChar(100)
+  barcode              String?       @db.VarChar(64)
   /// Denormalized brand name (kept in sync with `brands.name`).
-  brand               String?       @db.VarChar(120)
-  description         String?       @db.Text
-  short_description   String?       @db.VarChar(500)
+  brand                String?       @db.VarChar(120)
+  description          String?       @db.Text
+  short_description    String?       @db.VarChar(500)
   /// Optional Bangla copy; the storefront falls back to the English field when empty. Slug is shared.
-  name_bn              String?      @db.VarChar(255)
-  short_description_bn String?      @db.VarChar(500)
+  name_bn              String?       @db.VarChar(255)
+  short_description_bn String?       @db.VarChar(500)
   /// Sanitized TipTap HTML, same rules as `description`.
-  description_bn       String?      @db.Text
-  type                ProductType   @default(simple)
-  price               Decimal       @db.Decimal(12, 2)
-  compare_at_price    Decimal?      @db.Decimal(12, 2)
-  cost_price          Decimal?      @db.Decimal(12, 2)
-  stock_qty           Int           @default(0)
-  low_stock_threshold Int?          @db.UnsignedInt
-  weight              Decimal?      @db.Decimal(10, 3)
-  weight_unit         WeightUnit    @default(kg)
+  description_bn       String?       @db.Text
+  type                 ProductType   @default(simple)
+  price                Decimal       @db.Decimal(12, 2)
+  compare_at_price     Decimal?      @db.Decimal(12, 2)
+  cost_price           Decimal?      @db.Decimal(12, 2)
+  stock_qty            Int           @default(0)
+  low_stock_threshold  Int?          @db.UnsignedInt
+  weight               Decimal?      @db.Decimal(10, 3)
+  weight_unit          WeightUnit    @default(kg)
   /// Per-product delivery charge (BDT). Null = site default, 0 = free shipping.
-  shipping_fee        Decimal?      @db.Decimal(12, 2)
-  status              ProductStatus @default(draft)
-  is_featured         Boolean       @default(false)
-  is_taxable          Boolean       @default(true)
-  meta_title          String?       @db.VarChar(160)
-  meta_description    String?       @db.VarChar(320)
-  published_at        DateTime?
-  created_at          DateTime      @default(now())
-  updated_at          DateTime      @updatedAt
-  deleted_at          DateTime?
+  shipping_fee         Decimal?      @db.Decimal(12, 2)
+  status               ProductStatus @default(draft)
+  is_featured          Boolean       @default(false)
+  is_taxable           Boolean       @default(true)
+  meta_title           String?       @db.VarChar(160)
+  meta_description     String?       @db.VarChar(320)
+  published_at         DateTime?
+  created_at           DateTime      @default(now())
+  updated_at           DateTime      @updatedAt
+  deleted_at           DateTime?
 
-  vendor         Vendor?          @relation(fields: [vendor_id], references: [id], onDelete: SetNull)
-  category       Category?        @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  brandRef       Brand?           @relation(fields: [brand_id], references: [id], onDelete: SetNull)
-  thumbnail      Media?           @relation("ProductThumbnail", fields: [thumbnail_id], references: [id], onDelete: SetNull)
-  options        ProductOption[]
-  variants       ProductVariant[]
-  cartItems      CartItem[]
-  wishlistItems  WishlistItem[]
-  orderItems     OrderItem[]
-  reviews        Review[]
-  productReviews ProductReview[]
-  storeChats     StoreChat[]
+  vendor            Vendor?            @relation(fields: [vendor_id], references: [id], onDelete: SetNull)
+  category          Category?          @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  brandRef          Brand?             @relation(fields: [brand_id], references: [id], onDelete: SetNull)
+  thumbnail         Media?             @relation("ProductThumbnail", fields: [thumbnail_id], references: [id], onDelete: SetNull)
+  options           ProductOption[]
+  variants          ProductVariant[]
+  cartItems         CartItem[]
+  wishlistItems     WishlistItem[]
+  orderItems        OrderItem[]
+  reviews           Review[]
+  productReviews    ProductReview[]
+  storeChats        StoreChat[]
+  storeChatMessages StoreChatMessage[] @relation("StoreChatMessageProduct")
 
   @@index([vendor_id])
   @@index([category_id])
@@ -800,12 +801,12 @@ model Order {
   created_at      DateTime      @default(now())
   updated_at      DateTime      @updatedAt
 
-  user         User?                    @relation(fields: [user_id], references: [id], onDelete: Restrict)
-  items        OrderItem[]
-  addresses    OrderAddress[]
-  payments     Payment[]
-  reviews      ProductReview[]
-  settlements  OrderVendorSettlement[]
+  user           User?                   @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  items          OrderItem[]
+  addresses      OrderAddress[]
+  payments       Payment[]
+  reviews        ProductReview[]
+  settlements    OrderVendorSettlement[]
   supportTickets SupportTicket[]
 
   @@index([user_id])
@@ -821,18 +822,18 @@ model Order {
 
 /// Per-store earnings snapshot at checkout (commission on product subtotal only).
 model OrderVendorSettlement {
-  id                  BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
-  order_id            BigInt   @db.UnsignedBigInt
+  id                 BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  order_id           BigInt   @db.UnsignedBigInt
   /// Null = Niyenin platform catalog lines (100% platform fee).
-  vendor_id           BigInt?  @db.UnsignedBigInt
-  shop_name           String?  @db.VarChar(200)
-  subtotal            Decimal  @db.Decimal(12, 2)
-  discount_share      Decimal  @default(0) @db.Decimal(12, 2)
+  vendor_id          BigInt?  @db.UnsignedBigInt
+  shop_name          String?  @db.VarChar(200)
+  subtotal           Decimal  @db.Decimal(12, 2)
+  discount_share     Decimal  @default(0) @db.Decimal(12, 2)
   /// Copied from the store at sale time (0 for platform lines).
-  commission_percent  Decimal  @default(0) @db.Decimal(5, 2)
-  platform_fee        Decimal  @db.Decimal(12, 2)
-  vendor_net          Decimal  @db.Decimal(12, 2)
-  created_at          DateTime @default(now())
+  commission_percent Decimal  @default(0) @db.Decimal(5, 2)
+  platform_fee       Decimal  @db.Decimal(12, 2)
+  vendor_net         Decimal  @db.Decimal(12, 2)
+  created_at         DateTime @default(now())
 
   order  Order   @relation(fields: [order_id], references: [id], onDelete: Cascade)
   vendor Vendor? @relation(fields: [vendor_id], references: [id], onDelete: SetNull)
@@ -1206,47 +1207,47 @@ model RecaptchaSettings {
 
 /// Seller KYC mode + optional paid provider (super_admin). Default = staff review.
 model KycSettings {
-  id              Int      @id @default(1)
-  mode            KycMode  @default(staff)
+  id            Int      @id @default(1)
+  mode          KycMode  @default(staff)
   /// e.g. porichoy — only used when mode = paid_api.
-  provider        String?  @db.VarChar(40)
-  api_key_enc     String?  @db.Text
-  api_base_url    String?  @db.VarChar(255)
-  is_enabled      Boolean  @default(false)
+  provider      String?  @db.VarChar(40)
+  api_key_enc   String?  @db.Text
+  api_base_url  String?  @db.VarChar(255)
+  is_enabled    Boolean  @default(false)
   /// Public partner fee/rent copy shown on /become-seller (JSON).
-  partner_terms   Json?
-  updated_by      BigInt?  @db.UnsignedBigInt
-  updated_at      DateTime @updatedAt
+  partner_terms Json?
+  updated_by    BigInt?  @db.UnsignedBigInt
+  updated_at    DateTime @updatedAt
 
   @@map("kyc_settings")
 }
 
 /// Customer application to become a partner seller.
 model SellerApplication {
-  id                    BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
-  user_id               BigInt                   @db.UnsignedBigInt
-  shop_name             String?                  @db.VarChar(200)
-  shop_name_bn          String?                  @db.VarChar(200)
-  description           String?                  @db.Text
-  contact_phone         String?                  @db.VarChar(30)
-  business_address      String?                  @db.VarChar(500)
-  status                SellerApplicationStatus  @default(draft)
-  rejection_reason      String?                  @db.VarChar(1000)
+  id                    BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id               BigInt                  @db.UnsignedBigInt
+  shop_name             String?                 @db.VarChar(200)
+  shop_name_bn          String?                 @db.VarChar(200)
+  description           String?                 @db.Text
+  contact_phone         String?                 @db.VarChar(30)
+  business_address      String?                 @db.VarChar(500)
+  status                SellerApplicationStatus @default(draft)
+  rejection_reason      String?                 @db.VarChar(1000)
   accepted_fee_terms_at DateTime?
   /// Snapshot of fee/rent terms shown when the applicant submitted.
   fee_snapshot          Json?
   /// Optional paid-KYC provider result (advisory).
   kyc_provider_result   Json?
-  vendor_id             BigInt?                  @unique @db.UnsignedBigInt
-  reviewed_by_id        BigInt?                  @db.UnsignedBigInt
+  vendor_id             BigInt?                 @unique @db.UnsignedBigInt
+  reviewed_by_id        BigInt?                 @db.UnsignedBigInt
   reviewed_at           DateTime?
-  created_at            DateTime                 @default(now())
-  updated_at            DateTime                 @updatedAt
+  created_at            DateTime                @default(now())
+  updated_at            DateTime                @updatedAt
 
-  user       User                        @relation("SellerApplicationApplicant", fields: [user_id], references: [id], onDelete: Cascade)
-  reviewer   User?                       @relation("SellerApplicationReviewer", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
-  vendor     Vendor?                     @relation(fields: [vendor_id], references: [id], onDelete: SetNull)
-  documents  SellerApplicationDocument[]
+  user      User                        @relation("SellerApplicationApplicant", fields: [user_id], references: [id], onDelete: Cascade)
+  reviewer  User?                       @relation("SellerApplicationReviewer", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
+  vendor    Vendor?                     @relation(fields: [vendor_id], references: [id], onDelete: SetNull)
+  documents SellerApplicationDocument[]
 
   @@index([user_id, status])
   @@index([status, created_at])
@@ -1555,22 +1556,22 @@ model SupportSettings {
 /// Direct customer ↔ store conversation (one per customer per store). Real-time over WebSocket
 /// with HTTP polling as the fallback; presence of the store team drives the “Online” badge.
 model StoreChat {
-  id                   BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  id                   BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
   /// Null = platform chat (no product picked) answered by moderators.
-  vendor_id            BigInt?  @db.UnsignedBigInt
-  customer_id          BigInt   @db.UnsignedBigInt
+  vendor_id            BigInt?   @db.UnsignedBigInt
+  customer_id          BigInt    @db.UnsignedBigInt
   /// Product the customer is asking about (the store that sells it answers).
-  product_id           BigInt?  @db.UnsignedBigInt
-  last_message_at      DateTime @default(now())
-  last_message_preview String?  @db.VarChar(160)
+  product_id           BigInt?   @db.UnsignedBigInt
+  last_message_at      DateTime  @default(now())
+  last_message_preview String?   @db.VarChar(160)
   /// Messages the customer has not read yet.
-  customer_unread      Int      @default(0)
+  customer_unread      Int       @default(0)
   /// Messages the store team has not read yet.
-  store_unread         Int      @default(0)
+  store_unread         Int       @default(0)
   /// The shopper "deleted" the chat: they no longer see it, or anything sent up to this moment.
   /// Newer messages bring it back (showing only what came after). The store and staff keep it all.
   customer_deleted_at  DateTime?
-  created_at           DateTime @default(now())
+  created_at           DateTime  @default(now())
 
   vendor   Vendor?            @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
   customer User               @relation("StoreChatCustomer", fields: [customer_id], references: [id], onDelete: Cascade)
@@ -1603,12 +1604,17 @@ model StoreChatMessage {
   sender_id  BigInt?  @db.UnsignedBigInt
   /// `customer` or `store`.
   side       String   @db.VarChar(8)
+  /// May be empty when the message is only a product card.
   body       String   @db.Text
+  /// Product this message shows as a card (details, photo, price, link).
+  product_id BigInt?  @db.UnsignedBigInt
   created_at DateTime @default(now())
 
-  chat   StoreChat @relation(fields: [chat_id], references: [id], onDelete: Cascade)
-  sender User?     @relation("StoreChatSender", fields: [sender_id], references: [id], onDelete: SetNull)
+  chat    StoreChat @relation(fields: [chat_id], references: [id], onDelete: Cascade)
+  sender  User?     @relation("StoreChatSender", fields: [sender_id], references: [id], onDelete: SetNull)
+  product Product?  @relation("StoreChatMessageProduct", fields: [product_id], references: [id], onDelete: SetNull)
 
   @@index([chat_id, id])
+  @@index([product_id])
   @@map("store_chat_messages")
 }
