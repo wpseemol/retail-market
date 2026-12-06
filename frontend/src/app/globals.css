@@ -120,7 +120,7 @@
  * Shop catalog view switches use [data-shop-card-anim] + view-transition pseudos.
  */
 @layer base {
-  *:not([data-vaul-drawer]):not([data-vaul-overlay]):not([data-shop-card-anim]):not([data-promo-progress]),
+  *:not([data-vaul-drawer]):not([data-vaul-overlay]):not([data-shop-card-anim]):not([data-promo-progress]):not([data-hero-progress]),
   *::before,
   *::after {
     animation: none !important;
@@ -196,6 +196,49 @@
     animation: none !important;
     transform: none;
   }
+}
+
+/* Hero main slider — autoplay progress on the active dot. Its end triggers the next slide,
+   so the fill and the timer can never drift apart; hover pauses both. */
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+[data-hero-progress] {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--color-brand-primary, #00b207);
+  transform-origin: left center;
+  animation: hero-progress var(--hero-autoplay, 5000ms) linear forwards !important;
+}
+
+[data-hero-progress].is-paused {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-hero-progress] {
+    animation: none !important;
+    transform: none;
+  }
+}
+
+/* Hero main slider cursor: the green triangle from the hero art. Filled over controls and
+   while dragging. Falls back to the normal arrow / pointer if the image does not load. */
+.hero-cursor {
+  cursor: url("/cursors/hero-cursor.svg") 3 3, default;
+}
+
+.hero-cursor a,
+.hero-cursor button,
+.hero-cursor:active {
+  cursor: url("/cursors/hero-cursor-active.svg") 3 3, pointer;
 }
 
 /* Shop grid/list view morph — professional stagger (exempt from animation:none). */

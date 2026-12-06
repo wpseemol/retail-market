@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import {
   useCallback,
   useEffect,
@@ -122,6 +123,7 @@ export default function HeroMainSlider({
   const dirRef = useRef<Dir>(1);
   const layers = useRef<(HTMLDivElement | null)[]>([]);
   const running = useRef<Animation[]>([]);
+  const partAnims = useRef<Animation[]>([]);
   const drag = useRef<number | null>(null);
   const suppressClick = useRef(false);
 
@@ -134,7 +136,9 @@ export default function HeroMainSlider({
       if (target === from) return;
       // Finish any animation still running before starting the next one.
       for (const a of running.current) a.cancel();
+      for (const a of partAnims.current) a.cancel();
       running.current = [];
+      partAnims.current = [];
       dirRef.current = dir ?? (target > from ? 1 : -1);
       shownRef.current = target;
       setLeaving(prefersReducedMotion() ? null : from);
@@ -160,6 +164,61 @@ export default function HeroMainSlider({
     const enterAnim = enterEl.animate(frames.enter, options);
     const leaveAnim = leaveEl.animate(frames.leave, options);
     running.current = [enterAnim, leaveAnim];
+
+    // Inside the new slide the copy, the product and the background each move on their own,
+    // starting once the slide itself is mostly in place.
+    const dir = dirRef.current;
+    const vertical = transition === "slide_vertical";
+    const lead =
+      transition === "fade" || transition === "zoom"
+        ? transitionMs * 0.5
+        : transitionMs * 0.2;
+    const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const shift = (px: number) =>
+      vertical ? `translate3d(0, ${dir * px}px, 0)` : `translate3d(${dir * px}px, 0, 0)`;
+    const parts: Animation[] = [];
+    enterEl
+      .querySelectorAll<HTMLElement>("[data-hero-part]")
+      .forEach((el, i) => {
+        parts.push(
+          el.animate(
+            [
+              { opacity: 0, transform: shift(36) },
+              { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            ],
+            { duration: 620, delay: lead + i * 90, easing: ease, fill: "backwards" },
+          ),
+        );
+      });
+    const productEl = enterEl.querySelector<HTMLElement>("[data-hero-product]");
+    if (productEl) {
+      parts.push(
+        productEl.animate(
+          [
+            { opacity: 0, transform: `${shift(96)} scale(0.9)` },
+            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+          ],
+          { duration: 820, delay: lead + 120, easing: ease, fill: "backwards" },
+        ),
+      );
+    }
+    const bgEl = enterEl.querySelector<HTMLElement>("[data-hero-bg]");
+    if (bgEl) {
+      parts.push(
+        bgEl.animate(
+          [{ transform: "scale(1.14)" }, { transform: "scale(1)" }],
+          { duration: transitionMs + 1100, easing: "ease-out", fill: "backwards" },
+        ),
+      );
+    }
+    partAnims.current = parts;
+    // Never leave copy hidden if animations stall in a throttled tab.
+    setTimeout(
+      () => {
+        for (const a of parts) a.cancel();
+      },
+      lead + transitionMs + 1600,
+    );
 
     let alive = true;
     const done = () => {
@@ -189,21 +248,31 @@ export default function HeroMainSlider({
   }, []);
 
   const paused = hovering || focused || tabHidden;
+
+  // Gentle idle float on the visible product only.
   useEffect(() => {
-    if (count < 2 || paused || prefersReducedMotion()) return;
-    const id = setInterval(
-      () => goTo(shownRef.current + 1, 1),
-      autoplayMs,
+    if (prefersReducedMotion()) return;
+    const el = layers.current[current]?.querySelector<HTMLElement>(
+      "[data-hero-float]",
     );
-    return () => clearInterval(id);
-  }, [count, paused, autoplayMs, tick, goTo]);
+    if (!el) return;
+    const anim = el.animate(
+      [
+        { transform: "translate3d(0, 0, 0)" },
+        { transform: "translate3d(0, -8px, 0)" },
+        { transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: 3600, iterations: Infinity, easing: "ease-in-out" },
+    );
+    return () => anim.cancel();
+  }, [current]);
 
   const multi = count > 1;
 
   return (
     <article
       className={`lg:col-span-8 relative flex flex-col overflow-hidden rounded-2xl bg-bg-surface border border-border-default min-h-90 sm:min-h-105 touch-pan-y select-none ${
-        multi ? "cursor-grab active:cursor-grabbing" : ""
+        multi ? "hero-cursor" : ""
       }`}
       aria-roledescription="carousel"
       aria-label="Featured promotions"
@@ -284,16 +353,18 @@ export default function HeroMainSlider({
               }`}
             >
               <div className="absolute inset-0 pointer-events-none opacity-50 dark:opacity-10 z-0">
+                <div data-hero-bg className="absolute inset-0">
                 <HeroBg
                   src={slide.bg_image}
                   sizes="(max-width: 1024px) 100vw, 66vw"
                   priority={i === 0}
                 />
+                </div>
               </div>
 
               <div className="relative z-10 flex w-full flex-col items-center justify-between md:flex-row">
                 <div className="flex max-w-85 flex-col items-start sm:max-w-95">
-                  <div className="relative mb-3 w-full">
+                  <div data-hero-part className="relative mb-3 w-full">
                     <span className="text-brand-primary text-[13px] sm:text-sm font-medium tracking-wide">
                       {slide.eyebrow}
                     </span>
@@ -309,17 +380,17 @@ export default function HeroMainSlider({
                   </div>
 
                   {/* Promo slide copy is h2. The homepage H1 lives on `/` for SEO / AI crawlers. */}
-                  <h2 className="text-text-primary text-2xl sm:text-3xl lg:text-8 font-extrabold leading-[1.15] tracking-tight uppercase mb-3">
+                  <h2 data-hero-part className="text-text-primary text-2xl sm:text-3xl lg:text-8 font-extrabold leading-[1.15] tracking-tight uppercase mb-3">
                     {slide.headline}
                   </h2>
 
                   {slide.subtext ? (
-                    <p className="text-text-secondary text-xs sm:text-sm font-normal mb-5 leading-relaxed">
+                    <p data-hero-part className="text-text-secondary text-xs sm:text-sm font-normal mb-5 leading-relaxed">
                       {slide.subtext}
                     </p>
                   ) : null}
 
-                  <div className="flex items-center gap-6 mb-7">
+                  <div data-hero-part className="flex items-center gap-6 mb-7">
                     {slide.discount_percent != null ? (
                       <div className="flex items-baseline text-brand-primary">
                         <span className="flex flex-col text-[11px] font-bold uppercase leading-none mr-1.5 self-center">
@@ -340,6 +411,7 @@ export default function HeroMainSlider({
                   </div>
 
                   <Link
+                    data-hero-part
                     href={slide.cta_href || "/shop"}
                     draggable={false}
                     className="inline-flex cursor-pointer items-center gap-3 bg-black dark:bg-white text-white dark:text-black hover:bg-brand-primary dark:hover:bg-brand-primary dark:hover:text-white text-xs sm:text-[13px] font-bold uppercase tracking-wider px-7 py-3.5 rounded-full transition-all duration-200 group shadow-sm"
@@ -355,13 +427,17 @@ export default function HeroMainSlider({
                 </div>
 
                 <div className="mt-8 flex w-full items-center justify-center md:mt-0 md:w-1/2">
-                  <div className="relative h-62.5 w-75 sm:h-77.5 sm:w-95 lg:h-87.5 lg:w-110">
-                    <HeroProduct
-                      src={slide.product_image}
-                      alt={slide.product_image_alt || slide.headline}
-                      sizes="(max-width: 640px) 300px, (max-width: 1024px) 380px, 440px"
-                      priority={i === 0}
-                    />
+                  <div data-hero-product>
+                    <div data-hero-float>
+                      <div className="relative h-62.5 w-75 sm:h-77.5 sm:w-95 lg:h-87.5 lg:w-110">
+                        <HeroProduct
+                          src={slide.product_image}
+                          alt={slide.product_image_alt || slide.headline}
+                          sizes="(max-width: 640px) 300px, (max-width: 1024px) 380px, 440px"
+                          priority={i === 0}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -388,12 +464,24 @@ export default function HeroMainSlider({
                 className="group cursor-pointer p-1.5"
               >
                 <span
-                  className={`block h-2 rounded-full transition-all duration-300 ${
+                  className={`relative block h-2 overflow-hidden rounded-full transition-all duration-300 ${
                     i === current
-                      ? "w-6 bg-brand-primary"
+                      ? "w-8 bg-border-default dark:bg-white/25"
                       : "w-2 bg-border-default group-hover:bg-text-secondary dark:bg-white/35 dark:group-hover:bg-white/60"
                   }`}
-                />
+                >
+                  {i === current ? (
+                    <span
+                      key={`progress-${tick}`}
+                      data-hero-progress
+                      className={paused ? "is-paused" : undefined}
+                      style={
+                        { "--hero-autoplay": `${autoplayMs}ms` } as React.CSSProperties
+                      }
+                      onAnimationEnd={() => goTo(shownRef.current + 1, 1)}
+                    />
+                  ) : null}
+                </span>
               </button>
             ))}
           </div>

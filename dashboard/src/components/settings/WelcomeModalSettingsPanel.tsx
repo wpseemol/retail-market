@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ApiError, apiFetch } from "@/lib/api";
+import { useStableCallback } from "@/hooks/use-stable-callback";
 import {
   DEFAULT_WELCOME_MODAL,
   welcomeModalFormSchema,
@@ -41,9 +42,11 @@ type BlockResponse = {
 
 export function WelcomeModalSettingsPanel({
   token,
-  onError,
-  onSuccess,
+  onError: onErrorProp,
+  onSuccess: onSuccessProp,
 }: Props) {
+  const onError = useStableCallback(onErrorProp);
+  const onSuccess = useStableCallback(onSuccessProp);
   const [loading, setLoading] = useState(true);
 
   const form = useForm<WelcomeModalFormValues>({

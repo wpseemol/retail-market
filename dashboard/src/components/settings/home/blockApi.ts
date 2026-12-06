@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
+import { useStableCallback } from "@/hooks/use-stable-callback";
 
 export type BlockResponse = {
   key: string;
@@ -36,11 +37,14 @@ export async function resetBlock(token: string, key: string) {
 export function useBlockFormLifecycle(
   token: string,
   key: string,
-  onError: (message: string) => void,
-  onSuccess: (message: string) => void,
+  onErrorProp: (message: string) => void,
+  onSuccessProp: (message: string) => void,
   resetForm: (content: Record<string, unknown>) => void,
 ) {
   const [loading, setLoading] = useState(true);
+  // Stable identities: parents pass new closures each render, which must not reload the form.
+  const onError = useStableCallback(onErrorProp);
+  const onSuccess = useStableCallback(onSuccessProp);
 
   useEffect(() => {
     let cancelled = false;

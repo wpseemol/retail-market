@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
+import { useStableCallback } from "@/hooks/use-stable-callback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,9 +36,11 @@ type BlocksResponse = {
 
 export function HomeBlocksSettingsPanel({
   token,
-  onError,
-  onSuccess,
+  onError: onErrorProp,
+  onSuccess: onSuccessProp,
 }: Props) {
+  const onError = useStableCallback(onErrorProp);
+  const onSuccess = useStableCallback(onSuccessProp);
   const [blocks, setBlocks] = useState<Record<string, unknown>>({});
   const [keys, setKeys] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);

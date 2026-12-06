@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Home content: Save stayed disabled / edits vanished; compact side promo images
+
+- **Bug:** `HomeContentPage` and `HomeSettingsPage` pass new `showError` / `showSuccess` closures every render. The editors listed them as effect dependencies, so any toast (a slider save, an image upload) re-ran the load effect, which refetched and `form.reset()` the side promo form. Unsaved edits were wiped and Save went back to disabled.
+- `src/hooks/use-stable-callback.ts` (new): `useStableCallback(fn)` returns a fixed-identity wrapper that calls the latest `fn`.
+- `components/settings/home/blockApi.ts` (`useBlockFormLifecycle`), `HeroBannerSettingsPanel.tsx`, `WelcomeModalSettingsPanel.tsx`, `HomeBlocksSettingsPanel.tsx`: wrap `onError` / `onSuccess` with it, so each editor loads once.
+- `components/settings/HeroBannerSettingsPanel.tsx`: the two huge side-promo image cards are now compact rows (96×80 thumbnail, label, size badge, Custom/Default tag, size/resize hint, Change/Replace button). Copy tightened.
 ### Hero slider: pick the animation
 - `src/components/settings/HeroSliderEditor.tsx`: new **Animation** select (Slide, Fade, Zoom, Slide up / down, each with a one-line description), **Animation speed (ms)** (300–1500) and the existing autoplay field, inside the shadcn Form. The hint explains that autoplay stops while the mouse is over the slider.
 - `src/lib/validators/homeBlocks.ts`: `HERO_SLIDER_TRANSITIONS`, `HERO_SLIDER_TRANSITION_OPTIONS`, `transition` / `transition_ms` in `heroSliderFormSchema`. Content saved before this change loads with `slide` / 700.

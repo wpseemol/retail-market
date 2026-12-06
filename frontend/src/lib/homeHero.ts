@@ -55,10 +55,31 @@ export const HERO_SLIDER_TRANSITIONS = [
 ] as const;
 export type HeroSliderTransition = (typeof HERO_SLIDER_TRANSITIONS)[number];
 
+/** How a slide's product image enters (4) and how its copy enters (3). Keep in sync with the API. */
+export const HERO_SLIDER_IMAGE_ANIMATIONS = ["slide", "zoom", "rise", "fade"] as const;
+export type HeroImageAnimation = (typeof HERO_SLIDER_IMAGE_ANIMATIONS)[number];
+export const HERO_SLIDER_TEXT_ANIMATIONS = ["slide", "rise", "fade"] as const;
+export type HeroTextAnimation = (typeof HERO_SLIDER_TEXT_ANIMATIONS)[number];
+export type HeroCursorHotspot = "top_left" | "center";
+
+/** Only plain path / URL characters may reach a CSS `url()`. Anything else falls back to the default. */
+export function safeCursorImage(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const v = value.trim();
+  if (!v || v.length > 500) return "";
+  return /^\/[A-Za-z0-9._~\-/%]+$/.test(v) || /^https?:\/\/[A-Za-z0-9._~\-/%:]+$/i.test(v)
+    ? v
+    : "";
+}
+
 export type HeroSliderContent = {
   autoplay_ms: number;
   transition?: HeroSliderTransition;
   transition_ms?: number;
+  image_animation?: HeroImageAnimation;
+  text_animation?: HeroTextAnimation;
+  cursor_image?: string;
+  cursor_hotspot?: HeroCursorHotspot;
   slides: HeroSlide[];
 };
 
@@ -77,6 +98,10 @@ export function resolveHeroSlides(
   autoplayMs: number;
   transition: HeroSliderTransition;
   transitionMs: number;
+  imageAnimation: HeroImageAnimation;
+  textAnimation: HeroTextAnimation;
+  cursorImage: string;
+  cursorHotspot: HeroCursorHotspot;
 } {
   const raw = slider as Partial<HeroSliderContent> | null | undefined;
   const slides = Array.isArray(raw?.slides)
@@ -102,11 +127,29 @@ export function resolveHeroSlides(
     typeof raw?.transition_ms === "number"
       ? Math.min(1500, Math.max(300, raw.transition_ms))
       : 700;
+  const imageAnimation: HeroImageAnimation =
+    HERO_SLIDER_IMAGE_ANIMATIONS.includes(raw?.image_animation as HeroImageAnimation)
+      ? (raw?.image_animation as HeroImageAnimation)
+      : "slide";
+  const textAnimation: HeroTextAnimation =
+    HERO_SLIDER_TEXT_ANIMATIONS.includes(raw?.text_animation as HeroTextAnimation)
+      ? (raw?.text_animation as HeroTextAnimation)
+      : "slide";
+  const cursorImage = safeCursorImage(raw?.cursor_image);
+  const cursorHotspot: HeroCursorHotspot =
+    raw?.cursor_hotspot === "center" ? "center" : "top_left";
+  const common = {
+    autoplayMs: autoplay,
+    transition,
+    transitionMs,
+    imageAnimation,
+    textAnimation,
+    cursorImage,
+    cursorHotspot,
+  };
   if (slides.length > 0) {
     return {
-      autoplayMs: autoplay,
-      transition,
-      transitionMs,
+      ...common,
       slides: slides.map((s) => ({
         ...s,
         bg_image: s.bg_image || FALLBACK_HERO_BG,
@@ -117,9 +160,7 @@ export function resolveHeroSlides(
 
   const main = hero.main;
   return {
-    autoplayMs: autoplay,
-    transition,
-    transitionMs,
+    ...common,
     slides: [
       {
         eyebrow: main.eyebrow,

@@ -28,6 +28,10 @@ async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | n
     autoplay_ms: number;
     transition: string;
     transition_ms: number;
+    image_animation: string;
+    text_animation: string;
+    cursor_image: string;
+    cursor_hotspot: string;
     slides: Array<Record<string, string>>;
   };
   const base = defaults.slides[0]!;
@@ -37,6 +41,10 @@ async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | n
       autoplay_ms: defaults.autoplay_ms,
       transition: defaults.transition,
       transition_ms: defaults.transition_ms,
+      image_animation: defaults.image_animation,
+      text_animation: defaults.text_animation,
+      cursor_image: defaults.cursor_image,
+      cursor_hotspot: defaults.cursor_hotspot,
       slides: [
         {
           eyebrow: main.eyebrow.replace(/[\s.]+$/, "") || base.eyebrow,

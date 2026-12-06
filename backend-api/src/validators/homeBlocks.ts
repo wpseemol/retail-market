@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { HERO_SLIDER_TRANSITIONS, HOME_BLOCK_KEYS } from "../lib/homeBlocks.js";
+import {
+  HERO_SLIDER_CURSOR_HOTSPOTS,
+  HERO_SLIDER_IMAGE_ANIMATIONS,
+  HERO_SLIDER_TEXT_ANIMATIONS,
+  HERO_SLIDER_TRANSITIONS,
+  HOME_BLOCK_KEYS,
+} from "../lib/homeBlocks.js";
 import { withSafeInput } from "./customerAuth.js";
 import { isForeignCurrency, TAKA_ONLY_MESSAGE } from "./homeHero.js";
 import { updateWelcomeModalSchema } from "./welcomeModal.js";
@@ -12,6 +18,18 @@ const safe = (min: number, max: number) =>
 const safeOpt = (max: number) => withSafeInput(z.string().trim().max(max));
 const percent = z.coerce.number().int().min(0).max(100);
 const path = safe(1, 500);
+
+/**
+ * Optional cursor icon path. Empty = built-in triangle. It ends up inside a CSS `url()`, so only
+ * plain path/URL characters are allowed (no quotes, parentheses, spaces or backslashes).
+ */
+const cursorImagePath = safeOpt(500).refine(
+  (v) =>
+    v === "" ||
+    /^\/[A-Za-z0-9._~\-/%]+$/.test(v) ||
+    /^https?:\/\/[A-Za-z0-9._~\-/%:]+$/i.test(v),
+  { message: "Cursor icon must be an uploaded image path" },
+);
 
 /** Storefront-relative path (`/shop/slug`). Rejects schemes and protocol-relative URLs. */
 const storefrontHref = safe(1, 300).superRefine((value, ctx) => {
@@ -88,6 +106,10 @@ export const homeBlockContentSchemas = {
     autoplay_ms: z.coerce.number().int().min(2000).max(20000),
     transition: z.enum(HERO_SLIDER_TRANSITIONS).default("slide"),
     transition_ms: z.coerce.number().int().min(300).max(1500).default(700),
+    image_animation: z.enum(HERO_SLIDER_IMAGE_ANIMATIONS).default("slide"),
+    text_animation: z.enum(HERO_SLIDER_TEXT_ANIMATIONS).default("slide"),
+    cursor_image: cursorImagePath.default(""),
+    cursor_hotspot: z.enum(HERO_SLIDER_CURSOR_HOTSPOTS).default("top_left"),
     slides: z
       .array(
         z.object({

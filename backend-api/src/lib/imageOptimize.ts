@@ -31,6 +31,8 @@ export const IMAGE_PRESETS = {
   ogImage: { width: 1200, height: 630, format: "webp" },
   heroMainBg: { width: 1600, height: 700, format: "webp" },
   heroMainProduct: { width: 880, height: 700, format: "webp" },
+  /** Mouse cursor icon for the hero slider. PNG keeps transparency in every browser. */
+  heroCursor: { width: 48, height: 48, format: "png" },
   heroSideBg: { width: 800, height: 700, format: "webp" },
   heroSideProduct: { width: 440, height: 480, format: "webp" },
   homeIcon: { width: 128, height: 128, format: "webp" },
@@ -61,6 +63,7 @@ export type ImagePresetKey = keyof typeof IMAGE_PRESETS;
 const HOME_BLOCK_PRESETS: Record<string, ImagePresetKey> = {
   "hero_slider.bg_image": "heroMainBg",
   "hero_slider.product_image": "heroMainProduct",
+  "hero_slider.cursor_image": "heroCursor",
   "welcome_modal.product_image": "homeModalProduct",
   "welcome_modal.bg_image": "homeModalBg",
   "featured.icon": "homeIcon",

@@ -5,6 +5,14 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: layered motion, autoplay progress dots, triangle cursor
+
+- `src/components/home/HeroMainSlider.tsx`: after the slide transition, each slide animates in layers like the promo slider: copy lines stagger in (`data-hero-part`), the product enters with a bigger parallax + scale (`data-hero-product`), the background settles with a slow zoom (`data-hero-bg`), and the visible product floats gently (`data-hero-float`). All Web Animations API, direction-aware, cancelled on the next change, with a timeout so copy is never left hidden in a throttled tab.
+- Autoplay is now driven by the active dot's fill: the dot grows into a pill that fills green over the autoplay time, and `animationend` goes to the next slide. Hover / keyboard focus / hidden tab pause the fill and the timer together and resume exactly where they stopped. The old `setInterval` is gone. Reduced motion: no autoplay, dot shown full.
+- `src/app/globals.css`: `hero-progress` keyframes + `[data-hero-progress]` (exempt from the site-wide `animation: none`); `.hero-cursor` custom cursor.
+- `public/cursors/hero-cursor.svg`, `hero-cursor-active.svg` (new): the green triangle from the hero art as the mouse cursor over the slider; filled version over buttons/links and while dragging. Falls back to the default arrow / pointer.
+- `src/components/home/PromoBannerSlider.tsx`: leaving hover now restarts the progress fill with the autoplay timer (they drifted before).
+
 ### Hero slider: remove empty strip at the bottom
 
 - `src/components/home/HeroMainSlider.tsx`: the card is now a flex column and the slide grid is `flex-1`, so the slide layers (and their background) fill the full card height. Before, the card stretched to match the side promo but the slide stayed shorter, leaving a dark empty band under the content.

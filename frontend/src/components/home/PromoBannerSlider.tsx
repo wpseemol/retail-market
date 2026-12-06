@@ -217,7 +217,11 @@ export default function PromoBannerSlider({
             <div className="container mx-auto">
                 <div
                     onMouseEnter={() => setIsPaused(true)}
-                    onMouseLeave={() => setIsPaused(false)}
+                    onMouseLeave={() => {
+                        setIsPaused(false);
+                        // Restart the fill together with the autoplay timer so they stay in sync.
+                        setProgressKey((k) => k + 1);
+                    }}
                     className="relative flex min-h-77.5 w-full items-center justify-between overflow-hidden rounded-2xl border border-border-default bg-bg-surface p-6 pr-10 shadow-xs sm:min-h-85 sm:p-10 sm:pr-12 lg:p-12 dark:bg-[#121417]"
                 >
                     {/*

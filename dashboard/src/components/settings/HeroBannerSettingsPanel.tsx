@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useStableCallback } from "@/hooks/use-stable-callback";
 import {
   checkImageDimensions,
   imageUploadHint,
@@ -123,6 +124,7 @@ const HERO_SLOT_PRESET: Record<HomeHeroImageSlot, ImagePresetKey> = {
   side_bg: "heroSideBg",
 };
 
+/** Compact row: small thumbnail, label + size hint, and one replace button. */
 function HeroImageSlot({
   slot,
   hero,
@@ -131,7 +133,6 @@ function HeroImageSlot({
   onPick,
   inputRef,
   onFile,
-  tall,
 }: {
   slot: HomeHeroImageSlot;
   hero: HomeHeroDto | null;
@@ -140,17 +141,16 @@ function HeroImageSlot({
   onPick: () => void;
   inputRef: (el: HTMLInputElement | null) => void;
   onFile: (file: File | null) => void;
-  tall?: boolean;
 }) {
   const { src, isCustom } = displayImage(hero, slot);
   const label = SLOT_LABEL[slot];
+  const isBg = slot.endsWith("_bg");
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-background">
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-background p-3">
       <div
         className={cn(
-          "relative flex items-center justify-center overflow-hidden bg-muted/40",
-          tall ? "aspect-16/10" : "aspect-square",
+          "relative h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/40",
         )}
       >
         <img
@@ -159,69 +159,58 @@ function HeroImageSlot({
           alt={`${label} — currently on storefront`}
           className={cn(
             "size-full animate-in fade-in duration-300",
-            slot.endsWith("_bg") ? "object-cover opacity-80" : "object-contain p-3",
+            isBg ? "object-cover opacity-80" : "object-contain p-1.5",
           )}
         />
-        <span
-          className={cn(
-            "absolute left-2 top-2 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide shadow-sm",
-            isCustom
-              ? "bg-brand-primary text-white"
-              : "bg-background/90 text-muted-foreground ring-1 ring-border",
-          )}
-        >
-          {isCustom ? "Custom" : "Default · in use"}
-        </span>
         {uploading ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/70 text-sm font-medium">
+          <div className="absolute inset-0 flex items-center justify-center bg-background/70 text-[11px] font-medium">
             Uploading…
           </div>
         ) : null}
       </div>
-      <div className="space-y-2 border-t border-border p-3">
-        <div>
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold tracking-tight">
-            {label}
-            <ImageSizeBadge preset={HERO_SLOT_PRESET[slot]} />
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            {isCustom
-              ? "Custom upload is live on the storefront. Replace anytime."
-              : "Showing the built-in image shoppers see now. Upload to replace it."}
-          </p>
-          <p className="mt-1 text-[11px] font-medium text-muted-foreground">
-            {imageUploadHint(HERO_SLOT_PRESET[slot], 1)}
-          </p>
-        </div>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          className="hidden"
-          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="w-full"
-          disabled={disabled || uploading}
-          onClick={onPick}
-        >
-          {uploading ? (
-            "Uploading…"
-          ) : (
-            <>
-              {isCustom ? (
-                <Upload className="size-3.5" />
-              ) : (
-                <ImagePlus className="size-3.5" />
-              )}
-              {isCustom ? "Change image" : "Replace default"}
-            </>
-          )}
-        </Button>
+
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold tracking-tight">
+          {label}
+          <ImageSizeBadge preset={HERO_SLOT_PRESET[slot]} />
+          <span
+            className={cn(
+              "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+              isCustom
+                ? "bg-brand-primary/15 text-brand-primary"
+                : "bg-muted text-muted-foreground",
+            )}
+          >
+            {isCustom ? "Custom" : "Default"}
+          </span>
+        </p>
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          {imageUploadHint(HERO_SLOT_PRESET[slot], 1)}
+        </p>
       </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="shrink-0"
+        disabled={disabled || uploading}
+        onClick={onPick}
+      >
+        {isCustom ? (
+          <Upload className="size-3.5" />
+        ) : (
+          <ImagePlus className="size-3.5" />
+        )}
+        {uploading ? "Uploading…" : isCustom ? "Change" : "Replace"}
+      </Button>
     </div>
   );
 }
@@ -307,9 +296,11 @@ function LiveHeroPreview({
 
 export function HeroBannerSettingsPanel({
   token,
-  onError,
-  onSuccess,
+  onError: onErrorProp,
+  onSuccess: onSuccessProp,
 }: Props) {
+  const onError = useStableCallback(onErrorProp);
+  const onSuccess = useStableCallback(onSuccessProp);
   const [hero, setHero] = useState<HomeHeroDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadingSlot, setUploadingSlot] = useState<HomeHeroImageSlot | null>(
@@ -464,12 +455,12 @@ export function HeroBannerSettingsPanel({
             <div>
               <h3 className="text-sm font-semibold">Side promo</h3>
               <p className="text-xs text-muted-foreground">
-                Narrow right card. Images below are what the storefront shows
-                today — replace defaults when you are ready.
+                Narrow right card. Thumbnails show what the storefront uses now;
+                uploads go live immediately.
               </p>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-3">
               <HeroImageSlot
                 slot="side_product"
                 hero={hero}
@@ -491,7 +482,6 @@ export function HeroBannerSettingsPanel({
                   fileRefs.current.side_bg = el;
                 }}
                 onFile={(f) => void onImageFile("side_bg", f)}
-                tall
               />
             </div>
 

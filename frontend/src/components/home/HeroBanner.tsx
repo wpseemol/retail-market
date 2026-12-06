@@ -19,10 +19,7 @@ export default async function HeroBanner({
   slider?: unknown;
 } = {}) {
   const hero = data ?? (await getHeroBanner());
-  const { slides, autoplayMs, transition, transitionMs } = resolveHeroSlides(
-    slider,
-    hero,
-  );
+  const { slides, ...sliderConfig } = resolveHeroSlides(slider, hero);
   const sideBg = hero.side.bg_image?.path ?? "/images/hero_bg_06 1.png";
   const sideProduct =
     hero.side.product_image?.path ?? "/images/img_57 1.png";
@@ -37,9 +34,7 @@ export default async function HeroBanner({
       <div className="container mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <HeroMainSlider
           slides={slides}
-          autoplayMs={autoplayMs}
-          transition={transition}
-          transitionMs={transitionMs}
+          {...sliderConfig}
         />
 
         <aside className="lg:col-span-4 relative overflow-hidden rounded-2xl bg-bg-surface border border-border-default flex flex-col justify-between p-6 sm:p-8 min-h-90 sm:min-h-105">

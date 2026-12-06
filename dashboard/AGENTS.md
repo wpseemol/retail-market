@@ -88,6 +88,7 @@ dashboard/
   - Never add an image field without a preset.
 - **Uploads:** pre-check type and size in the UI; helper text always says the image is resized on the server (e.g. `JPEG, PNG, WebP, or GIF · max 1 MB · always resized on the server`). Show the ratio hint from `imagePresets.ts`.
 - **Feedback toasts:** `<Toaster />` (`src/components/ui/sonner.tsx`, brand-themed) is mounted in `main.tsx`.
+  - Editors that load data in an effect must wrap page-provided `onError` / `onSuccess` with `useStableCallback` (`src/hooks/use-stable-callback.ts`) — never list them as effect deps, or every toast reloads the form and wipes edits.
   - Pages that keep `success` / `error` state call `useToastMessages(success, error)` from `src/hooks/use-toast-messages.ts`. Reset both to `null` before each request.
   - List pages use `toastNotice({ tone, text })`, or call `toast.success()` / `toast.error()` from `sonner` directly.
   - Never use `alert`.
