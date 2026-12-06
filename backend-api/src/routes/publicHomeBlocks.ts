@@ -26,10 +26,12 @@ function isHomeBlockKey(key: string): key is HomeBlockKey {
 async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | null> {
   const defaults = DEFAULT_HOME_BLOCKS.hero_slider as {
     autoplay_ms: number;
-    transition: string;
-    transition_ms: number;
     image_animation: string;
+    image_animation_ms: number;
     text_animation: string;
+    text_animation_ms: number;
+    cursor_style: string;
+    cursor_size: string;
     cursor_image: string;
     cursor_hotspot: string;
     slides: Array<Record<string, string>>;
@@ -39,10 +41,12 @@ async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | n
     const { main } = toPublicHomeHero(await ensureHomeHeroBanner());
     return {
       autoplay_ms: defaults.autoplay_ms,
-      transition: defaults.transition,
-      transition_ms: defaults.transition_ms,
       image_animation: defaults.image_animation,
+      image_animation_ms: defaults.image_animation_ms,
       text_animation: defaults.text_animation,
+      text_animation_ms: defaults.text_animation_ms,
+      cursor_style: defaults.cursor_style,
+      cursor_size: defaults.cursor_size,
       cursor_image: defaults.cursor_image,
       cursor_hotspot: defaults.cursor_hotspot,
       slides: [

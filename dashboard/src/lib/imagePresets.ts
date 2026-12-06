@@ -28,6 +28,8 @@ export const IMAGE_PRESETS = {
   ogImage: { width: 1200, height: 630, ratio: "1.91:1" },
   heroMainBg: { width: 1600, height: 700, ratio: "16:7" },
   heroMainProduct: { width: 880, height: 700, ratio: "5:4", transparent: true },
+  /** Hero slider mouse cursor icon. */
+  heroCursor: { width: 48, height: 48, ratio: "1:1", format: "PNG", transparent: true },
   heroSideBg: { width: 800, height: 700, ratio: "8:7" },
   heroSideProduct: { width: 440, height: 480, ratio: "11:12", transparent: true },
   homeIcon: { width: 128, height: 128, ratio: "1:1", transparent: true },
@@ -81,6 +83,7 @@ export type ImagePresetKey = keyof typeof IMAGE_PRESETS;
 const HOME_BLOCK_PRESETS: Record<string, ImagePresetKey> = {
   "hero_slider.bg_image": "heroMainBg",
   "hero_slider.product_image": "heroMainProduct",
+  "hero_slider.cursor_image": "heroCursor",
   "welcome_modal.product_image": "homeModalProduct",
   "welcome_modal.bg_image": "homeModalBg",
   "featured.icon": "homeIcon",

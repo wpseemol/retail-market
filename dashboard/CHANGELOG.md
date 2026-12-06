@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: image + text animation pickers and cursor icon upload
+
+- `src/lib/validators/homeBlocks.ts`: `HERO_SLIDER_IMAGE_ANIMATIONS` / `_TEXT_ANIMATIONS` / `_CURSOR_HOTSPOTS` with option lists, and `image_animation`, `text_animation`, `cursor_image`, `cursor_hotspot` in `heroSliderFormSchema`.
+- `src/components/settings/HeroSliderEditor.tsx`: new "Slide motion" card (Image animation ×4, Text animation ×3) and "Mouse cursor" card (upload via `HomeImageField`, click-point select, "Use the default triangle" with a confirm). Older content loads with defaults.
+- `src/lib/imagePresets.ts`: `heroCursor` (48 × 48, PNG) for `hero_slider.cursor_image`, mirroring the API.
+
 ### Home content: Save stayed disabled / edits vanished; compact side promo images
 
 - **Bug:** `HomeContentPage` and `HomeSettingsPage` pass new `showError` / `showSuccess` closures every render. The editors listed them as effect dependencies, so any toast (a slider save, an image upload) re-ran the load effect, which refetched and `form.reset()` the side promo form. Unsaved edits were wiped and Save went back to disabled.

@@ -21,14 +21,15 @@ export const HOME_BLOCK_KEYS = [
 
 export type HomeBlockKey = (typeof HOME_BLOCK_KEYS)[number];
 
-/** Hero slider animations the storefront can play. Keep in sync with dashboard + frontend. */
-export const HERO_SLIDER_TRANSITIONS = ["slide", "fade", "zoom", "slide_vertical"] as const;
 /** How the product image of a slide enters (4 styles). */
 export const HERO_SLIDER_IMAGE_ANIMATIONS = ["slide", "zoom", "rise", "fade"] as const;
 /** How the copy (eyebrow, headline, price, button) of a slide enters (3 styles). */
 export const HERO_SLIDER_TEXT_ANIMATIONS = ["slide", "rise", "fade"] as const;
 /** Which point of a custom cursor icon is the click point. */
 export const HERO_SLIDER_CURSOR_HOTSPOTS = ["top_left", "center"] as const;
+/** Built-in SVG cursors (`frontend/public/cursors/{style}-{size}.svg`) or the uploaded `cursor_image`. */
+export const HERO_SLIDER_CURSOR_STYLES = ["triangle", "arrow", "ring", "diamond", "custom"] as const;
+export const HERO_SLIDER_CURSOR_SIZES = ["small", "medium", "big"] as const;
 
 const LEGACY_PROMO_IMAGE = "/images/PromoBannerSlider_Product_1.png";
 
@@ -102,10 +103,12 @@ export const DEFAULT_HOME_BLOCKS: Record<
 > = {
   hero_slider: {
     autoplay_ms: 5000,
-    transition: "slide",
-    transition_ms: 700,
     image_animation: "slide",
+    image_animation_ms: 820,
     text_animation: "slide",
+    text_animation_ms: 620,
+    cursor_style: "triangle",
+    cursor_size: "medium",
     cursor_image: "",
     cursor_hotspot: "top_left",
     slides: [

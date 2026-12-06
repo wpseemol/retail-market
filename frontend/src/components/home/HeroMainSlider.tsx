@@ -12,7 +12,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HeroBg, HeroProduct } from "@/components/home/HeroMedia";
-import type { HeroSlide, HeroSliderTransition } from "@/lib/homeHero";
+import type {
+  HeroCursorHotspot,
+  HeroImageAnimation,
+  HeroSlide,
+  HeroSliderTransition,
+  HeroTextAnimation,
+} from "@/lib/homeHero";
 
 const SWIPE_PX = 48;
 
@@ -91,6 +97,52 @@ function transitionFrames(
   }
 }
 
+const CONTENT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+/** Entrance of one line of copy. `shift` moves along the slide direction. */
+function textFrames(kind: HeroTextAnimation, shift: (px: number) => string): Keyframe[] {
+  switch (kind) {
+    case "rise":
+      return [
+        { opacity: 0, transform: "translate3d(0, 28px, 0)" },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ];
+    case "fade":
+      return [{ opacity: 0 }, { opacity: 1 }];
+    default:
+      return [
+        { opacity: 0, transform: shift(36) },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ];
+  }
+}
+
+/** Entrance of the product image. */
+function imageFrames(kind: HeroImageAnimation, shift: (px: number) => string): Keyframe[] {
+  switch (kind) {
+    case "zoom":
+      return [
+        { opacity: 0, transform: "scale(0.78)" },
+        { opacity: 1, transform: "scale(1)" },
+      ];
+    case "rise":
+      return [
+        { opacity: 0, transform: "translate3d(0, 64px, 0) scale(0.96)" },
+        { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+      ];
+    case "fade":
+      return [
+        { opacity: 0, transform: "scale(1.06)" },
+        { opacity: 1, transform: "scale(1)" },
+      ];
+    default:
+      return [
+        { opacity: 0, transform: `${shift(96)} scale(0.9)` },
+        { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+      ];
+  }
+}
+
 /**
  * Main hero card as a standard multi-slide carousel.
  * - Animation (slide, fade, zoom, vertical) and speed come from the dashboard.
@@ -104,11 +156,20 @@ export default function HeroMainSlider({
   autoplayMs,
   transition = "slide",
   transitionMs = 700,
+  imageAnimation = "slide",
+  textAnimation = "slide",
+  cursorImage = "",
+  cursorHotspot = "top_left",
 }: {
   slides: HeroSlide[];
   autoplayMs: number;
   transition?: HeroSliderTransition;
   transitionMs?: number;
+  imageAnimation?: HeroImageAnimation;
+  textAnimation?: HeroTextAnimation;
+  /** Uploaded cursor icon path; empty = built-in triangle. */
+  cursorImage?: string;
+  cursorHotspot?: HeroCursorHotspot;
 }) {
   const count = slides.length;
   const [shown, setShown] = useState(0);
@@ -173,7 +234,6 @@ export default function HeroMainSlider({
       transition === "fade" || transition === "zoom"
         ? transitionMs * 0.5
         : transitionMs * 0.2;
-    const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
     const shift = (px: number) =>
       vertical ? `translate3d(0, ${dir * px}px, 0)` : `translate3d(${dir * px}px, 0, 0)`;
     const parts: Animation[] = [];
@@ -181,25 +241,23 @@ export default function HeroMainSlider({
       .querySelectorAll<HTMLElement>("[data-hero-part]")
       .forEach((el, i) => {
         parts.push(
-          el.animate(
-            [
-              { opacity: 0, transform: shift(36) },
-              { opacity: 1, transform: "translate3d(0, 0, 0)" },
-            ],
-            { duration: 620, delay: lead + i * 90, easing: ease, fill: "backwards" },
-          ),
+          el.animate(textFrames(textAnimation, shift), {
+            duration: 620,
+            delay: lead + i * 90,
+            easing: CONTENT_EASE,
+            fill: "backwards",
+          }),
         );
       });
     const productEl = enterEl.querySelector<HTMLElement>("[data-hero-product]");
     if (productEl) {
       parts.push(
-        productEl.animate(
-          [
-            { opacity: 0, transform: `${shift(96)} scale(0.9)` },
-            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
-          ],
-          { duration: 820, delay: lead + 120, easing: ease, fill: "backwards" },
-        ),
+        productEl.animate(imageFrames(imageAnimation, shift), {
+          duration: 820,
+          delay: lead + 120,
+          easing: CONTENT_EASE,
+          fill: "backwards",
+        }),
       );
     }
     const bgEl = enterEl.querySelector<HTMLElement>("[data-hero-bg]");
@@ -224,9 +282,8 @@ export default function HeroMainSlider({
     const done = () => {
       if (!alive) return;
       alive = false;
-      enterAnim.cancel();
-      leaveAnim.cancel();
-      running.current = [];
+      // Keep the finished animations applied; they are released in the layout effect below,
+      // in the same commit that hides the old slide, so it can never flash back for a frame.
       setLeaving(null);
     };
     Promise.all([enterAnim.finished, leaveAnim.finished])
@@ -238,7 +295,14 @@ export default function HeroMainSlider({
       alive = false;
       clearTimeout(fallback);
     };
-  }, [shown, leaving, transition, transitionMs]);
+  }, [shown, leaving, transition, transitionMs, textAnimation, imageAnimation]);
+
+  // The old slide is now hidden by React; release the finished slide animations.
+  useLayoutEffect(() => {
+    if (leaving !== null) return;
+    for (const a of running.current) a.cancel();
+    running.current = [];
+  }, [leaving]);
 
   useEffect(() => {
     const onVisibility = () =>
@@ -249,31 +313,60 @@ export default function HeroMainSlider({
 
   const paused = hovering || focused || tabHidden;
 
-  // Gentle idle float on the visible product only.
+  // Gentle idle float on the visible product. The old slide's float keeps running until it is
+  // hidden, so its product never jumps while it slides out.
+  const floats = useRef<Map<number, Animation>>(new Map());
   useEffect(() => {
     if (prefersReducedMotion()) return;
-    const el = layers.current[current]?.querySelector<HTMLElement>(
-      "[data-hero-float]",
-    );
-    if (!el) return;
-    const anim = el.animate(
-      [
-        { transform: "translate3d(0, 0, 0)" },
-        { transform: "translate3d(0, -8px, 0)" },
-        { transform: "translate3d(0, 0, 0)" },
-      ],
-      { duration: 3600, iterations: Infinity, easing: "ease-in-out" },
-    );
-    return () => anim.cancel();
-  }, [current]);
+    const map = floats.current;
+    if (!map.has(current)) {
+      const el = layers.current[current]?.querySelector<HTMLElement>(
+        "[data-hero-float]",
+      );
+      if (el) {
+        map.set(
+          current,
+          el.animate(
+            [
+              { transform: "translate3d(0, 0, 0)" },
+              { transform: "translate3d(0, -8px, 0)" },
+              { transform: "translate3d(0, 0, 0)" },
+            ],
+            { duration: 3600, iterations: Infinity, easing: "ease-in-out" },
+          ),
+        );
+      }
+    }
+    for (const [i, anim] of map) {
+      if (i !== current && i !== leaving) {
+        anim.cancel();
+        map.delete(i);
+      }
+    }
+  }, [current, leaving]);
+  useEffect(() => {
+    const map = floats.current;
+    return () => {
+      for (const a of map.values()) a.cancel();
+      map.clear();
+    };
+  }, []);
 
   const multi = count > 1;
+  // A custom icon replaces the built-in triangle everywhere on the card.
+  const cursorStyle = cursorImage
+    ? ({
+        "--hero-cursor": `url("${cursorImage}") ${cursorHotspot === "center" ? "24 24" : "0 0"}, auto`,
+        "--hero-cursor-active": `url("${cursorImage}") ${cursorHotspot === "center" ? "24 24" : "0 0"}, pointer`,
+      } as React.CSSProperties)
+    : undefined;
 
   return (
     <article
       className={`lg:col-span-8 relative flex flex-col overflow-hidden rounded-2xl bg-bg-surface border border-border-default min-h-90 sm:min-h-105 touch-pan-y select-none ${
         multi ? "hero-cursor" : ""
       }`}
+      style={cursorStyle}
       aria-roledescription="carousel"
       aria-label="Featured promotions"
       onPointerEnter={(e) => {
@@ -358,6 +451,7 @@ export default function HeroMainSlider({
                   src={slide.bg_image}
                   sizes="(max-width: 1024px) 100vw, 66vw"
                   priority={i === 0}
+                  eager
                 />
                 </div>
               </div>
@@ -374,6 +468,7 @@ export default function HeroMainSlider({
                       width={16}
                       height={16}
                       draggable={false}
+                      loading="eager"
                       className="absolute right-0 -top-1"
                       aria-hidden="true"
                     />
@@ -435,6 +530,7 @@ export default function HeroMainSlider({
                           alt={slide.product_image_alt || slide.headline}
                           sizes="(max-width: 640px) 300px, (max-width: 1024px) 380px, 440px"
                           priority={i === 0}
+                          eager
                         />
                       </div>
                     </div>

@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: fix blinking on change, image/text animations and cursor from the dashboard
+
+- **Blink fix (`HeroMainSlider.tsx`):** the old slide's animations were cancelled before React hid it, so for a frame the old slide re-appeared over the new one. They are now released in a layout effect in the same commit that hides it. The old slide's idle float also keeps running until it is hidden (it used to snap back 8 px).
+- **Blink fix (images):** non-first slides were `loading="lazy"` while hidden, so their image only started loading when the slide appeared and popped in. `HeroBg` / `HeroProduct` take an `eager` prop (`HeroMedia.tsx`); every slide's images and the corner icon load up front.
+- **Animations:** `imageAnimation` (`slide` | `zoom` | `rise` | `fade`) and `textAnimation` (`slide` | `rise` | `fade`) come from the `hero_slider` block; `lib/homeHero.ts` validates them, falls back to `slide`, and `HeroBanner.tsx` passes them through.
+- **Cursor:** optional `cursor_image` from the dashboard (`safeCursorImage` allows only plain path/URL characters before it reaches CSS) with `cursor_hotspot`; set as `--hero-cursor` / `--hero-cursor-active` on the card. Without one, the built-in triangle is used (`globals.css`).
+
 ### Hero slider: layered motion, autoplay progress dots, triangle cursor
 
 - `src/components/home/HeroMainSlider.tsx`: after the slide transition, each slide animates in layers like the promo slider: copy lines stagger in (`data-hero-part`), the product enters with a bigger parallax + scale (`data-hero-product`), the background settles with a slow zoom (`data-hero-bg`), and the visible product floats gently (`data-hero-float`). All Web Animations API, direction-aware, cancelled on the next change, with a timeout so copy is never left hidden in a throttled tab.

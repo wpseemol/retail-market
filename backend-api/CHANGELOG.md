@@ -5,6 +5,14 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: image + text animations and cursor icon
+
+- `src/lib/homeBlocks.ts`: `HERO_SLIDER_IMAGE_ANIMATIONS` (4), `HERO_SLIDER_TEXT_ANIMATIONS` (3), `HERO_SLIDER_CURSOR_HOTSPOTS`; the default `hero_slider` gets `image_animation`, `text_animation`, `cursor_image` (empty), `cursor_hotspot`.
+- `src/validators/homeBlocks.ts`: Zod fields for all four (defaults keep older saved content valid). `cursor_image` is restricted to plain path/URL characters because it ends up in a CSS `url()`.
+- `src/lib/imageOptimize.ts`: new `heroCursor` preset (48 × 48, PNG) mapped to `hero_slider.cursor_image`, so uploads are shape/size-checked and resized.
+- `src/routes/publicHomeBlocks.ts`: first-run seed includes the new fields.
+- `API.md`: documented the fields and the cursor upload.
+
 ### Hero slider: choose the animation
 - `src/lib/homeBlocks.ts`: `HERO_SLIDER_TRANSITIONS` (`slide`, `fade`, `zoom`, `slide_vertical`); default block gets `transition: "slide"`, `transition_ms: 700`.
 - `src/validators/homeBlocks.ts`: `hero_slider` accepts `transition` (enum, default `slide`) and `transition_ms` (300–1500, default 700). Older saved content without them keeps working.

@@ -9,10 +9,13 @@ export function HeroBg({
   src,
   sizes,
   priority,
+  eager,
 }: {
   src: string;
   sizes: string;
   priority?: boolean;
+  /** Load now even when hidden (slider slides), so a slide never pops in after it appears. */
+  eager?: boolean;
 }) {
   if (isRemoteSrc(src)) {
     return (
@@ -22,7 +25,7 @@ export function HeroBg({
         src={src}
         alt=""
         aria-hidden="true"
-        loading={priority ? "eager" : "lazy"}
+        loading={priority || eager ? "eager" : "lazy"}
         className="absolute inset-0 size-full object-cover"
       />
     );
@@ -34,6 +37,7 @@ export function HeroBg({
       fill
       sizes={sizes}
       priority={priority}
+      loading={eager && !priority ? "eager" : undefined}
       className="object-cover"
       aria-hidden="true"
     />
@@ -46,11 +50,13 @@ export function HeroProduct({
   alt,
   sizes,
   priority,
+  eager,
 }: {
   src: string;
   alt: string;
   sizes: string;
   priority?: boolean;
+  eager?: boolean;
 }) {
   if (isRemoteSrc(src)) {
     return (
@@ -58,7 +64,7 @@ export function HeroProduct({
       <img
         src={src}
         alt={alt}
-        loading={priority ? "eager" : "lazy"}
+        loading={priority || eager ? "eager" : "lazy"}
         className="absolute inset-0 size-full object-contain"
       />
     );
@@ -70,6 +76,7 @@ export function HeroProduct({
       fill
       sizes={sizes}
       priority={priority}
+      loading={eager && !priority ? "eager" : undefined}
       className="object-contain"
     />
   );

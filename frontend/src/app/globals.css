@@ -232,13 +232,13 @@
 /* Hero main slider cursor: the green triangle from the hero art. Filled over controls and
    while dragging. Falls back to the normal arrow / pointer if the image does not load. */
 .hero-cursor {
-  cursor: url("/cursors/hero-cursor.svg") 3 3, default;
+  cursor: var(--hero-cursor, url("/cursors/triangle-medium.svg") 3 3, auto);
 }
 
 .hero-cursor a,
 .hero-cursor button,
 .hero-cursor:active {
-  cursor: url("/cursors/hero-cursor-active.svg") 3 3, pointer;
+  cursor: var(--hero-cursor-active, url("/cursors/triangle-medium-active.svg") 3 3, pointer);
 }
 
 /* Shop grid/list view morph — professional stagger (exempt from animation:none). */

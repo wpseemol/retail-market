@@ -157,10 +157,64 @@ export const HERO_SLIDER_TRANSITION_OPTIONS: ReadonlyArray<{
   { value: "slide_vertical", label: "Slide up / down", description: "Slides vertically." },
 ];
 
+/** Product image entrance (4 styles) and copy entrance (3 styles). Keep in sync with API + storefront. */
+export const HERO_SLIDER_IMAGE_ANIMATIONS = ["slide", "zoom", "rise", "fade"] as const;
+export type HeroImageAnimation = (typeof HERO_SLIDER_IMAGE_ANIMATIONS)[number];
+export const HERO_SLIDER_TEXT_ANIMATIONS = ["slide", "rise", "fade"] as const;
+export type HeroTextAnimation = (typeof HERO_SLIDER_TEXT_ANIMATIONS)[number];
+export const HERO_SLIDER_CURSOR_HOTSPOTS = ["top_left", "center"] as const;
+export type HeroCursorHotspot = (typeof HERO_SLIDER_CURSOR_HOTSPOTS)[number];
+
+export const HERO_SLIDER_IMAGE_ANIMATION_OPTIONS: ReadonlyArray<{
+  value: HeroImageAnimation;
+  label: string;
+  description: string;
+}> = [
+  { value: "slide", label: "Slide in", description: "Glides in from the side with a soft scale." },
+  { value: "zoom", label: "Zoom in", description: "Grows from smaller to full size while fading in." },
+  { value: "rise", label: "Rise up", description: "Floats up from below and settles." },
+  { value: "fade", label: "Fade", description: "Fades in with a tiny zoom-out." },
+];
+
+export const HERO_SLIDER_TEXT_ANIMATION_OPTIONS: ReadonlyArray<{
+  value: HeroTextAnimation;
+  label: string;
+  description: string;
+}> = [
+  { value: "slide", label: "Slide in", description: "Lines slide in from the side, one after another." },
+  { value: "rise", label: "Rise up", description: "Lines float up one after another." },
+  { value: "fade", label: "Fade", description: "Lines fade in one after another." },
+];
+
+export const HERO_SLIDER_CURSOR_HOTSPOT_OPTIONS: ReadonlyArray<{
+  value: HeroCursorHotspot;
+  label: string;
+}> = [
+  { value: "top_left", label: "Top-left tip (arrow-style icons)" },
+  { value: "center", label: "Center (round / crosshair icons)" },
+];
+
+/** Optional cursor icon path. Empty means the built-in triangle. Same rule as the API. */
+const cursorImage = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (v) =>
+      v === "" ||
+      /^\/[A-Za-z0-9._~\-/%]+$/.test(v) ||
+      /^https?:\/\/[A-Za-z0-9._~\-/%:]+$/i.test(v),
+    { message: "Cursor icon must be an uploaded image" },
+  );
+
 export const heroSliderFormSchema = z.object({
   autoplay_ms: z.number().int().min(2000).max(20000),
   transition: z.enum(HERO_SLIDER_TRANSITIONS),
   transition_ms: z.number().int().min(300).max(1500),
+  image_animation: z.enum(HERO_SLIDER_IMAGE_ANIMATIONS),
+  text_animation: z.enum(HERO_SLIDER_TEXT_ANIMATIONS),
+  cursor_image: cursorImage,
+  cursor_hotspot: z.enum(HERO_SLIDER_CURSOR_HOTSPOTS),
   slides: z.array(heroSlideSchema).min(1).max(8),
 });
 

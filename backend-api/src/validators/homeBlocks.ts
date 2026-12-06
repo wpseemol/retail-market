@@ -1,9 +1,10 @@
 import { z } from "zod";
 import {
   HERO_SLIDER_CURSOR_HOTSPOTS,
+  HERO_SLIDER_CURSOR_SIZES,
+  HERO_SLIDER_CURSOR_STYLES,
   HERO_SLIDER_IMAGE_ANIMATIONS,
   HERO_SLIDER_TEXT_ANIMATIONS,
-  HERO_SLIDER_TRANSITIONS,
   HOME_BLOCK_KEYS,
 } from "../lib/homeBlocks.js";
 import { withSafeInput } from "./customerAuth.js";
@@ -104,10 +105,12 @@ export const homeBlockContentSchemas = {
   }),
   hero_slider: z.object({
     autoplay_ms: z.coerce.number().int().min(2000).max(20000),
-    transition: z.enum(HERO_SLIDER_TRANSITIONS).default("slide"),
-    transition_ms: z.coerce.number().int().min(300).max(1500).default(700),
     image_animation: z.enum(HERO_SLIDER_IMAGE_ANIMATIONS).default("slide"),
+    image_animation_ms: z.coerce.number().int().min(300).max(2000).default(820),
     text_animation: z.enum(HERO_SLIDER_TEXT_ANIMATIONS).default("slide"),
+    text_animation_ms: z.coerce.number().int().min(300).max(2000).default(620),
+    cursor_style: z.enum(HERO_SLIDER_CURSOR_STYLES).default("triangle"),
+    cursor_size: z.enum(HERO_SLIDER_CURSOR_SIZES).default("medium"),
     cursor_image: cursorImagePath.default(""),
     cursor_hotspot: z.enum(HERO_SLIDER_CURSOR_HOTSPOTS).default("top_left"),
     slides: z
