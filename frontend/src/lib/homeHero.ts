@@ -66,7 +66,11 @@ export function resolveHeroSlides(
   const slides = Array.isArray(raw?.slides)
     ? raw.slides.filter(
         (s): s is HeroSlide =>
-          !!s && typeof s.headline === "string" && s.headline.trim().length > 0,
+          !!s &&
+          typeof s.headline === "string" &&
+          s.headline.trim().length > 0 &&
+          typeof s.product_image === "string" &&
+          s.product_image.length > 0,
       )
     : [];
   const autoplay =
