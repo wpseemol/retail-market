@@ -26,7 +26,7 @@ function isHomeBlockKey(key: string): key is HomeBlockKey {
 async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | null> {
   const defaults = DEFAULT_HOME_BLOCKS.hero_slider as {
     autoplay_ms: number;
-    slides: Array<Record<string, unknown>>;
+    slides: Array<Record<string, string>>;
   };
   const base = defaults.slides[0]!;
   try {

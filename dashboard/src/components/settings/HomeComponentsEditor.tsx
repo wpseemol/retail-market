@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -12,7 +12,6 @@ import {
   Layers,
   Sparkles,
 } from "lucide-react";
-import { ApiError, apiFetch } from "@/lib/api";
 import {
   HOME_COMPONENT_META,
   bestSellersFormSchema,
@@ -55,6 +54,7 @@ import {
 } from "@/components/settings/home/HomeEditorChrome";
 import { HomeImageField } from "@/components/settings/home/HomeImageField";
 import { PromoProductLinkField } from "@/components/settings/home/PromoProductLinkField";
+import { useBlockFormLifecycle } from "@/components/settings/home/blockApi";
 import { useConfirm } from "@/components/providers/ConfirmProvider";
 
 type Props = {
@@ -77,12 +77,6 @@ const EMPTY_PROMO_SLIDE: PromoSliderFormValues["slides"][number] = {
   image_alt: "Product",
 };
 
-type BlockResponse = {
-  key: string;
-  content: Record<string, unknown>;
-  message?: string;
-};
-
 const ICONS: Record<HomeEditableKey, typeof LayoutGrid> = {
   featured: Sparkles,
   deals_banner: Megaphone,
@@ -102,88 +96,6 @@ const SORT_OPTIONS = [
   { value: "price-desc", label: "Price ↓" },
   { value: "name-asc", label: "Name A–Z" },
 ] as const;
-
-async function loadBlock(token: string, key: string) {
-  return apiFetch<BlockResponse>(`/api/dashboard/home-blocks/${key}`, {
-    token,
-  });
-}
-
-async function saveBlock(
-  token: string,
-  key: string,
-  content: Record<string, unknown>,
-) {
-  return apiFetch<BlockResponse>(`/api/dashboard/home-blocks/${key}`, {
-    method: "PATCH",
-    token,
-    body: { content },
-  });
-}
-
-async function resetBlock(token: string, key: string) {
-  return apiFetch<BlockResponse>(`/api/dashboard/home-blocks/${key}/reset`, {
-    method: "POST",
-    token,
-  });
-}
-
-function useBlockFormLifecycle(
-  token: string,
-  key: HomeEditableKey,
-  onError: Props["onError"],
-  onSuccess: Props["onSuccess"],
-  resetForm: (content: Record<string, unknown>) => void,
-) {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      try {
-        const data = await loadBlock(token, key);
-        if (!cancelled) resetForm(data.content ?? {});
-      } catch (err) {
-        if (!cancelled) {
-          onError(
-            err instanceof ApiError ? err.message : `Failed to load ${key}`,
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [token, key, onError, resetForm]);
-
-  const persist = useCallback(
-    async (content: Record<string, unknown>) => {
-      try {
-        const data = await saveBlock(token, key, content);
-        resetForm(data.content ?? content);
-        onSuccess(data.message ?? "Section saved");
-      } catch (err) {
-        onError(err instanceof ApiError ? err.message : "Save failed");
-      }
-    },
-    [token, key, onError, onSuccess, resetForm],
-  );
-
-  const reset = useCallback(async () => {
-    try {
-      const data = await resetBlock(token, key);
-      resetForm(data.content ?? {});
-      onSuccess(data.message ?? "Reset to defaults");
-    } catch (err) {
-      onError(err instanceof ApiError ? err.message : "Reset failed");
-    }
-  }, [token, key, onError, onSuccess, resetForm]);
-
-  return { loading, persist, reset };
-}
 
 /* ── Featured ─────────────────────────────────────────────────────────── */
 

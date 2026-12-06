@@ -4,12 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ImagePlus, Upload } from "lucide-react";
 import { ApiError, apiFetch, apiUpload } from "@/lib/api";
 import {
-  heroToFormValues,
-  homeHeroFormSchema,
+  heroToSideFormValues,
+  homeHeroSideFormSchema,
   validateHomeHeroImageFile,
   type HomeHeroApiResponse,
   type HomeHeroDto,
-  type HomeHeroFormValues,
+  type HomeHeroSideFormValues,
   type HomeHeroImageSlot,
 } from "@/lib/validators/homeHero";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ import {
 } from "@/lib/imagePresets";
 import { ImageSizeBadge } from "@/components/dashboard/image-size-badge";
 import { WhereItShows } from "@/components/settings/home/HomeEditorChrome";
+import { HeroSliderEditor } from "@/components/settings/HeroSliderEditor";
 import { resolveHomeImagePreview } from "@/components/settings/home/HomeImageField";
 
 type Props = {
@@ -230,11 +231,9 @@ function LiveHeroPreview({
   values,
   hero,
 }: {
-  values: HomeHeroFormValues;
+  values: HomeHeroSideFormValues;
   hero: HomeHeroDto | null;
 }) {
-  const mainBg = displayImage(hero, "main_bg").src;
-  const mainProduct = displayImage(hero, "main_product").src;
   const sideBg = displayImage(hero, "side_bg").src;
   const sideProduct = displayImage(hero, "side_product").src;
 
@@ -250,47 +249,11 @@ function LiveHeroPreview({
         </div>
       </div>
       <div className="grid gap-3 p-3 lg:grid-cols-12">
-        <div className="relative flex min-h-44 flex-col justify-between overflow-hidden rounded-lg border border-border bg-background p-4 lg:col-span-8 sm:min-h-52 sm:flex-row sm:items-center sm:gap-4">
-          <img
-            src={mainBg}
-            alt=""
-            aria-hidden
-            className="absolute inset-0 size-full object-cover opacity-40"
-          />
-          <div className="relative z-10 max-w-70 space-y-1.5">
-            <p className="text-[11px] font-medium text-brand-primary">
-              {values.main_eyebrow || "Eyebrow"}
-            </p>
-            <p className="text-sm font-extrabold uppercase leading-snug tracking-tight sm:text-base">
-              {values.main_headline || "Headline"}
-            </p>
-            {values.main_subtext ? (
-              <p className="text-[11px] text-muted-foreground">
-                {values.main_subtext}
-              </p>
-            ) : null}
-            <div className="flex items-baseline gap-3 pt-1 text-brand-primary">
-              {values.main_discount_percent != null ? (
-                <span className="text-2xl font-black leading-none">
-                  {values.main_discount_percent}
-                  <span className="text-sm">%</span>
-                </span>
-              ) : null}
-              {values.main_price_label ? (
-                <span className="text-sm font-bold">{values.main_price_label}</span>
-              ) : null}
-            </div>
-            <span className="mt-2 inline-flex rounded-full bg-foreground px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-background">
-              {values.main_cta_label || "CTA"}
-            </span>
-          </div>
-          <div className="relative z-10 mx-auto mt-3 h-28 w-36 shrink-0 sm:mt-0 sm:h-36 sm:w-44">
-            <img
-              src={mainProduct}
-              alt="Main product"
-              className="size-full object-contain"
-            />
-          </div>
+        <div className="flex min-h-44 items-center justify-center rounded-lg border border-dashed border-border bg-background/60 p-4 text-center lg:col-span-8">
+          <p className="max-w-xs text-xs text-muted-foreground">
+            The large left banner is the <span className="font-medium text-foreground">hero slider</span>.
+            Edit its slides in the section above.
+          </p>
         </div>
 
         <div className="relative flex min-h-44 flex-col justify-between overflow-hidden rounded-lg border border-border bg-background p-4 lg:col-span-4">
@@ -360,16 +323,9 @@ export function HeroBannerSettingsPanel({
     side_bg: null,
   });
 
-  const form = useForm<HomeHeroFormValues>({
-    resolver: zodResolver(homeHeroFormSchema),
+  const form = useForm<HomeHeroSideFormValues>({
+    resolver: zodResolver(homeHeroSideFormSchema),
     defaultValues: {
-      main_eyebrow: "",
-      main_headline: "",
-      main_subtext: "",
-      main_discount_percent: null,
-      main_price_label: "",
-      main_cta_label: "SHOP NOW",
-      main_cta_href: "/shop",
       side_badge_label: "",
       side_offer_percent: null,
       side_offer_label: "",
@@ -393,7 +349,7 @@ export function HeroBannerSettingsPanel({
         );
         if (cancelled) return;
         setHero(data.hero);
-        form.reset(heroToFormValues(data.hero));
+        form.reset(heroToSideFormValues(data.hero));
       } catch (err) {
         if (!cancelled) {
           onError(
@@ -412,7 +368,7 @@ export function HeroBannerSettingsPanel({
     };
   }, [token, form, onError]);
 
-  async function onSubmit(values: HomeHeroFormValues) {
+  async function onSubmit(values: HomeHeroSideFormValues) {
     try {
       const data = await apiFetch<HomeHeroApiResponse>(
         "/api/dashboard/home-hero",
@@ -420,13 +376,6 @@ export function HeroBannerSettingsPanel({
           method: "PATCH",
           token,
           body: {
-            main_eyebrow: values.main_eyebrow,
-            main_headline: values.main_headline,
-            main_subtext: values.main_subtext || null,
-            main_discount_percent: values.main_discount_percent,
-            main_price_label: values.main_price_label || null,
-            main_cta_label: values.main_cta_label,
-            main_cta_href: values.main_cta_href,
             side_badge_label: values.side_badge_label || null,
             side_offer_percent: values.side_offer_percent,
             side_offer_label: values.side_offer_label || null,
@@ -438,7 +387,7 @@ export function HeroBannerSettingsPanel({
         },
       );
       setHero(data.hero);
-      form.reset(heroToFormValues(data.hero));
+      form.reset(heroToSideFormValues(data.hero));
       onSuccess(data.message ?? "Home hero saved");
     } catch (err) {
       onError(err instanceof ApiError ? err.message : "Save failed");
@@ -479,20 +428,31 @@ export function HeroBannerSettingsPanel({
 
   if (loading) {
     return (
-      <p className="text-sm text-muted-foreground">Loading hero banner…</p>
+      <div className="space-y-6">
+        <HeroSliderEditor token={token} onError={onError} onSuccess={onSuccess} />
+        <p className="text-sm text-muted-foreground">Loading side promo…</p>
+      </div>
     );
   }
 
-  const previewValues = (watched ?? form.getValues()) as HomeHeroFormValues;
+  const previewValues = (watched ?? form.getValues()) as HomeHeroSideFormValues;
 
   return (
     <div className="space-y-6">
-      <WhereItShows
-        type="Hero"
-        where="Top of the home page — large main banner + side promo"
-        description="Main: eyebrow, headline, discount, price, CTA, product & background. Side: badge, offer, headline, CTA, images."
-      />
-      <LiveHeroPreview values={previewValues} hero={hero} />
+      <div className="space-y-3">
+        <h3 className="text-sm font-semibold">Main banner slider</h3>
+        <HeroSliderEditor token={token} onError={onError} onSuccess={onSuccess} />
+      </div>
+
+      <div className="space-y-3 border-t border-border pt-6">
+        <h3 className="text-sm font-semibold">Side promo card</h3>
+        <WhereItShows
+          type="Hero"
+          where="Top of the home page — narrow card to the right of the slider"
+          description="Side: badge, offer, headline, CTA, images."
+        />
+        <LiveHeroPreview values={previewValues} hero={hero} />
+      </div>
 
       <Form {...form}>
         <form
@@ -500,146 +460,6 @@ export function HeroBannerSettingsPanel({
           className="space-y-6"
           noValidate
         >
-          {/* ── Main banner ─────────────────────────────────────────── */}
-          <section className="space-y-4 rounded-xl border border-border bg-background p-4 sm:p-5">
-            <div>
-              <h3 className="text-sm font-semibold">Main banner</h3>
-              <p className="text-xs text-muted-foreground">
-                Large left block on the home page. Edit copy, then replace the
-                images shoppers currently see.
-              </p>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <HeroImageSlot
-                slot="main_product"
-                hero={hero}
-                uploading={uploadingSlot === "main_product"}
-                disabled={!!uploadingSlot}
-                onPick={() => fileRefs.current.main_product?.click()}
-                inputRef={(el) => {
-                  fileRefs.current.main_product = el;
-                }}
-                onFile={(f) => void onImageFile("main_product", f)}
-              />
-              <HeroImageSlot
-                slot="main_bg"
-                hero={hero}
-                uploading={uploadingSlot === "main_bg"}
-                disabled={!!uploadingSlot}
-                onPick={() => fileRefs.current.main_bg?.click()}
-                inputRef={(el) => {
-                  fileRefs.current.main_bg = el;
-                }}
-                onFile={(f) => void onImageFile("main_bg", f)}
-                tall
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="main_eyebrow"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Eyebrow</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Widescreen 4k ......." {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="main_price_label"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Price label</FormLabel>
-                    <FormControl>
-                      <Input placeholder="৳18,099" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <FormField
-              control={form.control}
-              name="main_headline"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Headline</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="DIGITAL SLR CAMERA HIGH DEFINITION"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="main_subtext"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Subtext</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Sumptuous, filling, and temptingly"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <FormField
-                control={form.control}
-                name="main_discount_percent"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Discount %</FormLabel>
-                    <FormControl>
-                      <PercentField field={field} placeholder="70" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="main_cta_label"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>CTA label</FormLabel>
-                    <FormControl>
-                      <Input placeholder="SHOP NOW" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="main_cta_href"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>CTA link</FormLabel>
-                    <FormControl>
-                      <Input placeholder="/shop" {...field} />
-                    </FormControl>
-                    <FormDescription>Path or full URL.</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-          </section>
-
           {/* ── Side promo ──────────────────────────────────────────── */}
           <section className="space-y-4 rounded-xl border border-border bg-background p-4 sm:p-5">
             <div>
@@ -791,7 +611,7 @@ export function HeroBannerSettingsPanel({
                 size="lg"
                 disabled={form.formState.isSubmitting || !form.formState.isDirty}
               >
-                {form.formState.isSubmitting ? "Saving…" : "Save hero content"}
+                {form.formState.isSubmitting ? "Saving…" : "Save side promo"}
               </Button>
             </div>
           </div>

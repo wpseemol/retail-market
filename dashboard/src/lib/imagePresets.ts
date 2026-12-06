@@ -79,6 +79,8 @@ export const IMAGE_PRESETS = {
 export type ImagePresetKey = keyof typeof IMAGE_PRESETS;
 
 const HOME_BLOCK_PRESETS: Record<string, ImagePresetKey> = {
+  "hero_slider.bg_image": "heroMainBg",
+  "hero_slider.product_image": "heroMainProduct",
   "welcome_modal.product_image": "homeModalProduct",
   "welcome_modal.bg_image": "homeModalBg",
   "featured.icon": "homeIcon",

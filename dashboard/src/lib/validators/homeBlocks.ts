@@ -127,6 +127,26 @@ export const promoSliderFormSchema = z.object({
   slides: z.array(promoSlideSchema).min(1).max(8),
 });
 
+export const heroSlideSchema = z.object({
+  eyebrow: safe(1, 120, "Eyebrow"),
+  headline: safe(2, 200, "Headline"),
+  subtext: safeOpt(300),
+  discount_percent: z.number().int().min(0).max(100).nullable(),
+  price_label: safeOpt(40).refine((v) => !isForeignCurrency(v), {
+    message: TAKA_ONLY_MESSAGE,
+  }),
+  cta_label: safe(1, 40, "CTA label"),
+  cta_href: storefrontHref("Product / CTA link"),
+  bg_image: path,
+  product_image: path,
+  product_image_alt: safe(1, 120, "Image alt"),
+});
+
+export const heroSliderFormSchema = z.object({
+  autoplay_ms: z.number().int().min(2000).max(20000),
+  slides: z.array(heroSlideSchema).min(1).max(8),
+});
+
 export const bestSellersFormSchema = z.object({
   title: safe(1, 80, "Section title"),
   promo_badge: safe(1, 40, "Promo badge"),
@@ -205,6 +225,7 @@ export type DealsBannerFormValues = z.infer<typeof dealsBannerFormSchema>;
 export type LaptopRepairFormValues = z.infer<typeof laptopRepairFormSchema>;
 export type TopBrandsFormValues = z.infer<typeof topBrandsFormSchema>;
 export type PromoSliderFormValues = z.infer<typeof promoSliderFormSchema>;
+export type HeroSliderFormValues = z.infer<typeof heroSliderFormSchema>;
 export type BestSellersFormValues = z.infer<typeof bestSellersFormSchema>;
 export type LatestProductsFormValues = z.infer<typeof latestProductsFormSchema>;
 export type DealsOfDayFormValues = z.infer<typeof dealsOfDayFormSchema>;

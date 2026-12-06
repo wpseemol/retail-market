@@ -113,7 +113,9 @@ async function HomeSection({ sectionKey }: { sectionKey: string }) {
         />
       );
     case "hero":
-      return <HeroBanner data={home.hero} />;
+      return (
+        <HeroBanner data={home.hero} slider={home.blocks.hero_slider} />
+      );
     case "featured":
       return (
         <FeaturedSection

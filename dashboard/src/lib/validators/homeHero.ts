@@ -63,6 +63,19 @@ export const homeHeroFormSchema = z.object({
 
 export type HomeHeroFormValues = z.infer<typeof homeHeroFormSchema>;
 
+/** The main banner is now the hero slider (`hero_slider` block); this form edits the side card only. */
+export const homeHeroSideFormSchema = homeHeroFormSchema.pick({
+  side_badge_label: true,
+  side_offer_percent: true,
+  side_offer_label: true,
+  side_headline: true,
+  side_discount_percent: true,
+  side_cta_label: true,
+  side_cta_href: true,
+});
+
+export type HomeHeroSideFormValues = z.infer<typeof homeHeroSideFormSchema>;
+
 export type HomeHeroMedia = {
   path: string;
   alt_text?: string | null;
@@ -124,4 +137,16 @@ export function heroToFormValues(hero: HomeHeroDto): HomeHeroFormValues {
 
 export function validateHomeHeroImageFile(file: File | null | undefined) {
   return validateSafeImageFile(file, HOME_HERO_IMAGE_MAX_BYTES, "Hero image");
+}
+
+export function heroToSideFormValues(hero: HomeHeroDto): HomeHeroSideFormValues {
+  return {
+    side_badge_label: hero.side.badge_label ?? "",
+    side_offer_percent: hero.side.offer_percent,
+    side_offer_label: hero.side.offer_label ?? "",
+    side_headline: hero.side.headline,
+    side_discount_percent: hero.side.discount_percent,
+    side_cta_label: hero.side.cta_label,
+    side_cta_href: hero.side.cta_href,
+  };
 }

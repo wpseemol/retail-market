@@ -32,6 +32,69 @@ export type HomeHeroBanner = {
   updated_at?: string;
 };
 
+/** One slide of the main hero slider (`hero_slider` home block). */
+export type HeroSlide = {
+  eyebrow: string;
+  headline: string;
+  subtext?: string | null;
+  discount_percent: number | null;
+  price_label?: string | null;
+  cta_label: string;
+  cta_href: string;
+  bg_image: string;
+  product_image: string;
+  product_image_alt: string;
+};
+
+export type HeroSliderContent = {
+  autoplay_ms: number;
+  slides: HeroSlide[];
+};
+
+const FALLBACK_HERO_BG = "/images/hero_bg_06 1.png";
+const FALLBACK_HERO_PRODUCT = "/images/camera.png";
+
+/**
+ * Slides to show in the main hero. Uses the CMS `hero_slider` block when it has valid
+ * slides, otherwise falls back to the single legacy main banner (older API).
+ */
+export function resolveHeroSlides(
+  slider: unknown,
+  hero: HomeHeroBanner,
+): { slides: HeroSlide[]; autoplayMs: number } {
+  const raw = slider as Partial<HeroSliderContent> | null | undefined;
+  const slides = Array.isArray(raw?.slides)
+    ? raw.slides.filter(
+        (s): s is HeroSlide =>
+          !!s && typeof s.headline === "string" && s.headline.trim().length > 0,
+      )
+    : [];
+  const autoplay =
+    typeof raw?.autoplay_ms === "number" && raw.autoplay_ms >= 2000
+      ? raw.autoplay_ms
+      : 5000;
+  if (slides.length > 0) return { slides, autoplayMs: autoplay };
+
+  const main = hero.main;
+  return {
+    autoplayMs: autoplay,
+    slides: [
+      {
+        eyebrow: main.eyebrow,
+        headline: main.headline,
+        subtext: main.subtext,
+        discount_percent: main.discount_percent,
+        price_label: main.price_label,
+        cta_label: main.cta_label,
+        cta_href: main.cta_href,
+        bg_image: main.bg_image?.path ?? FALLBACK_HERO_BG,
+        product_image: main.product_image?.path ?? FALLBACK_HERO_PRODUCT,
+        product_image_alt: main.product_image?.alt_text ?? main.headline,
+      },
+    ],
+  };
+}
+
 /** Static fallbacks matching the original HeroBanner art. */
 export const DEFAULT_HOME_HERO: HomeHeroBanner = {
   main: {

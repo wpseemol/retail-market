@@ -1,89 +1,25 @@
-import Image from "next/image";
 import Link from "next/link";
-import { getHeroBanner, type HomeHeroBanner } from "@/lib/homeHero";
+import HeroMainSlider from "@/components/home/HeroMainSlider";
+import { HeroBg, HeroProduct } from "@/components/home/HeroMedia";
+import {
+  getHeroBanner,
+  resolveHeroSlides,
+  type HomeHeroBanner,
+} from "@/lib/homeHero";
 
-function isRemoteSrc(src: string) {
-  return /^https?:\/\//i.test(src) || src.startsWith("/uploads/");
-}
-
-function HeroBg({
-  src,
-  sizes,
-  priority,
-}: {
-  src: string;
-  sizes: string;
-  priority?: boolean;
-}) {
-  if (isRemoteSrc(src)) {
-    return (
-      // Remote upload URLs may not be in next.config remotePatterns.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 size-full object-cover"
-      />
-    );
-  }
-  return (
-    <Image
-      src={src}
-      alt=""
-      fill
-      sizes={sizes}
-      priority={priority}
-      className="object-cover"
-      aria-hidden="true"
-    />
-  );
-}
-
-function HeroProduct({
-  src,
-  alt,
-  sizes,
-  priority,
-}: {
-  src: string;
-  alt: string;
-  sizes: string;
-  priority?: boolean;
-}) {
-  if (isRemoteSrc(src)) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
-        alt={alt}
-        className="absolute inset-0 size-full object-contain"
-      />
-    );
-  }
-  return (
-    <Image
-      src={src}
-      alt={alt}
-      fill
-      sizes={sizes}
-      priority={priority}
-      className="object-contain"
-    />
-  );
-}
-
+/**
+ * Home hero: main slider (CMS `hero_slider` block) + side promo card.
+ * Without a valid slider block it shows the single legacy main banner.
+ */
 export default async function HeroBanner({
   data,
+  slider,
 }: {
   data?: HomeHeroBanner;
+  slider?: unknown;
 } = {}) {
   const hero = data ?? (await getHeroBanner());
-  const mainBg = hero.main.bg_image?.path ?? "/images/hero_bg_06 1.png";
-  const mainProduct =
-    hero.main.product_image?.path ?? "/images/camera.png";
-  const mainProductAlt =
-    hero.main.product_image?.alt_text ?? hero.main.headline;
+  const { slides, autoplayMs } = resolveHeroSlides(slider, hero);
   const sideBg = hero.side.bg_image?.path ?? "/images/hero_bg_06 1.png";
   const sideProduct =
     hero.side.product_image?.path ?? "/images/img_57 1.png";
@@ -96,86 +32,7 @@ export default async function HeroBanner({
       className="w-full py-6 bg-bg-base transition-colors duration-200"
     >
       <div className="container mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <article className="lg:col-span-8 relative overflow-hidden rounded-2xl bg-bg-surface border border-border-default flex flex-col md:flex-row items-center justify-between p-6 sm:p-12 lg:p-14 min-h-90 sm:min-h-105">
-          <div className="absolute inset-0 pointer-events-none opacity-50 dark:opacity-10 z-0">
-            <HeroBg
-              src={mainBg}
-              sizes="(max-width: 1024px) 100vw, 66vw"
-              priority
-            />
-          </div>
-
-          <div className="relative z-10 flex flex-col items-start max-w-85 sm:max-w-95">
-            <div className="relative w-full mb-3">
-              <span className="text-brand-primary text-[13px] sm:text-sm font-medium tracking-wide">
-                {hero.main.eyebrow}
-              </span>
-              <Image
-                src="/icons/hero_Polygon 1.svg"
-                alt=""
-                width={16}
-                height={16}
-                className="absolute right-0 -top-1"
-                aria-hidden="true"
-              />
-            </div>
-
-            {/* Promo slide copy is h2 — homepage H1 lives on `/` for SEO / AI crawlers. */}
-            <h2 className="text-text-primary text-2xl sm:text-3xl lg:text-8 font-extrabold leading-[1.15] tracking-tight uppercase mb-3">
-              {hero.main.headline}
-            </h2>
-
-            {hero.main.subtext ? (
-              <p className="text-text-secondary text-xs sm:text-sm font-normal mb-5 leading-relaxed">
-                {hero.main.subtext}
-              </p>
-            ) : null}
-
-            <div className="flex items-center gap-6 mb-7">
-              {hero.main.discount_percent != null ? (
-                <div className="flex items-baseline text-brand-primary">
-                  <span className="flex flex-col text-[11px] font-bold uppercase leading-none mr-1.5 self-center">
-                    <span>Up</span>
-                    <span>To</span>
-                  </span>
-                  <span className="text-4xl sm:text-5xl font-black leading-none">
-                    {hero.main.discount_percent}
-                  </span>
-                  <span className="text-lg font-bold ml-0.5">%</span>
-                </div>
-              ) : null}
-              {hero.main.price_label ? (
-                <span className="text-brand-primary text-xl sm:text-2xl font-bold">
-                  {hero.main.price_label}
-                </span>
-              ) : null}
-            </div>
-
-            <Link
-              href={hero.main.cta_href || "/shop"}
-              className="inline-flex items-center gap-3 bg-black dark:bg-white text-white dark:text-black hover:bg-brand-primary dark:hover:bg-brand-primary dark:hover:text-white text-xs sm:text-[13px] font-bold uppercase tracking-wider px-7 py-3.5 rounded-full transition-all duration-200 group shadow-sm"
-            >
-              <span>{hero.main.cta_label}</span>
-              <span
-                aria-hidden="true"
-                className="transition-transform group-hover:translate-x-1"
-              >
-                &rarr;
-              </span>
-            </Link>
-          </div>
-
-          <div className="relative z-10 mt-8 md:mt-0 w-full md:w-1/2 flex justify-center items-center">
-            <div className="relative w-75 h-62.5 sm:w-95 sm:h-77.5 lg:w-110 lg:h-87.5">
-              <HeroProduct
-                src={mainProduct}
-                alt={mainProductAlt}
-                sizes="(max-width: 640px) 300px, (max-width: 1024px) 380px, 440px"
-                priority
-              />
-            </div>
-          </div>
-        </article>
+        <HeroMainSlider slides={slides} autoplayMs={autoplayMs} />
 
         <aside className="lg:col-span-4 relative overflow-hidden rounded-2xl bg-bg-surface border border-border-default flex flex-col justify-between p-6 sm:p-8 min-h-90 sm:min-h-105">
           <div className="absolute inset-0 pointer-events-none opacity-40 dark:opacity-10 z-0">
