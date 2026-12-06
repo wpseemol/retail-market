@@ -1,9 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
-/** Keys that store CMS JSON (hero stays on home_hero_banners). */
+/**
+ * Keys that store CMS JSON. `hero_slider` holds the main hero slides; the side promo card
+ * still lives on `home_hero_banners`.
+ */
 export const HOME_BLOCK_KEYS = [
   "welcome_modal",
+  "hero_slider",
   "featured",
   "deals_banner",
   "product_groups",
@@ -87,6 +91,23 @@ export const DEFAULT_HOME_BLOCKS: Record<
   HomeBlockKey,
   Prisma.InputJsonValue
 > = {
+  hero_slider: {
+    autoplay_ms: 5000,
+    slides: [
+      {
+        eyebrow: "Widescreen 4k",
+        headline: "DIGITAL SLR CAMERA HIGH DEFINITION",
+        subtext: "Sumptuous, filling, and temptingly",
+        discount_percent: 70,
+        price_label: "৳18,099",
+        cta_label: "SHOP NOW",
+        cta_href: "/shop",
+        bg_image: "/images/hero_bg_06 1.png",
+        product_image: "/images/camera.png",
+        product_image_alt: "Digital SLR camera",
+      },
+    ],
+  },
   welcome_modal: {
     badge_label: "Limited Offer",
     eyebrow: "Don't Miss Out",

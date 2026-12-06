@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero price label and promo slide price must be in Taka
+- `src/lib/validators/homeBlocks.ts`: added `isForeignCurrency` / `TAKA_ONLY_MESSAGE`; promo slide `price` rejects `$ € £ ¥`, `USD`, `dollar`.
+- `src/lib/validators/homeHero.ts`: `main_price_label` uses the same check (shown by `FormMessage`).
+- `src/components/settings/HeroBannerSettingsPanel.tsx`: price label placeholder is now `৳18,099` (was `$ 180.99`).
+
 ### Settings → Shop: choose how prices are written
 - New **Price format** section in `src/pages/system/settings/storefront/ShopSettingsPage.tsx`: super admin picks one of four looks (`BDT 82,990`, `Tk 10,800`, `24,999৳`, `৳24,999`) for **product cards** and separately for the **single product page**, with live tiles (`src/components/settings/PriceFormatPicker.tsx`).
 - `src/lib/priceFormats.ts` (ids, `formatPriceAs`), `src/lib/validators/siteSettings.ts` (`shop_card_price_format`, `shop_page_price_format`), `settingsContext.ts` defaults. The Product card theme previews now show prices in the chosen card format.

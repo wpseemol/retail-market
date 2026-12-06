@@ -37,6 +37,10 @@ const promoCtaHref = storefrontHref.transform((value) => {
     return `/shop/${match[1]}`;
   }
 });
+const nullablePercent = z
+  .union([z.coerce.number().int().min(0).max(100), z.null()])
+  .optional()
+  .transform((v) => v ?? null);
 const sortEnum = z.enum([
   "newest",
   "default",
@@ -79,6 +83,28 @@ export const homeBlockContentSchemas = {
   product_groups: z.object({
     title: safe(1, 80),
     note: safeOpt(300).optional(),
+  }),
+  hero_slider: z.object({
+    autoplay_ms: z.coerce.number().int().min(2000).max(20000),
+    slides: z
+      .array(
+        z.object({
+          eyebrow: safe(1, 120),
+          headline: safe(2, 200),
+          subtext: safeOpt(300).optional(),
+          discount_percent: nullablePercent,
+          price_label: safeOpt(40)
+            .refine((v) => !isForeignCurrency(v), { message: TAKA_ONLY_MESSAGE })
+            .optional(),
+          cta_label: safe(1, 40),
+          cta_href: promoCtaHref,
+          bg_image: path,
+          product_image: path,
+          product_image_alt: safe(1, 120),
+        }),
+      )
+      .min(1)
+      .max(8),
   }),
   promo_slider: z.object({
     bg_image: path,

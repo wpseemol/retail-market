@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Taka-only price labels on the home hero and promo slider
+- `src/routes/publicHome.ts`: default hero `main_price_label` changed from `$ 180.99` to `৳18,099`.
+- `src/validators/homeHero.ts`: new `isForeignCurrency` / `TAKA_ONLY_MESSAGE`; `main_price_label` rejects `$ € £ ¥`, `USD`, `dollar` (400 with a field error).
+- `src/validators/homeBlocks.ts`: promo slider slide `price` uses the same Taka-only check.
+- `API.md`: documented the rule on `PATCH /api/dashboard/home-hero`.
+- Data: stored hero price label (was `$ 180.99`) updated to `৳18,099` through the dashboard endpoint.
+
 ### Settings → Shop: price format for product cards and the product page
 - `prisma/schema.prisma` + migration `20261206210000_shop_price_formats`: `site_settings.shop_card_price_format` and `shop_page_price_format` (`code` | `tk` | `symbol_after` | `symbol_before`, default `code`).
 - `src/validators/siteSettings.ts`, `src/routes/dashboardSiteSettings.ts` (read, save, history), `src/routes/publicSiteSettings.ts` (`shop.card_price_format` / `shop.page_price_format`, `normalizePriceFormat` falls back to `code`).

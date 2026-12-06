@@ -15,11 +15,42 @@ import {
   ensureHomeHeroBanner,
   toPublicHomeHero,
 } from "./publicHome.js";
+import type { Prisma } from "@prisma/client";
 
 export const publicHomeBlocksRouter = Router();
 
 function isHomeBlockKey(key: string): key is HomeBlockKey {
   return (HOME_BLOCK_KEYS as readonly string[]).includes(key);
+}
+
+async function heroSliderSeedFromLegacyHero(): Promise<Prisma.InputJsonValue | null> {
+  const defaults = DEFAULT_HOME_BLOCKS.hero_slider as {
+    autoplay_ms: number;
+    slides: Array<Record<string, unknown>>;
+  };
+  const base = defaults.slides[0]!;
+  try {
+    const { main } = toPublicHomeHero(await ensureHomeHeroBanner());
+    return {
+      autoplay_ms: defaults.autoplay_ms,
+      slides: [
+        {
+          eyebrow: main.eyebrow.replace(/[\s.]+$/, "") || base.eyebrow,
+          headline: main.headline,
+          subtext: main.subtext ?? "",
+          discount_percent: main.discount_percent,
+          price_label: main.price_label ?? "",
+          cta_label: main.cta_label,
+          cta_href: main.cta_href.startsWith("/") ? main.cta_href : "/shop",
+          bg_image: main.bg_image?.path ?? base.bg_image,
+          product_image: main.product_image?.path ?? base.product_image,
+          product_image_alt: main.product_image?.alt_text || main.headline,
+        },
+      ],
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function ensureHomeBlocks() {
@@ -28,10 +59,18 @@ export async function ensureHomeBlocks() {
   const missing = HOME_BLOCK_KEYS.filter((k) => !byKey.has(k));
 
   if (missing.length > 0) {
+    // First run of the hero slider: carry over whatever the single main hero banner showed,
+    // so existing copy, price and uploaded images become slide 1 instead of resetting.
+    const heroSeed = missing.includes("hero_slider")
+      ? await heroSliderSeedFromLegacyHero()
+      : null;
     await prisma.homeBlockContent.createMany({
       data: missing.map((key) => ({
         key,
-        content: DEFAULT_HOME_BLOCKS[key],
+        content:
+          key === "hero_slider" && heroSeed
+            ? heroSeed
+            : DEFAULT_HOME_BLOCKS[key],
       })),
     });
   }

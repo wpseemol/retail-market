@@ -5,6 +5,9 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Home hero price shows Taka
+- `src/lib/homeHero.ts`: fallback hero `price_label` changed from `$ 180.99` to `৳18,099` (Bangladesh store). The live value comes from the dashboard (Content → Home content → Hero banner).
+
 ### Remove "quality not configured" dev warnings on Deals images
 - `next.config.ts`: added `images.qualities: [75, 90, 92]`. The Deals of the Day blocks (`DealsLeftPromo.tsx`, `DealsCenterProduct.tsx`, `DealsRightProduct.tsx`) pass `quality={90}` / `quality={92}`, and Next.js warned on every page load because those values were not in the allowed list. Image quality is unchanged.
 

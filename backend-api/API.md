@@ -137,7 +137,7 @@ String fields are checked for SQL-like payloads, PHP tags/code, JavaScript (`eva
 | `/api/dashboard/orders` | `routes/dashboardOrders.ts` | Staff |
 | `/api/dashboard/reviews` | `routes/dashboardReviews.ts` | Staff (vendors: own store only) |
 | `/api/dashboard/site-settings` | `routes/dashboardSiteSettings.ts` | `super_admin` |
-| `/api/dashboard/home-hero` | `routes/dashboardHomeHero.ts` | `super_admin` |
+| `/api/dashboard/home-hero` | `routes/dashboardHomeHero.ts` | `super_admin`, `admin` |
 | `/api/dashboard/home-blocks` | `routes/dashboardHomeBlocks.ts` | `super_admin` · `admin` |
 | `/api/dashboard/shops` | `routes/dashboardVendors.ts` | `super_admin`, `admin` (read + design), `moderator` (read + team), `vendor` (member shops) |
 | `/api/dashboard/seo` | `routes/dashboardSeo.ts` | `super_admin`, `admin` |
@@ -306,12 +306,12 @@ Missing uploaded images → storefront falls back to built-in static art.
 
 ## Dashboard home hero — `/api/dashboard/home-hero`
 
-Auth: Bearer **`super_admin`** only. Drives **Settings → Home → Hero banner**.
+Auth: Bearer **`super_admin`** or **`admin`**. Drives **Content → Home content → Hero banner**.
 
 | Method | Path | Notes |
 |--------|------|--------|
 | GET | `/` | Full hero for the editor |
-| PATCH | `/` | Zod body · safe strings · optional discount percents (0–100) |
+| PATCH | `/` | Zod body · safe strings · optional discount percents (0–100) · `main_price_label` must use Taka (`৳`, `Tk`, `BDT`); `$`, `€`, `£`, `¥`, `USD`, `dollar` → 400 |
 | POST | `/images/:slot` | Multipart field **`image`** · slots `main_product`\|`main_bg`\|`side_product`\|`side_bg` · max **1 MB** · always resized |
 
 Table: `home_hero_banners` (id = 1).
