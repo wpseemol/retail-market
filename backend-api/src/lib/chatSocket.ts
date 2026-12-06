@@ -52,6 +52,8 @@ const heartbeats = new Map<string, number>();
 const lastSeen = new Map<string, number>();
 const lastBroadcast = new Map<string, boolean>();
 const memberCache = new Map<string, { ids: string[]; at: number }>();
+/** Presence / team key for platform chats (no store): the active moderators answer them. */
+export const PLATFORM_CHAT_ID = "0";
 
 export function signChatTicket(userId: bigint, side: ChatSide) {
   const payload: TicketPayload = { typ: "chat_ws", sub: userId.toString(), as: side };
@@ -70,15 +72,28 @@ function readTicket(raw: string | null): TicketPayload | null {
   }
 }
 
-/** Owner + helpers of a store (cached briefly; presence checks run often). */
-export async function storeMemberIds(vendorId: bigint): Promise<string[]> {
-  const key = vendorId.toString();
+/**
+ * The team that answers a chat, cached briefly (presence checks run often):
+ * a store's owner + helpers, or — for platform chats (`null` / `0`) — the active moderators.
+ */
+export async function storeMemberIds(vendorId: bigint | null): Promise<string[]> {
+  const key = vendorId === null ? PLATFORM_CHAT_ID : vendorId.toString();
   const cached = memberCache.get(key);
   if (cached && Date.now() - cached.at < 30_000) return cached.ids;
 
+  if (key === PLATFORM_CHAT_ID) {
+    const moderators = await prisma.user.findMany({
+      where: { role: "moderator", status: "active", deleted_at: null },
+      select: { id: true },
+    });
+    const list = moderators.map((m) => m.id.toString());
+    memberCache.set(key, { ids: list, at: Date.now() });
+    return list;
+  }
+
   const [vendor, members] = await Promise.all([
-    prisma.vendor.findUnique({ where: { id: vendorId }, select: { user_id: true } }),
-    prisma.vendorMember.findMany({ where: { vendor_id: vendorId }, select: { user_id: true } }),
+    prisma.vendor.findUnique({ where: { id: vendorId! }, select: { user_id: true } }),
+    prisma.vendorMember.findMany({ where: { vendor_id: vendorId! }, select: { user_id: true } }),
   ]);
   const ids = new Set(members.map((m) => m.user_id.toString()));
   if (vendor) ids.add(vendor.user_id.toString());
@@ -108,7 +123,7 @@ export function recordHeartbeat(userId: bigint) {
   touchLastSeen(id);
 }
 
-export async function storePresence(vendorId: bigint): Promise<{
+export async function storePresence(vendorId: bigint | null): Promise<{
   online: boolean;
   last_seen_at: string | null;
 }> {
@@ -143,7 +158,7 @@ export function emitToUsers(userIds: Array<string | bigint>, event: ChatEvent, s
 async function broadcastPresence(vendorId: string, force = false) {
   const set = watchers.get(vendorId);
   if (!set || set.size === 0) return;
-  const presence = await storePresence(BigInt(vendorId));
+  const presence = await storePresence(vendorId === PLATFORM_CHAT_ID ? null : BigInt(vendorId));
   if (!force && lastBroadcast.get(vendorId) === presence.online) return;
   lastBroadcast.set(vendorId, presence.online);
   const event: ChatEvent = { type: "presence", vendor_id: vendorId, ...presence };
@@ -152,11 +167,18 @@ async function broadcastPresence(vendorId: string, force = false) {
 
 /** Store the user works for (if any) — used to refresh watchers when they connect / leave. */
 async function vendorIdsForUser(userId: string): Promise<string[]> {
-  const [member, owned] = await Promise.all([
+  const [member, owned, account] = await Promise.all([
     prisma.vendorMember.findMany({ where: { user_id: BigInt(userId) }, select: { vendor_id: true } }),
     prisma.vendor.findMany({ where: { user_id: BigInt(userId) }, select: { id: true } }),
+    prisma.user.findUnique({ where: { id: BigInt(userId) }, select: { role: true } }),
   ]);
-  return [...new Set([...member.map((m) => m.vendor_id.toString()), ...owned.map((v) => v.id.toString())])];
+  return [
+    ...new Set([
+      ...member.map((m) => m.vendor_id.toString()),
+      ...owned.map((v) => v.id.toString()),
+      ...(account?.role === "moderator" ? [PLATFORM_CHAT_ID] : []),
+    ]),
+  ];
 }
 
 async function refreshPresenceForUser(userId: string) {
@@ -206,7 +228,7 @@ function handleFrame(client: Client, raw: string) {
     const set = watchers.get(vendorId) ?? new Set<Client>();
     set.add(client);
     watchers.set(vendorId, set);
-    void storePresence(BigInt(vendorId)).then((presence) =>
+    void storePresence(vendorId === PLATFORM_CHAT_ID ? null : BigInt(vendorId)).then((presence) =>
       send(client, { type: "presence", vendor_id: vendorId, ...presence }),
     );
     return;

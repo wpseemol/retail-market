@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, MessageCircle, RefreshCw, SendHorizontal } from "lucide-react";
+import { ArrowLeft, Loader2, MessageCircle, Package, RefreshCw, SendHorizontal } from "lucide-react";
+import { useAuthStore } from "@/store/auth";
 import { toast } from "sonner";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
@@ -50,6 +51,7 @@ function CustomerAvatar({ chat, className }: { chat: StoreChat; className?: stri
 /** Store owners / helpers answer shoppers here. Live over WebSocket; polls if sockets are blocked. */
 export default function StoreChatsPage() {
   const [params, setParams] = useSearchParams();
+  const isModerator = useAuthStore((s) => s.user?.role === "moderator");
   const activeId = params.get("c");
   const [chats, setChats] = useState<StoreChat[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +110,11 @@ export default function StoreChatsPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Customer chats"
-        description="Shoppers who message your store appear here. You show as online to them while this dashboard is open."
+        description={
+          isModerator
+            ? "Customers who start a chat without picking a product land here. You show as online to them while this dashboard is open."
+            : "Shoppers who message your store or ask about your products appear here. You show as online to them while this dashboard is open."
+        }
         actions={
           <>
             <span
@@ -188,7 +194,9 @@ export default function StoreChatsPage() {
               <MessageCircle className="size-8 text-muted-foreground" aria-hidden />
               <p className="m-0 text-sm font-medium">No customer chats yet</p>
               <p className="m-0 text-sm text-muted-foreground">
-                When a shopper presses “Chat with store” on your store page, the conversation shows up here.
+                {isModerator
+                  ? "When a customer starts a chat without selecting a product, it shows up here."
+                  : "When a shopper chats from your store page or from one of your product pages, the conversation shows up here."}
               </p>
             </div>
           )}
@@ -369,6 +377,14 @@ function ChatThread({
         </div>
       </header>
 
+      {chat.product ? (
+        <div className="flex items-center gap-2 border-b border-border/60 bg-brand-tint/30 px-4 py-2 text-xs">
+          <Package className="size-3.5 shrink-0 text-brand-primary" aria-hidden />
+          <span className="text-muted-foreground">Asking about</span>
+          <span className="truncate font-medium">{chat.product.name}</span>
+        </div>
+      ) : null}
+
       <div className="max-h-[52vh] min-h-64 flex-1 overflow-y-auto bg-muted/30 p-4">
         <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-live="polite">
           {messages.map((m) => (
@@ -384,7 +400,7 @@ function ChatThread({
                 {m.body}
               </div>
               <span className="px-1 text-[11px] text-muted-foreground">
-                {m.side === "store" ? "Your store" : chat.customer.name} · {formatChatTime(m.created_at)}
+                {m.side === "store" ? (chat.kind === "support" ? "Support team" : "Your store") : chat.customer.name} · {formatChatTime(m.created_at)}
               </span>
             </li>
           ))}

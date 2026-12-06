@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chat: pick a product or talk to support
+
+- `components/chat/StartChatDialog.tsx` (new): start-chat dialog with an optional product search (header-search endpoint). A selected product routes the chat to the store that sells it; none routes it to the support moderators (with an online badge). Explains who will answer.
+- `components/chat/ProductChatButton.tsx` (new) on `components/shop/ProductPageContent.tsx`: “Chat about this product” (guests get a login link back to the product).
+- `components/chat/StoreChatInbox.tsx`: “New chat” button, support rows (headset, “Support team”), product line per chat. `StoreChatThread.tsx`: support header without “Visit store”, product card linking to the product, support offline note.
+- `lib/chat.ts` (`kind`, `product`), dictionaries en + bn (`storeChat.start`, `newChat`, `buttonProduct`, `supportName`, thread / inbox copy).
+
 ### Social icons hide when their link is removed
 
 - No code change needed: `Footer.tsx` / `TopBar.tsx` already skip any network whose URL is empty, which is what the new dashboard "Remove" does.

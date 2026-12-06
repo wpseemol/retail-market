@@ -80,8 +80,8 @@ function PriceInput({
     };
 
     return (
-        <label className="flex min-w-0 flex-1 flex-col rounded-lg border border-border-default bg-bg-subtle px-3 py-1.5 transition-colors focus-within:border-brand-primary focus-within:bg-bg-surface focus-within:ring-2 focus-within:ring-brand-primary/15">
-            <span className="text-2.5 font-semibold uppercase tracking-wider text-text-secondary">
+        <label className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border border-border-default bg-bg-subtle px-3 py-1.5 transition-colors focus-within:border-brand-primary focus-within:bg-bg-surface focus-within:ring-2 focus-within:ring-brand-primary/15">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
                 {label}
             </span>
             <span className="flex items-center gap-1">
@@ -199,6 +199,10 @@ export default function ShopSidebar({
     const leftPercent = ((priceMin - priceRange.min) / span) * 100;
     const rightPercent = ((priceMax - priceRange.min) / span) * 100;
     const step = priceStep(priceRange.min, priceRange.max);
+    /** Native thumbs travel from half a thumb in to half a thumb in, so offset the fill and bubbles to match. */
+    const THUMB = 22;
+    const thumbPos = (percent: number) =>
+        `calc(${percent}% + ${(0.5 - percent / 100) * THUMB}px)`;
     const minGap = Math.max(step, 1);
     const isPriceFiltered =
         priceMin > priceRange.min || priceMax < priceRange.max;
@@ -294,15 +298,28 @@ export default function ShopSidebar({
                         <span className="font-normal text-text-secondary">–</span>{" "}
                         {formatPrice(priceMax)}
                     </p>
-                    <div className="relative mt-2 flex h-8 items-center">
-                        <div className="absolute inset-x-0 h-1.5 rounded-full bg-border-default" />
+                    <div className="group relative mt-6 flex h-8 items-center">
+                        <div className="absolute inset-x-0 h-1 rounded-full bg-border-default" />
                         <div
-                            className="absolute h-1.5 rounded-full bg-brand-primary pointer-events-none"
+                            className="pointer-events-none absolute h-1 rounded-full bg-gradient-to-r from-brand-primary to-brand-hover"
                             style={{
-                                left: `${leftPercent}%`,
-                                width: `${Math.max(0, rightPercent - leftPercent)}%`,
+                                left: thumbPos(leftPercent),
+                                right: `calc(${100 - rightPercent}% - ${(0.5 - rightPercent / 100) * THUMB}px)`,
                             }}
                         />
+                        {[
+                            { value: priceMin, percent: leftPercent },
+                            { value: priceMax, percent: rightPercent },
+                        ].map((bubble, index) => (
+                            <span
+                                key={index}
+                                aria-hidden="true"
+                                className="pointer-events-none absolute -top-5 z-40 -translate-x-1/2 whitespace-nowrap rounded-md bg-text-primary px-1.5 py-0.5 text-[11px] font-semibold text-bg-surface tabular-nums opacity-0 shadow-md transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100"
+                                style={{ left: thumbPos(bubble.percent) }}
+                            >
+                                {formatPrice(bubble.value)}
+                            </span>
+                        ))}
                         <input
                             type="range"
                             min={priceRange.min}
@@ -340,7 +357,7 @@ export default function ShopSidebar({
                             }}
                         />
                     </div>
-                    <div className="mb-4 flex justify-between text-[11px] text-text-secondary tabular-nums">
+                    <div className="mb-4 mt-1 flex justify-between text-[11px] text-text-secondary tabular-nums">
                         <span>{formatPrice(priceRange.min)}</span>
                         <span>{formatPrice(priceRange.max)}</span>
                     </div>

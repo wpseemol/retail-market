@@ -6,8 +6,20 @@ export type ChatSide = "customer" | "store";
 
 export type ChatMedia = { id: string; path: string } | null;
 
+export type ChatProductRef = {
+  id: string;
+  name: string;
+  name_bn: string | null;
+  slug: string;
+  thumbnail: ChatMedia;
+};
+
 export type StoreChat = {
   id: string;
+  /** `support` = no product was picked, moderators answer. `store` = the product's store answers. */
+  kind: "store" | "support";
+  /** Product the chat is about, if any. */
+  product: ChatProductRef | null;
   store: {
     id: string;
     name: string;

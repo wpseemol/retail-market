@@ -569,6 +569,7 @@ model Product {
   orderItems     OrderItem[]
   reviews        Review[]
   productReviews ProductReview[]
+  storeChats     StoreChat[]
 
   @@index([vendor_id])
   @@index([category_id])
@@ -1549,8 +1550,11 @@ model SupportSettings {
 /// with HTTP polling as the fallback; presence of the store team drives the “Online” badge.
 model StoreChat {
   id                   BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
-  vendor_id            BigInt   @db.UnsignedBigInt
+  /// Null = platform chat (no product picked) answered by moderators.
+  vendor_id            BigInt?  @db.UnsignedBigInt
   customer_id          BigInt   @db.UnsignedBigInt
+  /// Product the customer is asking about (the store that sells it answers).
+  product_id           BigInt?  @db.UnsignedBigInt
   last_message_at      DateTime @default(now())
   last_message_preview String?  @db.VarChar(160)
   /// Messages the customer has not read yet.
@@ -1559,13 +1563,15 @@ model StoreChat {
   store_unread         Int      @default(0)
   created_at           DateTime @default(now())
 
-  vendor   Vendor             @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  vendor   Vendor?            @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
   customer User               @relation("StoreChatCustomer", fields: [customer_id], references: [id], onDelete: Cascade)
+  product  Product?           @relation(fields: [product_id], references: [id], onDelete: SetNull)
   messages StoreChatMessage[]
 
   @@unique([vendor_id, customer_id])
   @@index([customer_id, last_message_at])
   @@index([vendor_id, last_message_at])
+  @@index([product_id])
   @@map("store_chats")
 }
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, SendHorizontal, Store } from "lucide-react";
+import { ArrowLeft, Headset, Loader2, Package, SendHorizontal, Store } from "lucide-react";
 import StorePresenceBadge from "@/components/chat/StorePresenceBadge";
 import { useI18n } from "@/components/providers/LocaleProvider";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
@@ -167,8 +167,9 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
     );
   }
 
-  const storeName = (locale === "bn" && chat.store.name_bn) || chat.store.name;
-  
+  const isSupport = chat.kind === "support";
+  const storeName = isSupport ? t.storeChat.supportName : (locale === "bn" && chat.store.name_bn) || chat.store.name;
+
 
   return (
     <main className="min-w-0 flex-1">
@@ -183,7 +184,9 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default pb-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border-default bg-bg-subtle text-text-secondary">
-              {chat.store.logo?.path ? (
+              {isSupport ? (
+                <Headset className="size-5" aria-hidden="true" />
+              ) : chat.store.logo?.path ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={chat.store.logo.path} alt="" className="size-full object-cover" />
               ) : (
@@ -200,15 +203,39 @@ export default function StoreChatThread({ chatId }: { chatId: string }) {
               </div>
             </div>
           </div>
-          <Link
-            href={`/stores/${chat.store.slug}`}
-            className="inline-flex h-9 items-center rounded-lg border border-border-default px-3.5 text-sm font-medium text-text-primary hover:border-brand-primary hover:text-brand-primary"
-          >
-            {copy.visitStore}
-          </Link>
+          {isSupport ? null : (
+            <Link
+              href={`/stores/${chat.store.slug}`}
+              className="inline-flex h-9 items-center rounded-lg border border-border-default px-3.5 text-sm font-medium text-text-primary hover:border-brand-primary hover:text-brand-primary"
+            >
+              {copy.visitStore}
+            </Link>
+          )}
         </div>
 
-        {!chat.store.online ? <p className="m-0 text-xs text-text-secondary">{copy.offlineNote}</p> : null}
+        {chat.product ? (
+          <Link
+            href={`/shop/${chat.product.slug}`}
+            className="flex items-center gap-3 rounded-lg border border-border-default bg-bg-base p-2.5 transition-colors hover:border-brand-primary/50"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border-default bg-bg-subtle text-text-secondary">
+              {chat.product.thumbnail?.path ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={chat.product.thumbnail.path} alt="" className="size-full object-cover" />
+              ) : (
+                <Package className="size-4" aria-hidden="true" />
+              )}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[11px] text-text-secondary">{copy.aboutProduct}</span>
+              <span className="truncate text-sm font-medium text-text-primary">
+                {(locale === "bn" && chat.product.name_bn) || chat.product.name}
+              </span>
+            </span>
+          </Link>
+        ) : null}
+
+        {!chat.store.online ? <p className="m-0 text-xs text-text-secondary">{isSupport ? copy.offlineNoteSupport : copy.offlineNote}</p> : null}
 
         <div className="max-h-[55vh] min-h-48 overflow-y-auto rounded-xl bg-bg-subtle/40 p-3 sm:p-4">
           {messages.length === 0 ? (

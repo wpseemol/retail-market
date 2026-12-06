@@ -2,9 +2,11 @@ import { Router, type Request, type Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { rateLimit } from "../lib/rateLimit.js";
 import { recordHeartbeat, signChatTicket, storePresence, CHAT_WS_PATH } from "../lib/chatSocket.js";
+import type { Prisma } from "@prisma/client";
 import {
   CHAT_PAGE_SIZE,
   chatInclude,
+  chatScopeFor,
   markChatRead,
   postChatMessage,
   resolveChatAccess,
@@ -66,6 +68,17 @@ function validationError(res: Response, error: { flatten: () => { fieldErrors: u
   return res.status(400).json({ message, errors: error.flatten().fieldErrors });
 }
 
+/** Public: are the support moderators online right now? (badge on the "new chat" dialog) */
+storeChatRouter.get(
+  "/support",
+  statusLimiter,
+  asyncHandler(async (_req, res) => {
+    const presence = await storePresence(null);
+    res.setHeader("Cache-Control", "no-store");
+    return res.json(presence);
+  }),
+);
+
 /** Public: is this store's team online right now? Lets the store page show the badge without a login. */
 storeChatRouter.get(
   "/stores/:slug",
@@ -89,14 +102,24 @@ storeChatRouter.get(
 
 storeChatRouter.use(requireAuth);
 
-/** Resolve the store for `as=store`; shoppers (and staff without a store) get 403. */
+/**
+ * Resolve what `as=store` means for this user: their store's chats, or the platform chats
+ * (moderators). Shoppers and other staff get 403.
+ */
 async function requireStoreSide(req: Request, res: Response) {
-  const vendorId = await userStoreId(req.auth!.userId);
-  if (!vendorId) {
-    res.status(403).json({ message: "Only store owners and helpers can use the store inbox", code: "NOT_STORE_MEMBER" });
+  const scope = await chatScopeFor(req.auth!.userId, req.auth!.user.role);
+  if (!scope) {
+    res.status(403).json({
+      message: "Only store owners, store helpers and moderators can use the chat inbox",
+      code: "NOT_STORE_MEMBER",
+    });
     return null;
   }
-  return vendorId;
+  return scope;
+}
+
+function scopeWhere(scope: NonNullable<Awaited<ReturnType<typeof chatScopeFor>>>): Prisma.StoreChatWhereInput {
+  return scope.kind === "store" ? { vendor_id: scope.vendorId } : { vendor_id: null };
 }
 
 storeChatRouter.post(
@@ -131,10 +154,10 @@ storeChatRouter.get(
     const parsed = chatAsQuerySchema.safeParse(req.query);
     if (!parsed.success) return validationError(res, parsed.error, "Invalid query");
     if (parsed.data.as === "store") {
-      const vendorId = await userStoreId(req.auth!.userId);
-      if (!vendorId) return res.json({ unread_count: 0 });
+      const scope = await chatScopeFor(req.auth!.userId, req.auth!.user.role);
+      if (!scope) return res.json({ unread_count: 0 });
       const unread_count = await prisma.storeChat.count({
-        where: { vendor_id: vendorId, store_unread: { gt: 0 } },
+        where: { ...scopeWhere(scope), store_unread: { gt: 0 } },
       });
       return res.json({ unread_count });
     }
@@ -153,10 +176,10 @@ storeChatRouter.get(
     const { as, limit } = parsed.data;
 
     if (as === "store") {
-      const vendorId = await requireStoreSide(req, res);
-      if (!vendorId) return;
+      const scope = await requireStoreSide(req, res);
+      if (!scope) return;
       const rows = await prisma.storeChat.findMany({
-        where: { vendor_id: vendorId },
+        where: scopeWhere(scope),
         orderBy: { last_message_at: "desc" },
         take: limit,
         include: chatInclude,
@@ -179,7 +202,10 @@ storeChatRouter.get(
   }),
 );
 
-/** Customer starts (or continues) a chat with a store. */
+/**
+ * Customer starts (or continues) a chat. The server picks who answers:
+ * a product → the store that sells it; no product → the support moderators.
+ */
 storeChatRouter.post(
   "/conversations",
   startLimiter,
@@ -187,22 +213,55 @@ storeChatRouter.post(
     const parsed = startChatSchema.safeParse(req.body);
     if (!parsed.success) return validationError(res, parsed.error);
 
-    const store = await prisma.vendor.findFirst({
-      where: { slug: parsed.data.store_slug, status: "active", deleted_at: null },
-      select: { id: true, user_id: true, shop_name: true },
-    });
-    if (!store) return res.status(404).json({ message: "Store not found", code: "STORE_NOT_FOUND" });
+    const { store_slug, product_id } = parsed.data;
 
-    const ownStore = await userStoreId(req.auth!.userId);
-    if (ownStore === store.id) {
-      return res.status(400).json({ message: "You cannot chat with your own store", code: "OWN_STORE" });
+    const product = product_id
+      ? await prisma.product.findFirst({
+          where: { id: BigInt(product_id), status: "active", deleted_at: null },
+          select: { id: true, vendor: { select: { id: true, slug: true, shop_name: true, status: true, deleted_at: true } } },
+        })
+      : null;
+    if (product_id && !product) {
+      return res.status(404).json({ message: "Product not found", code: "PRODUCT_NOT_FOUND" });
+    }
+    const productStore = product?.vendor && product.vendor.status === "active" && !product.vendor.deleted_at ? product.vendor : null;
+    if (product && store_slug && productStore?.slug !== store_slug) {
+      return res.status(400).json({ message: "This product does not belong to that store", code: "PRODUCT_STORE_MISMATCH" });
     }
 
-    const chat = await prisma.storeChat.upsert({
-      where: { vendor_id_customer_id: { vendor_id: store.id, customer_id: req.auth!.userId } },
-      create: { vendor_id: store.id, customer_id: req.auth!.userId },
-      update: {},
+    const store =
+      productStore ??
+      (store_slug && !product
+        ? await prisma.vendor.findFirst({
+            where: { slug: store_slug, status: "active", deleted_at: null },
+            select: { id: true, slug: true, shop_name: true, status: true, deleted_at: true },
+          })
+        : null);
+    if (store_slug && !product && !store) {
+      return res.status(404).json({ message: "Store not found", code: "STORE_NOT_FOUND" });
+    }
+
+    const customerId = req.auth!.userId;
+    if (store) {
+      const ownStore = await userStoreId(customerId);
+      if (ownStore === store.id) {
+        return res.status(400).json({ message: "You cannot chat with your own store", code: "OWN_STORE" });
+      }
+    }
+
+    // Store chat: one per (store, customer). Platform chat: one per customer (NULL does not
+    // collide in the unique index, so look it up by hand).
+    const productData = product ? { product_id: product.id } : {};
+    const existing = await prisma.storeChat.findFirst({
+      where: { vendor_id: store ? store.id : null, customer_id: customerId },
     });
+    const chat = existing
+      ? product
+        ? await prisma.storeChat.update({ where: { id: existing.id }, data: productData })
+        : existing
+      : await prisma.storeChat.create({
+          data: { vendor_id: store ? store.id : null, customer_id: customerId, ...productData },
+        });
 
     const user = req.auth!.user;
     const message = await postChatMessage({
@@ -211,11 +270,11 @@ storeChatRouter.post(
       senderId: req.auth!.userId,
       body: parsed.data.message,
       senderName: `${user.first_name} ${user.last_name}`.trim(),
-      storeName: store.shop_name,
+      storeName: store ? store.shop_name : "Support team",
     });
 
     const full = await prisma.storeChat.findUniqueOrThrow({ where: { id: chat.id }, include: chatInclude });
-    const presence = await storePresence(store.id);
+    const presence = await storePresence(store ? store.id : null);
     return res.status(201).json({ chat: toPublicChat(full, "customer", presence), message });
   }),
 );
@@ -272,7 +331,7 @@ storeChatRouter.post(
       senderId: req.auth!.userId,
       body: parsed.data.body,
       senderName: `${user.first_name} ${user.last_name}`.trim(),
-      storeName: chat.vendor.shop_name,
+      storeName: chat.vendor?.shop_name ?? "Support team",
     });
     return res.status(201).json({ message });
   }),

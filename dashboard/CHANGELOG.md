@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Customer chats: moderators answer chats without a product
+
+- `lib/rbac.ts`: `STORE_CHAT_ROLES` now includes `moderator` (sidebar link, route, unread badge, online presence for the support team).
+- `pages/chats/StoreChatsPage.tsx`: role-aware copy, an “Asking about <product>” bar when the customer picked a product, “Support team” sender label on moderator chats; `lib/storeChat.ts` gets `kind` / `product`.
+
 ### Super admin: create verified users and verify without OTP
 
 - `components/users/CreateUserDialog.tsx` (new, shadcn Form + zodResolver) and a **Create user** button on `pages/access/UsersPage.tsx`: new account has email/phone verified straight away.

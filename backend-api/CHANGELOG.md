@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chat routing: no product → moderators, product → its store
+
+- `prisma/schema.prisma` + migration `20261206190000_chat_product_support` (applied locally): `StoreChat.vendor_id` is nullable (NULL = platform chat answered by moderators) and `product_id` (nullable, FK `SET NULL`) records the product being discussed.
+- `routes/storeChat.ts`: `POST /conversations` takes `{ product_id?, store_slug?, message }` — product → the store that sells it (moderators if it has no store), nothing → one support chat per customer for moderators, `store_slug` alone → that store. New `GET /support` presence, `as=store` list / unread / ticket / heartbeat now resolve to the moderators' platform chats for moderators. New codes `PRODUCT_NOT_FOUND`, `PRODUCT_STORE_MISMATCH`.
+- `lib/storeChat.ts`: `chatScopeFor`, public chat gets `kind` + `product`; `lib/chatSocket.ts`: `storeMemberIds` / `storePresence` accept `null` (active moderators, key `"0"`), moderators broadcast support presence; `validators/storeChat.ts`. Documented in `API.md`.
+
 ### Super admin: create verified users and verify email / phone without OTP
 
 - `lib/superAdminReauth.ts` (new): proof the acting super admin must give — authenticator or recovery code when their 2FA is on, otherwise their own login password. Wrong / missing proof returns 400/403 with `REAUTH_*` codes (403, not 401, so the dashboard does not log the admin out).

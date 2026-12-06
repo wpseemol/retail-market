@@ -18,6 +18,7 @@ import { addCartItem, buyNow, cartSnapshot } from "@/store/cartSlice";
 import WishlistToggleButton from "./WishlistToggleButton";
 import { ProductImageZoom } from "./ProductImageZoom";
 import ProductShare from "./ProductShare";
+import ProductChatButton from "@/components/chat/ProductChatButton";
 import ProductPrice from "./ProductPrice";
 import { EMPTY_REVIEWS, type ReviewsPayload } from "@/lib/reviews";
 import ProductReviews from "@/components/reviews/ProductReviews";
@@ -526,6 +527,18 @@ export default function ProductPageContent({
                             </button>
 
                             <WishlistToggleButton productId={product.id} />
+                        </div>
+
+                        <div>
+                            <ProductChatButton
+                                product={{
+                                    id: String(product.id),
+                                    name: product.name,
+                                    image: product.image,
+                                    shop: store?.name ?? null,
+                                }}
+                                returnTo={`/shop/${product.slug}`}
+                            />
                         </div>
 
                         <div className="flex flex-col gap-2.5 pt-1 max-w-xl">

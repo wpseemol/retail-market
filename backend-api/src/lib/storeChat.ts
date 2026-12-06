@@ -2,7 +2,7 @@ import type { Prisma, StoreChat, StoreChatMessage } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { toPublicMedia } from "./user.js";
 import { notifyUsers } from "./notifications.js";
-import { emitToUsers, storeMemberIds, storePresence, type ChatSide } from "./chatSocket.js";
+import { emitToUsers, PLATFORM_CHAT_ID, storeMemberIds, storePresence, type ChatSide } from "./chatSocket.js";
 
 export const CHAT_PAGE_SIZE = 100;
 
@@ -41,6 +41,9 @@ const chatInclude = {
   customer: {
     select: { id: true, first_name: true, last_name: true, avatar: true },
   },
+  product: {
+    select: { id: true, name: true, name_bn: true, slug: true, thumbnail: true },
+  },
 } satisfies Prisma.StoreChatInclude;
 
 export { chatInclude };
@@ -53,16 +56,37 @@ export function toPublicChat(
   side: ChatSide,
   extra?: { online?: boolean; last_seen_at?: string | null },
 ) {
+  const presence = extra ? { online: extra.online ?? false, last_seen_at: extra.last_seen_at ?? null } : {};
   return {
     id: chat.id.toString(),
-    store: {
-      id: chat.vendor.id.toString(),
-      name: chat.vendor.shop_name,
-      name_bn: chat.vendor.shop_name_bn,
-      slug: chat.vendor.slug,
-      logo: toPublicMedia(chat.vendor.logo),
-      ...(extra ? { online: extra.online ?? false, last_seen_at: extra.last_seen_at ?? null } : {}),
-    },
+    /** `support` = no product was picked, so moderators answer; `store` = the product's store answers. */
+    kind: chat.vendor ? ("store" as const) : ("support" as const),
+    store: chat.vendor
+      ? {
+          id: chat.vendor.id.toString(),
+          name: chat.vendor.shop_name,
+          name_bn: chat.vendor.shop_name_bn,
+          slug: chat.vendor.slug,
+          logo: toPublicMedia(chat.vendor.logo),
+          ...presence,
+        }
+      : {
+          id: PLATFORM_CHAT_ID,
+          name: "Support team",
+          name_bn: "সাপোর্ট টিম",
+          slug: "",
+          logo: null,
+          ...presence,
+        },
+    product: chat.product
+      ? {
+          id: chat.product.id.toString(),
+          name: chat.product.name,
+          name_bn: chat.product.name_bn,
+          slug: chat.product.slug,
+          thumbnail: toPublicMedia(chat.product.thumbnail),
+        }
+      : null,
     customer: {
       id: chat.customer.id.toString(),
       name: `${chat.customer.first_name} ${chat.customer.last_name}`.trim(),
@@ -77,7 +101,8 @@ export function toPublicChat(
 
 /**
  * Which side of a chat the user is on for this request.
- * `as=store` needs a membership (owner / helper) of the chat's store; `as=customer` the chat's customer.
+ * `as=store` needs a membership (owner / helper) of the chat's store — or, for platform chats
+ * (no store), an active moderator account; `as=customer` the chat's customer.
  */
 export async function resolveChatAccess(
   chatId: bigint,
@@ -91,6 +116,18 @@ export async function resolveChatAccess(
   }
   const members = await storeMemberIds(chat.vendor_id);
   return members.includes(userId.toString()) ? { chat, side: "store" } : null;
+}
+
+/**
+ * What a signed-in user answers in the dashboard inbox:
+ * their store's chats, or — for moderators without a store — the platform chats.
+ */
+export type ChatScope = { kind: "store"; vendorId: bigint } | { kind: "support" };
+
+export async function chatScopeFor(userId: bigint, role: string): Promise<ChatScope | null> {
+  const vendorId = await userStoreId(userId);
+  if (vendorId) return { kind: "store", vendorId };
+  return role === "moderator" ? { kind: "support" } : null;
 }
 
 /** Store the user works for, or null (customers, staff without a store). */

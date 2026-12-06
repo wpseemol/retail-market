@@ -99,8 +99,11 @@ export const SUPPORT_REQUEST_ROLES: readonly StaffRole[] = ["vendor"];
 export const SUPPORT_INBOX_ROLES: readonly StaffRole[] = ["super_admin", "admin", "moderator"];
 export const SUPPORT_SETTINGS_ROLES: readonly StaffRole[] = ["super_admin", "admin"];
 
-/** Customer chats — only store owners and their helpers (admins have no store to answer for). */
-export const STORE_CHAT_ROLES: readonly StaffRole[] = ["vendor"];
+/**
+ * Customer chats — store owners and their helpers answer chats about their products;
+ * moderators answer the chats customers start without picking a product.
+ */
+export const STORE_CHAT_ROLES: readonly StaffRole[] = ["vendor", "moderator"];
 
 /** Become-a-seller application queue — admin + super_admin only. */
 export const SELLER_APPLICATION_ROLES: readonly StaffRole[] = ["super_admin", "admin"];

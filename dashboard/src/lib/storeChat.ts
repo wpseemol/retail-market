@@ -6,6 +6,9 @@ export type ChatSide = "customer" | "store";
 
 export type StoreChat = {
   id: string;
+  /** `support` = chat started without a product (moderators answer). */
+  kind?: "store" | "support";
+  product?: { id: string; name: string; slug: string; thumbnail: { path: string } | null } | null;
   store: { id: string; name: string };
   customer: { id: string; name: string; avatar: { id: string; path: string } | null };
   preview: string | null;

@@ -33,7 +33,23 @@ export const chatListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(30),
 });
 
-export const startChatSchema = z.object({ store_slug: slug, message: chatBody }).strict();
+/**
+ * Who answers is decided by the server:
+ * - `product_id` → the store that sells that product (moderators if the product has no store)
+ * - only `store_slug` → that store (the "Chat with store" button on a store page)
+ * - neither → moderators (platform support chat)
+ */
+export const startChatSchema = z
+  .object({
+    store_slug: slug.optional(),
+    product_id: z
+      .string()
+      .trim()
+      .regex(/^\d{1,19}$/, "Invalid product")
+      .optional(),
+    message: chatBody,
+  })
+  .strict();
 export const sendChatSchema = z.object({ body: chatBody }).strict();
 export const wsTicketSchema = z.object({ as: chatSideSchema.default("customer") }).strict();
 export const storeSlugParamSchema = z.object({ slug });

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, MessageCircle, RefreshCw, Store } from "lucide-react";
+import { Headset, Loader2, MessageCircle, Package, Plus, RefreshCw, Store } from "lucide-react";
+import StartChatDialog from "@/components/chat/StartChatDialog";
 import StorePresenceBadge from "@/components/chat/StorePresenceBadge";
 import { useI18n } from "@/components/providers/LocaleProvider";
 import { useChatSocket } from "@/hooks/useChatSocket";
@@ -17,6 +18,7 @@ export default function StoreChatInbox() {
   const [chats, setChats] = useState<StoreChat[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
 
   const load = useCallback(() => {
     return apiFetch<{ chats: StoreChat[] }>("/api/chat/conversations?as=customer")
@@ -78,16 +80,27 @@ export default function StoreChatInbox() {
             </h1>
             <p className="mt-3 text-sm text-text-secondary">{copy.subtitle}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={refreshing}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-text-secondary hover:text-brand-primary disabled:opacity-60"
-          >
-            {refreshing ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-3.5" aria-hidden="true" />}
-            {copy.refresh}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-text-secondary hover:text-brand-primary disabled:opacity-60"
+            >
+              {refreshing ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-3.5" aria-hidden="true" />}
+              {copy.refresh}
+            </button>
+            <button
+              type="button"
+              onClick={() => setNewOpen(true)}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-3.5 text-sm font-semibold text-white hover:bg-brand-hover"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t.storeChat.newChat}
+            </button>
+          </div>
         </div>
+        <StartChatDialog open={newOpen} onOpenChange={setNewOpen} loginNext="/account/messages" />
 
         {chats === null && !error ? (
           <div className="mt-6 flex flex-col gap-3" aria-busy="true">
@@ -108,7 +121,9 @@ export default function StoreChatInbox() {
                   className="flex items-center gap-3 rounded-xl border border-border-default bg-bg-base p-3.5 transition-colors hover:border-brand-primary/50"
                 >
                   <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border-default bg-bg-subtle text-text-secondary">
-                    {chat.store.logo?.path ? (
+                    {chat.kind === "support" ? (
+                      <Headset className="size-5" aria-hidden="true" />
+                    ) : chat.store.logo?.path ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={chat.store.logo.path} alt="" className="size-full object-cover" />
                     ) : (
@@ -122,10 +137,16 @@ export default function StoreChatInbox() {
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-center justify-between gap-2">
                       <span className={`truncate text-[15px] text-text-primary ${chat.unread > 0 ? "font-semibold" : "font-medium"}`}>
-                        {(locale === "bn" && chat.store.name_bn) || chat.store.name}
+                        {chat.kind === "support" ? t.storeChat.supportName : (locale === "bn" && chat.store.name_bn) || chat.store.name}
                       </span>
                       <span className="shrink-0 text-[11px] text-text-secondary">{formatChatTime(chat.last_message_at, locale)}</span>
                     </span>
+                    {chat.product ? (
+                      <span className="flex items-center gap-1 truncate text-[11px] text-text-secondary">
+                        <Package className="size-3 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{(locale === "bn" && chat.product.name_bn) || chat.product.name}</span>
+                      </span>
+                    ) : null}
                     <span className="flex items-center justify-between gap-2">
                       <span className={`truncate text-sm ${chat.unread > 0 ? "text-text-primary" : "text-text-secondary"}`}>
                         {chat.preview ?? ""}
@@ -152,12 +173,14 @@ export default function StoreChatInbox() {
             <MessageCircle className="size-8 text-text-secondary" aria-hidden="true" />
             <p className="m-0 text-sm font-medium text-text-primary">{copy.empty}</p>
             <p className="m-0 text-sm text-text-secondary">{copy.emptyHint}</p>
-            <Link
-              href="/stores"
-              className="mt-2 inline-flex h-10 items-center rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-hover"
+            <button
+              type="button"
+              onClick={() => setNewOpen(true)}
+              className="mt-2 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-5 text-sm font-semibold text-white hover:bg-brand-hover"
             >
-              {copy.browseStores}
-            </Link>
+              <Plus className="size-4" aria-hidden="true" />
+              {t.storeChat.newChat}
+            </button>
           </div>
         )}
       </section>
