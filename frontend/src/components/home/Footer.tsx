@@ -43,6 +43,9 @@ const findItFastLinks: FallbackLink[] = [
     { key: "allStores", href: "/stores" },
 ];
 
+/** Live chat + tickets live in the account area; logged-out visitors are sent to log in first. */
+const SUPPORT_CHAT_HREF = "/account/support";
+
 /** Matches the Customer Care column order in the storefront design. */
 const customerCareLinks: FallbackLink[] = [
     { key: "myAccount", href: "/account" },
@@ -54,6 +57,7 @@ const customerCareLinks: FallbackLink[] = [
     { key: "customerService", href: "/contact" },
     { key: "faq", href: "/faq" },
     { key: "becomeSeller", href: "/become-seller" },
+    { key: "supportChat", href: SUPPORT_CHAT_HREF },
 ];
 
 function isFaqHref(href: string): boolean {
@@ -97,6 +101,9 @@ function withRequiredCareLinks(
     }
     if (!next.some((l) => isBecomeSellerHref(l.href))) {
         next.push({ label: labels.becomeSeller, href: "/become-seller" });
+    }
+    if (!next.some((l) => resolveStorefrontHref(l.href).href.split(/[?#]/)[0] === SUPPORT_CHAT_HREF)) {
+        next.push({ label: labels.supportChat, href: SUPPORT_CHAT_HREF });
     }
     return next;
 }

@@ -7,6 +7,7 @@ import {
   LifeBuoy,
   LogOut,
   MapPin,
+  MessageCircle,
   Package,
   ShoppingBag,
   UserRound,
@@ -19,6 +20,7 @@ import {
   isAvatarPresetId,
 } from "@/lib/avatarPresets";
 import type { ApiUser } from "@/lib/api";
+import { useChatUnread } from "@/hooks/useChatUnread";
 import { useI18n } from "@/components/providers/LocaleProvider";
 
 const nav = [
@@ -39,6 +41,13 @@ const nav = [
     label: "My Addresses",
     match: "prefix" as const,
     icon: MapPin,
+  },
+  {
+    href: "/account/messages",
+    label: "Messages",
+    i18nLabel: "messages" as const,
+    match: "prefix" as const,
+    icon: MessageCircle,
   },
   {
     href: "/account/support",
@@ -94,6 +103,7 @@ export default function AccountSidebar() {
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectAuthUser);
   const { t } = useI18n();
+  const chatUnread = useChatUnread(Boolean(user));
 
   const fullName = user
     ? `${user.first_name} ${user.last_name}`.trim()
@@ -162,7 +172,16 @@ export default function AccountSidebar() {
                       strokeWidth={1.9}
                       aria-hidden
                     />
-                    {"i18nLabel" in item ? t.support.navLabel : item.label}
+                    {"i18nLabel" in item
+                      ? item.i18nLabel === "messages"
+                        ? t.storeChat.navLabel
+                        : t.support.navLabel
+                      : item.label}
+                    {item.href === "/account/messages" && chatUnread > 0 ? (
+                      <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold text-white">
+                        {chatUnread}
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );

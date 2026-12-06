@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ApiError, apiFetch } from "@/lib/api";
 import { format } from "@/i18n/config";
@@ -100,13 +101,13 @@ export default function SupportRequestDialog({
                 <FormItem>
                   <FormLabel>{copy.topic}</FormLabel>
                   <FormControl>
-                    <select {...field} className={INPUT_CLASS}>
+                    <NativeSelect {...field} className={INPUT_CLASS}>
                       {CUSTOMER_SUPPORT_CATEGORIES.map((c) => (
                         <option key={c} value={c}>
                           {t.support.categories[c]}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -3,6 +3,7 @@ import {
   CircleHelp,
   ClipboardList,
   Headset,
+  MessagesSquare,
   LifeBuoy,
   FolderTree,
   LayoutDashboard,
@@ -21,7 +22,7 @@ import {
   Users,
   UserRoundPlus,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { NavUser } from "@/components/dashboard/nav-user";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion";
@@ -42,13 +43,16 @@ import {
   SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { useStoreChatSocket } from "@/hooks/use-store-chat-socket";
 import { apiFetch, type StaffRole } from "@/lib/api";
+import type { ChatEvent } from "@/lib/storeChat";
 import {
   CONTENT_PAGE_ROLES,
   HOME_CONTENT_ROLES,
   REVIEW_ROLES,
   SELLER_APPLICATION_ROLES,
   SEO_ROLES,
+  STORE_CHAT_ROLES,
   STORE_ROLES,
   SUPPORT_INBOX_ROLES,
   SUPPORT_REQUEST_ROLES,
@@ -73,7 +77,7 @@ type NavItem = {
   end?: boolean;
   only?: boolean;
   /** Which unread counter (if any) to show next to the label. */
-  badge?: "support";
+  badge?: "support" | "chats";
 };
 
 const workspaceLinks: NavItem[] = [
@@ -180,6 +184,14 @@ const vendorShortcuts: NavItem[] = [
 ];
 
 const supportLinks: NavItem[] = [
+  {
+    to: "/chats",
+    label: "Customer chats",
+    icon: MessagesSquare,
+    roles: STORE_CHAT_ROLES,
+    only: true,
+    badge: "chats",
+  },
   {
     to: "/support/inbox",
     label: "Support inbox",
@@ -317,6 +329,34 @@ function useSupportUnread(role: StaffRole | undefined) {
   return count;
 }
 
+/** Customer chats waiting for a reply + keeps the store "online" for shoppers while the dashboard is open. */
+function useStoreChatPresence(role: StaffRole | undefined) {
+  const [count, setCount] = useState(0);
+  const enabled = Boolean(role && STORE_CHAT_ROLES.includes(role));
+  const refresh = useCallback(() => {
+    if (document.hidden) return;
+    apiFetch<{ unread_count: number }>("/api/chat/unread-count?as=store", { method: "GET" })
+      .then((data) => setCount(data.unread_count))
+      .catch(() => undefined);
+  }, []);
+  useStoreChatSocket(
+    useCallback(
+      (event: ChatEvent) => {
+        if (event.type === "message" || event.type === "read") refresh();
+      },
+      [refresh],
+    ),
+    enabled,
+  );
+  useEffect(() => {
+    if (!enabled) return;
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    return () => window.clearInterval(timer);
+  }, [enabled, refresh]);
+  return enabled ? count : 0;
+}
+
 function SimpleLink({
   link,
   pathname,
@@ -356,6 +396,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const logoHref = user ? ROLE_HOME[user.role] : "/";
   const role = user?.role;
   const supportUnread = useSupportUnread(role);
+  const chatUnread = useStoreChatPresence(role);
 
   const workspace = filterLinks(workspaceLinks, role);
   const catalog = filterLinks(catalogLinks, role);
@@ -507,7 +548,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                       link={link}
                       pathname={pathname}
                       search={search}
-                      badge={link.badge === "support" ? supportUnread : 0}
+                      badge={link.badge === "support" ? supportUnread : link.badge === "chats" ? chatUnread : 0}
                     />
                   ))}
                 </NavGroup>

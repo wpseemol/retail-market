@@ -45,6 +45,8 @@ import { sellerApplicationsRouter } from "./routes/sellerApplications.js";
 import { dashboardSellerApplicationsRouter } from "./routes/dashboardSellerApplications.js";
 import { supportRouter } from "./routes/support.js";
 import { dashboardSupportRouter } from "./routes/dashboardSupport.js";
+import { storeChatRouter } from "./routes/storeChat.js";
+import { attachChatSocket } from "./lib/chatSocket.js";
 import { requireAppKeys } from "./middleware/appKeys.js";
 import { closeKvStore, initKvStore } from "./lib/kvStore.js";
 import {
@@ -128,6 +130,7 @@ app.use("/api/home", publicHomeRouter);
 app.use("/api/home", publicHomeBlocksRouter);
 app.use("/api/seller-applications", sellerApplicationsRouter);
 app.use("/api/support", supportRouter);
+app.use("/api/chat", storeChatRouter);
 app.use("/api/dashboard/auth", dashboardAuthRouter);
 app.use("/api/dashboard/users", dashboardUsersRouter);
 app.use("/api/dashboard/shops", dashboardVendorsRouter);
@@ -179,13 +182,15 @@ async function start() {
   const passenger = (globalThis as { PhusionPassenger?: PassengerRuntime }).PhusionPassenger;
   if (passenger) {
     passenger.configure({ autoInstall: false });
-    app.listen("passenger" as never, () => {
+    const server = app.listen("passenger" as never, () => {
       console.log(`Server running on Passenger (storage: ${storage})`);
     });
+    attachChatSocket(server);
   } else {
-    app.listen(env.port, "0.0.0.0", () => {
+    const server = app.listen(env.port, "0.0.0.0", () => {
       console.log(`Server running on port ${env.port} (storage: ${storage})`);
     });
+    attachChatSocket(server);
   }
 }
 

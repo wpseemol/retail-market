@@ -212,6 +212,8 @@ model User {
   supportTickets      SupportTicket[]       @relation("SupportTicketRequester")
   assignedTickets     SupportTicket[]       @relation("SupportTicketAssignee")
   supportMessages     SupportMessage[]      @relation("SupportMessageAuthor")
+  storeChats          StoreChat[]           @relation("StoreChatCustomer")
+  storeChatMessages   StoreChatMessage[]    @relation("StoreChatSender")
 
   @@map("users")
 }
@@ -471,6 +473,7 @@ model Vendor {
   settlements         OrderVendorSettlement[]
   sellerApplications  SellerApplication[]
   supportTickets      SupportTicket[]
+  storeChats          StoreChat[]
 
   @@map("vendors")
 }
@@ -1538,4 +1541,44 @@ model SupportSettings {
   updated_at         DateTime @updatedAt
 
   @@map("support_settings")
+}
+
+/// Direct customer ↔ store conversation (one per customer per store). Real-time over WebSocket
+/// with HTTP polling as the fallback; presence of the store team drives the “Online” badge.
+model StoreChat {
+  id                   BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  vendor_id            BigInt   @db.UnsignedBigInt
+  customer_id          BigInt   @db.UnsignedBigInt
+  last_message_at      DateTime @default(now())
+  last_message_preview String?  @db.VarChar(160)
+  /// Messages the customer has not read yet.
+  customer_unread      Int      @default(0)
+  /// Messages the store team has not read yet.
+  store_unread         Int      @default(0)
+  created_at           DateTime @default(now())
+
+  vendor   Vendor             @relation(fields: [vendor_id], references: [id], onDelete: Cascade)
+  customer User               @relation("StoreChatCustomer", fields: [customer_id], references: [id], onDelete: Cascade)
+  messages StoreChatMessage[]
+
+  @@unique([vendor_id, customer_id])
+  @@index([customer_id, last_message_at])
+  @@index([vendor_id, last_message_at])
+  @@map("store_chats")
+}
+
+model StoreChatMessage {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  chat_id    BigInt   @db.UnsignedBigInt
+  sender_id  BigInt?  @db.UnsignedBigInt
+  /// `customer` or `store`.
+  side       String   @db.VarChar(8)
+  body       String   @db.Text
+  created_at DateTime @default(now())
+
+  chat   StoreChat @relation(fields: [chat_id], references: [id], onDelete: Cascade)
+  sender User?     @relation("StoreChatSender", fields: [sender_id], references: [id], onDelete: SetNull)
+
+  @@index([chat_id, id])
+  @@map("store_chat_messages")
 }

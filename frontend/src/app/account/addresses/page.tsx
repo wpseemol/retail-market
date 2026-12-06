@@ -8,6 +8,7 @@ import {
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AuthInput from "@/components/auth/AuthInput";
+import { NativeSelect } from "@/components/ui/native-select";
 import { apiFetch, ApiError } from "@/lib/api";
 import {
   type AddressFormField,
@@ -417,7 +418,7 @@ export default function AddressesPage() {
                       >
                         Address type
                       </label>
-                      <select
+                      <NativeSelect
                         id="address-type"
                         value={form.type}
                         onChange={(e) => {
@@ -433,7 +434,7 @@ export default function AddressesPage() {
                         <option value="both">Shipping & billing</option>
                         <option value="shipping">Shipping only</option>
                         <option value="billing">Billing only</option>
-                      </select>
+                      </NativeSelect>
                     </div>
                   </div>
 

@@ -28,6 +28,7 @@ import {
   SupportTicketPage,
   SupportTicketsPage,
 } from "./pages/support";
+import { StoreChatsPage } from "./pages/chats";
 import { HomeContentPage, SeoSettingsPage } from "./pages/marketing";
 import { FaqPageEditor, PrivacyPageEditor, TermsPageEditor } from "./pages/content";
 import {
@@ -68,6 +69,7 @@ import {
   STORE_MANAGE_ROLES,
   STORE_EDIT_ROLES,
   STORE_ROLES,
+  STORE_CHAT_ROLES,
   SUPPORT_INBOX_ROLES,
   SUPPORT_REQUEST_ROLES,
   SUPPORT_SETTINGS_ROLES,
@@ -126,6 +128,10 @@ export default function App() {
           <Route element={<ProtectedRoute roles={SUPPORT_REQUEST_ROLES} />}>
             <Route path="support/tickets" element={<SupportTicketsPage />} />
             <Route path="support/tickets/:id" element={<SupportTicketPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute roles={STORE_CHAT_ROLES} />}>
+            <Route path="chats" element={<StoreChatsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={SUPPORT_INBOX_ROLES} />}>

@@ -35,6 +35,7 @@ import {
 } from "@/lib/validators/bulkOrder";
 import { useAppDispatch } from "@/store/hooks";
 import { removeOrderedLines } from "@/store/cartSlice";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const inputClass =
     "flex h-11 w-full rounded-md border border-border-default bg-bg-base px-3 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-brand-primary";
@@ -679,8 +680,9 @@ function BulkOrderForm({ account }: { account: AccountContact }) {
                             {addresses.length > 0 ? (
                                 <label className="sm:col-span-2 text-sm text-text-primary">
                                     {copy.savedAddress}
-                                    <select
-                                        className={`${inputClass} mt-2`}
+                                    <NativeSelect
+                                        className={inputClass}
+                                        wrapperClassName="mt-2"
                                         defaultValue=""
                                         onChange={(event) => applyAddress(event.target.value)}
                                     >
@@ -690,7 +692,7 @@ function BulkOrderForm({ account }: { account: AccountContact }) {
                                                 {[item.label, item.line1, item.city].filter(Boolean).join(" · ")}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 </label>
                             ) : null}
                             <FormField

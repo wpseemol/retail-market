@@ -1,0 +1,169 @@
+import type { Prisma, StoreChat, StoreChatMessage } from "@prisma/client";
+import { prisma } from "./prisma.js";
+import { toPublicMedia } from "./user.js";
+import { notifyUsers } from "./notifications.js";
+import { emitToUsers, storeMemberIds, storePresence, type ChatSide } from "./chatSocket.js";
+
+export const CHAT_PAGE_SIZE = 100;
+
+export function previewText(body: string, max = 140) {
+  const flat = body.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+}
+
+export type PublicChatMessage = {
+  id: string;
+  side: ChatSide;
+  body: string;
+  created_at: string;
+};
+
+export function toPublicChatMessage(m: Pick<StoreChatMessage, "id" | "side" | "body" | "created_at">): PublicChatMessage {
+  return {
+    id: m.id.toString(),
+    side: m.side === "store" ? "store" : "customer",
+    body: m.body,
+    created_at: m.created_at.toISOString(),
+  };
+}
+
+const chatInclude = {
+  vendor: {
+    select: {
+      id: true,
+      shop_name: true,
+      shop_name_bn: true,
+      slug: true,
+      status: true,
+      logo: true,
+    },
+  },
+  customer: {
+    select: { id: true, first_name: true, last_name: true, avatar: true },
+  },
+} satisfies Prisma.StoreChatInclude;
+
+export { chatInclude };
+
+export type ChatWithRelations = Prisma.StoreChatGetPayload<{ include: typeof chatInclude }>;
+
+/** Chat summary as seen by one side. Presence is only attached for the customer view. */
+export function toPublicChat(
+  chat: ChatWithRelations,
+  side: ChatSide,
+  extra?: { online?: boolean; last_seen_at?: string | null },
+) {
+  return {
+    id: chat.id.toString(),
+    store: {
+      id: chat.vendor.id.toString(),
+      name: chat.vendor.shop_name,
+      name_bn: chat.vendor.shop_name_bn,
+      slug: chat.vendor.slug,
+      logo: toPublicMedia(chat.vendor.logo),
+      ...(extra ? { online: extra.online ?? false, last_seen_at: extra.last_seen_at ?? null } : {}),
+    },
+    customer: {
+      id: chat.customer.id.toString(),
+      name: `${chat.customer.first_name} ${chat.customer.last_name}`.trim(),
+      avatar: toPublicMedia(chat.customer.avatar),
+    },
+    preview: chat.last_message_preview,
+    unread: side === "customer" ? chat.customer_unread : chat.store_unread,
+    last_message_at: chat.last_message_at.toISOString(),
+    created_at: chat.created_at.toISOString(),
+  };
+}
+
+/**
+ * Which side of a chat the user is on for this request.
+ * `as=store` needs a membership (owner / helper) of the chat's store; `as=customer` the chat's customer.
+ */
+export async function resolveChatAccess(
+  chatId: bigint,
+  userId: bigint,
+  as: ChatSide,
+): Promise<{ chat: ChatWithRelations; side: ChatSide } | null> {
+  const chat = await prisma.storeChat.findUnique({ where: { id: chatId }, include: chatInclude });
+  if (!chat) return null;
+  if (as === "customer") {
+    return chat.customer_id === userId ? { chat, side: "customer" } : null;
+  }
+  const members = await storeMemberIds(chat.vendor_id);
+  return members.includes(userId.toString()) ? { chat, side: "store" } : null;
+}
+
+/** Store the user works for, or null (customers, staff without a store). */
+export async function userStoreId(userId: bigint): Promise<bigint | null> {
+  const member = await prisma.vendorMember.findFirst({ where: { user_id: userId }, select: { vendor_id: true } });
+  if (member) return member.vendor_id;
+  const owned = await prisma.vendor.findFirst({
+    where: { user_id: userId, deleted_at: null },
+    select: { id: true },
+  });
+  return owned?.id ?? null;
+}
+
+/**
+ * Save a message, bump the unread counter of the other side and push it over WebSocket.
+ * The store team is also notified (inbox bell) when they had nothing unread yet.
+ */
+export async function postChatMessage(params: {
+  chat: StoreChat;
+  side: ChatSide;
+  senderId: bigint;
+  body: string;
+  senderName: string;
+  storeName: string;
+}): Promise<PublicChatMessage> {
+  const { chat, side, senderId, body } = params;
+  const wasStoreUnread = chat.store_unread;
+
+  const [message] = await prisma.$transaction([
+    prisma.storeChatMessage.create({ data: { chat_id: chat.id, sender_id: senderId, side, body } }),
+    prisma.storeChat.update({
+      where: { id: chat.id },
+      data: {
+        last_message_at: new Date(),
+        last_message_preview: previewText(body, 160),
+        ...(side === "customer" ? { store_unread: { increment: 1 } } : { customer_unread: { increment: 1 } }),
+      },
+    }),
+  ]);
+
+  const publicMessage = toPublicChatMessage(message);
+  const members = await storeMemberIds(chat.vendor_id);
+  const event = { type: "message" as const, chat_id: chat.id.toString(), message: publicMessage };
+  emitToUsers([chat.customer_id], event, "customer");
+  emitToUsers(members, event, "store");
+
+  if (side === "customer" && wasStoreUnread === 0) {
+    const presence = await storePresence(chat.vendor_id);
+    // Online teams already see it live; offline ones get the bell + link.
+    if (!presence.online) {
+      await notifyUsers(
+        members.map((id) => BigInt(id)),
+        {
+          type: "store_chat",
+          title: `New message from ${params.senderName}`,
+          body: previewText(body, 160),
+          link: `/chats?c=${chat.id.toString()}`,
+        },
+      ).catch(() => undefined);
+    }
+  }
+
+  return publicMessage;
+}
+
+export async function markChatRead(chat: StoreChat, side: ChatSide) {
+  const unread = side === "customer" ? chat.customer_unread : chat.store_unread;
+  if (unread === 0) return;
+  await prisma.storeChat.update({
+    where: { id: chat.id },
+    data: side === "customer" ? { customer_unread: 0 } : { store_unread: 0 },
+  });
+  const event = { type: "read" as const, chat_id: chat.id.toString(), side };
+  if (side === "customer") emitToUsers(await storeMemberIds(chat.vendor_id), event, "store");
+  else emitToUsers([chat.customer_id], event, "customer");
+}

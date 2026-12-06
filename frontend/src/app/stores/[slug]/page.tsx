@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { AnnouncementBar } from "@/components/showcase/AnnouncementBar";
+import StoreChatButton from "@/components/chat/StoreChatButton";
 import { ShowcaseBreadcrumb } from "@/components/showcase/ShowcaseBreadcrumb";
 import { ShowcaseHero } from "@/components/showcase/ShowcaseHero";
 import { ShowcaseSections } from "@/components/showcase/ShowcaseSections";
@@ -131,6 +132,13 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
             </span>
           }
         />
+
+        <section aria-label={dict.storeChat.statusLabel} className="border-b border-border-default bg-bg-surface">
+          <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <p className="m-0 text-sm text-text-secondary">{dict.storeChat.dialog.description.split(".")[0]}.</p>
+            <StoreChatButton storeId={store.id} storeSlug={store.slug} storeName={display.name} />
+          </div>
+        </section>
 
         {store.brands.length > 0 ? (
           <section aria-labelledby="store-brands" className="border-b border-border-default bg-bg-subtle/40">

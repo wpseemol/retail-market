@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Select dropdown arrow fixed (live chat topic + two more)
+
+- `components/ui/native-select.tsx` (new): `NativeSelect` hides the browser arrow (it hugged the right border) and draws a `ChevronDown` inset 14 px, with right padding so long labels never run under it.
+- Used in `components/support/SupportRequestDialog.tsx` (live chat / ticket topic), `app/account/addresses/page.tsx` (address type) and `components/bulk/BulkOrderPageContent.tsx` (saved address) — the same flaw was in all three.
+
 ### Account pages: back inside the site container
 
 - `app/account/layout.tsx`: removed `max-w-full` from the wrapper. It overrode the `container` max-width, so `/account`, `/account/orders`, `/account/addresses` and `/account/support/*` stretched edge to edge on wide screens instead of lining up with the header, footer and other pages (`container mx-auto px-4 sm:px-6`).
