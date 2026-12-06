@@ -512,13 +512,13 @@ storeChatRouter.post(
       senderId: req.auth!.userId,
       body: parsed.data.message,
       senderName: `${user.first_name} ${user.last_name}`.trim(),
-      storeName: "Website support",
+      storeName: "Niyenin support",
     });
     // Store owners work in the dashboard, so ring their bell (shoppers see the badge on the storefront).
     if (target.role === "vendor") {
       await notifyUsers([target.id], {
         type: "store_chat",
-        title: "New message from website support",
+        title: "New message from Niyenin support",
         body: previewText(parsed.data.message, 160),
         link: `/chats?c=${chat.id.toString()}`,
       }).catch(() => undefined);

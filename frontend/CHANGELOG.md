@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Messages: "Website support" badge
+
+- `src/components/chat/StoreChatThread.tsx`: replies written by website support (`message.staff`) get a highlighted bubble and a **Website support** badge instead of the store name, so shoppers can tell them apart from the store. Also applies to messages website support sends first. `src/lib/chat.ts`: `ChatMessage.staff`; `src/i18n/dictionaries/{en,bn}.ts`: `storeChat.supportBadge`, `supportBadgeHint`.
+
 ### Count badge: number centred in the circle
 
 - `src/components/home/NavCountBadge.tsx`: the digits sat about 1px above the middle of the green circle (measured on a zoomed screenshot); the label is now wrapped in a span nudged down 1px. Applies to cart, wishlist, account and tab-bar badges.

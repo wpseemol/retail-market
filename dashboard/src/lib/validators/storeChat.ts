@@ -26,3 +26,16 @@ export const chatRetentionFormSchema = z.object({
   retention: z.enum(["off", "1", "2", "3", "6"]),
 });
 export type ChatRetentionFormValues = z.infer<typeof chatRetentionFormSchema>;
+
+/** Website support writes first to a shopper or a store owner. */
+export const directMessageSchema = z.object({
+  user_id: z.string().regex(/^\d{1,19}$/, "Pick who to message"),
+  message: withSafeInput(
+    z
+      .string()
+      .trim()
+      .min(1, "Write a message")
+      .max(CHAT_MESSAGE_MAX, `Message must be at most ${CHAT_MESSAGE_MAX} characters`),
+  ),
+});
+export type DirectMessageValues = z.infer<typeof directMessageSchema>;

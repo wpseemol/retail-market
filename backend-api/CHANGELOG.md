@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: website-support messages and direct messages
+
+- Migration `20261207000000_chat_message_staff` (applied locally): `store_chat_messages.staff` (boolean, default false) with a backfill for old replies in support chats and for admin / moderator replies in store chats.
+- `src/lib/storeChat.ts`: messages expose `staff`; `postChatMessage` takes `staff`. `src/routes/storeChat.ts`: a store-side reply is `staff` when the chat is a support chat or the sender is not on the store's team (super admin / admin oversight). New `GET /direct/targets` and `POST /direct` (super admin / admin only) let website support write first to a shopper or store owner (support chat, bell notification for store owners). `GET /unread-count?as=store` also counts unread website-support messages for store owners. `src/validators/storeChat.ts`: `directChatSchema`, `directTargetsQuerySchema`.
+- `src/lib/chatSocket.ts`: `emitToChatCustomer` — support-chat events also reach the shopper's dashboard (store-side) socket, so a store owner gets website-support messages and typing live. `src/routes/dashboardChatData.ts`: export marks these messages as `website_support`.
+- `API.md`: documented.
+
 ### Chats: product cards inside messages
 
 - Migration `20261206230000_chat_message_product`: `store_chat_messages.product_id` (FK, SET NULL) and a data fix that turns old `About this product: … /shop/<slug>` text messages into cards.

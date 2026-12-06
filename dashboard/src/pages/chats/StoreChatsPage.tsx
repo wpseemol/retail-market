@@ -6,8 +6,10 @@ import {
     ArrowLeft,
     ExternalLink,
     Eye,
+    Headset,
     Loader2,
     MessageCircle,
+    MessageSquarePlus,
     Package,
     RefreshCw,
     SendHorizontal,
@@ -24,6 +26,7 @@ import {
     type ChatMessageProduct,
     type ChatEvent,
     type ChatMessage,
+    type ChatSide,
     type StoreChat,
 } from "@/lib/storeChat";
 import {
@@ -31,6 +34,7 @@ import {
     type StoreChatReplyValues,
 } from "@/lib/validators/storeChat";
 import { ChatDataDialog } from "@/components/chats/ChatDataDialog";
+import { DirectMessageDialog } from "@/components/chats/DirectMessageDialog";
 import { useStoreChatSocket } from "@/hooks/use-store-chat-socket";
 import { AvatarPresetSvg, isAvatarPresetId } from "@/lib/avatarPresets";
 import { useStableCallback } from "@/hooks/use-stable-callback";
@@ -166,13 +170,45 @@ function MessageText({ text, onDark }: { text: string; onDark: boolean }) {
     );
 }
 
+/** Small "Niyenin support" pill that marks messages written by the platform, not by a store. */
+function SupportBadge({ className }: { className?: string }) {
+    return (
+        <span
+            title="Sent by the Niyenin support team, not by the store"
+            className={cn(
+                "inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white",
+                className,
+            )}
+        >
+            <Headset className="size-3" aria-hidden />
+            Niyenin support
+        </span>
+    );
+}
+
+/** Round icon used instead of a shopper photo for the "Niyenin support" thread a store owner sees. */
+function SupportAvatar({ className }: { className?: string }) {
+    return (
+        <span
+            className={cn(
+                "flex shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white",
+                className,
+            )}
+        >
+            <Headset className="size-1/2" aria-hidden />
+        </span>
+    );
+}
+
 /** Store owners / helpers answer shoppers here. Live over WebSocket; polls if sockets are blocked. */
 export default function StoreChatsPage() {
     const [params, setParams] = useSearchParams();
     const role = useAuthStore((s) => s.user?.role);
     const isModerator = role === "moderator";
     const isPlatformStaff = role === "super_admin" || role === "admin";
+    const isVendor = role === "vendor";
     const activeId = params.get("c");
+    const [directOpen, setDirectOpen] = useState(false);
     const [chats, setChats] = useState<StoreChat[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
@@ -184,23 +220,48 @@ export default function StoreChatsPage() {
         nonce: number;
     } | null>(null);
 
-    const loadList = useCallback(() => {
-        return apiFetch<{ chats: StoreChat[] }>(
-            "/api/chat/conversations?as=store",
-            { method: "GET" },
-        )
-            .then((data) => {
-                setChats(data.chats);
-                setError(null);
-            })
-            .catch((err: unknown) => {
-                setError(
-                    err instanceof ApiError
-                        ? err.message
-                        : "Could not load customer chats",
-                );
-            });
-    }, []);
+    const chatsRef = useRef<StoreChat[] | null>(null);
+    useEffect(() => {
+        chatsRef.current = chats;
+    }, [chats]);
+
+    const loadList = useCallback(async () => {
+        let teamError: unknown = null;
+        const [team, support] = await Promise.all([
+            apiFetch<{ chats: StoreChat[] }>(
+                "/api/chat/conversations?as=store",
+                { method: "GET" },
+            ).catch((err: unknown) => {
+                teamError = err;
+                return { chats: [] as StoreChat[] };
+            }),
+            // A store owner can be written to by Niyenin support: those chats use the shopper side.
+            isVendor
+                ? apiFetch<{ chats: StoreChat[] }>(
+                      "/api/chat/conversations?as=customer",
+                      { method: "GET" },
+                  ).catch(() => ({ chats: [] as StoreChat[] }))
+                : Promise.resolve({ chats: [] as StoreChat[] }),
+        ]);
+        const known = new Set(team.chats.map((c) => c.id));
+        const fromSupport = support.chats
+            .filter((c) => c.kind === "support" && !known.has(c.id))
+            .map((c) => ({ ...c, viewAs: "customer" as const }));
+        if (teamError && fromSupport.length === 0) {
+            setError(
+                teamError instanceof ApiError
+                    ? teamError.message
+                    : "Could not load customer chats",
+            );
+            return;
+        }
+        setChats(
+            [...team.chats, ...fromSupport].sort((a, b) =>
+                b.last_message_at.localeCompare(a.last_message_at),
+            ),
+        );
+        setError(null);
+    }, [isVendor]);
 
     useEffect(() => {
         void loadList();
@@ -221,7 +282,13 @@ export default function StoreChatsPage() {
                 void loadList();
             } else if (event.type === "read") {
                 void loadList();
-            } else if (event.type === "typing" && event.side === "customer") {
+            } else if (event.type === "typing") {
+                // Show typing only from the other side of that conversation.
+                const mine = chatsRef.current?.find(
+                    (c) => c.id === event.chat_id,
+                )?.viewAs;
+                const other = mine === "customer" ? "store" : "customer";
+                if (event.side !== other) return;
                 setTypingChat(event.chat_id);
                 window.clearTimeout(typingTimer.current);
                 typingTimer.current = window.setTimeout(
@@ -252,13 +319,23 @@ export default function StoreChatsPage() {
                 title="Customer chats"
                 description={
                     isModerator
-                        ? "Customers who start a chat without picking a product land here. You show as online to them while this dashboard is open."
+                        ? "Customers who start a chat without picking a product land here. You show as online to them while this dashboard is open. Your replies show with a “Niyenin support” badge."
                         : isPlatformStaff
-                          ? "Every conversation between shoppers and stores — product questions, store chats and support. You can read and answer them all; a reply shows to the shopper as the store's reply."
-                          : "Shoppers who message your store or ask about your products appear here. You show as online to them while this dashboard is open."
+                          ? "Every conversation between shoppers and stores — product questions, store chats and support. You can read and answer them all, or write first with New message. Your replies show with a “Niyenin support” badge."
+                          : "Shoppers who message your store or ask about your products appear here. Messages from the Niyenin support team show with a “Niyenin support” badge. You show as online to them while this dashboard is open."
                 }
                 actions={
                     <>
+                        {isPlatformStaff ? (
+                            <Button
+                                size="sm"
+                                onClick={() => setDirectOpen(true)}
+                                className="gap-1.5"
+                            >
+                                <MessageSquarePlus className="size-4" /> New
+                                message
+                            </Button>
+                        ) : null}
                         {role === "super_admin" ? <ChatDataDialog /> : null}
                         <span
                             className={cn(
@@ -338,10 +415,14 @@ export default function StoreChatsPage() {
                                             chat.id === activeId && "bg-muted",
                                         )}
                                     >
-                                        <CustomerAvatar
-                                            chat={chat}
-                                            className="size-10"
-                                        />
+                                        {chat.viewAs === "customer" ? (
+                                            <SupportAvatar className="size-10" />
+                                        ) : (
+                                            <CustomerAvatar
+                                                chat={chat}
+                                                className="size-10"
+                                            />
+                                        )}
                                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                             <span className="flex items-center justify-between gap-2">
                                                 <span
@@ -352,7 +433,9 @@ export default function StoreChatsPage() {
                                                             : "font-medium",
                                                     )}
                                                 >
-                                                    {chat.customer.name}
+                                                    {chat.viewAs === "customer"
+                                                        ? "Niyenin support"
+                                                        : chat.customer.name}
                                                 </span>
                                                 <span className="shrink-0 text-[11px] text-muted-foreground">
                                                     {formatChatTime(
@@ -422,10 +505,12 @@ export default function StoreChatsPage() {
                             "hidden lg:flex lg:items-center lg:justify-center",
                     )}
                 >
-                    {activeId ? (
+                    {activeId && (chats !== null || error) ? (
                         <ChatThread
-                            key={activeId}
+                            key={`${activeId}:${active?.viewAs ?? "store"}`}
                             chatId={activeId}
+                            viewAs={active?.viewAs ?? "store"}
+                            isStaff={isPlatformStaff || isModerator}
                             summary={active}
                             socketLive={status === "live"}
                             typing={typingChat === activeId}
@@ -440,17 +525,26 @@ export default function StoreChatsPage() {
                         />
                     ) : (
                         <p className="m-0 px-6 py-16 text-center text-sm text-muted-foreground">
-                            Select a conversation to reply.
+                            {activeId
+                                ? "Loading…"
+                                : "Select a conversation to reply."}
                         </p>
                     )}
                 </section>
             </div>
+            <DirectMessageDialog
+                open={directOpen}
+                onOpenChange={setDirectOpen}
+                onSent={() => void loadList()}
+            />
         </div>
     );
 }
 
 function ChatThread({
     chatId,
+    viewAs,
+    isStaff,
     summary,
     socketLive,
     typing,
@@ -460,6 +554,10 @@ function ChatThread({
     onRead,
 }: {
     chatId: string;
+    /** `store` = the store team / platform staff; `customer` = a store owner reading Niyenin support. */
+    viewAs: ChatSide;
+    /** Moderator / admin / super admin: website-support messages are theirs. */
+    isStaff: boolean;
     summary: StoreChat | null;
     socketLive: boolean;
     typing: boolean;
@@ -504,7 +602,7 @@ function ChatThread({
         (mode: "full" | "poll") => {
             const after = mode === "poll" ? lastId.current : 0;
             return apiFetch<ThreadResponse>(
-                `/api/chat/conversations/${chatId}?as=store&after=${after}`,
+                `/api/chat/conversations/${chatId}?as=${viewAs}&after=${after}`,
                 { method: "GET" },
             )
                 .then((data) => {
@@ -527,7 +625,7 @@ function ChatThread({
                     if (mode === "full") setLoading(false);
                 });
         },
-        [chatId, merge, onReadStable],
+        [chatId, viewAs, merge, onReadStable],
     );
 
     useEffect(() => {
@@ -540,8 +638,8 @@ function ChatThread({
         seenNonce.current = incoming.nonce;
         merge([incoming.message]);
         // Viewing the thread means it is read; the poll marks it read server-side.
-        if (incoming.message.side === "customer") void load("poll");
-    }, [incoming, load, merge]);
+        if (incoming.message.side !== viewAs) void load("poll");
+    }, [incoming, load, merge, viewAs]);
 
     useEffect(() => {
         if (socketLive) return;
@@ -564,7 +662,7 @@ function ChatThread({
     async function onSubmit(values: StoreChatReplyValues) {
         try {
             const data = await apiFetch<{ message: ChatMessage }>(
-                `/api/chat/conversations/${chatId}/messages?as=store`,
+                `/api/chat/conversations/${chatId}/messages?as=${viewAs}`,
                 {
                     method: "POST",
                     body: { body: values.body },
@@ -619,13 +717,23 @@ function ChatThread({
                 >
                     <ArrowLeft className="size-4" />
                 </Button>
-                <CustomerAvatar chat={chat} className="size-10" />
+                {viewAs === "customer" ? (
+                    <SupportAvatar className="size-10" />
+                ) : (
+                    <CustomerAvatar chat={chat} className="size-10" />
+                )}
                 <div className="min-w-0">
                     <h2 className="m-0 truncate text-base font-semibold">
-                        {chat.customer.name}
+                        {viewAs === "customer"
+                            ? "Niyenin support"
+                            : chat.customer.name}
                     </h2>
                     <p className="m-0 text-xs text-muted-foreground">
-                        {typing ? "typing…" : "Customer"}
+                        {typing
+                            ? "typing…"
+                            : viewAs === "customer"
+                              ? "The platform team writes to you here — reply below"
+                              : "Customer"}
                     </p>
                 </div>
             </header>
@@ -646,8 +754,9 @@ function ChatThread({
                         {chat.store.name}
                     </span>
                     <span className="text-muted-foreground">
-                        — you see it as platform staff; your reply shows to the
-                        shopper as the store's reply.
+                        — you see it as platform staff; your replies are marked
+                        “Niyenin support”, so the shopper knows they are not
+                        from the store.
                     </span>
                 </div>
             ) : null}
@@ -691,46 +800,63 @@ function ChatThread({
                     className="m-0 flex list-none flex-col gap-3 p-0"
                     aria-live="polite"
                 >
-                    {messages.map((m) => (
-                        <li
-                            key={m.id}
-                            className={cn(
-                                "flex flex-col gap-1",
-                                m.side === "store"
-                                    ? "items-end"
-                                    : "items-start",
-                            )}
-                        >
-                            {m.product ? (
-                                <ProductMessageCard product={m.product} />
-                            ) : null}
-                            {m.body ? (
-                                <div
-                                    className={cn(
-                                        "max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
-                                        m.side === "store"
-                                            ? "rounded-br-sm bg-brand-primary text-white"
-                                            : "rounded-bl-sm border border-border bg-card text-foreground",
-                                    )}
-                                >
-                                    <MessageText
-                                        text={m.body}
-                                        onDark={m.side === "store"}
-                                    />
-                                </div>
-                            ) : null}
-                            <span className="px-1 text-[11px] text-muted-foreground">
-                                {m.side === "store"
-                                    ? chat.oversight
-                                        ? "Store (platform reply)"
-                                        : chat.kind === "support"
-                                          ? "Support team"
-                                          : "Your store"
-                                    : chat.customer.name}{" "}
-                                · {formatChatTime(m.created_at)}
-                            </span>
-                        </li>
-                    ))}
+                    {messages.map((m) => {
+                        // Website-support messages are "mine" only for staff; a store owner sees them as incoming.
+                        const mine =
+                            viewAs === "customer"
+                                ? m.side === "customer"
+                                : m.side === "store" && (!m.staff || isStaff);
+                        const fromSupport = Boolean(m.staff) || (viewAs === "customer" && m.side === "store");
+                        return (
+                            <li
+                                key={m.id}
+                                className={cn(
+                                    "flex flex-col gap-1",
+                                    mine ? "items-end" : "items-start",
+                                )}
+                            >
+                                {m.product ? (
+                                    <ProductMessageCard product={m.product} />
+                                ) : null}
+                                {m.body ? (
+                                    <div
+                                        className={cn(
+                                            "max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-sm",
+                                            fromSupport
+                                                ? cn(
+                                                      "bg-indigo-600 text-white",
+                                                      mine
+                                                          ? "rounded-br-sm"
+                                                          : "rounded-bl-sm",
+                                                  )
+                                                : mine
+                                                  ? "rounded-br-sm bg-brand-primary text-white"
+                                                  : "rounded-bl-sm border border-border bg-card text-foreground",
+                                        )}
+                                    >
+                                        <MessageText
+                                            text={m.body}
+                                            onDark={mine || fromSupport}
+                                        />
+                                    </div>
+                                ) : null}
+                                <span className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
+                                    {fromSupport ? (
+                                        <SupportBadge />
+                                    ) : m.side === "store" ? (
+                                        chat.oversight
+                                            ? chat.store.name
+                                            : "Your store"
+                                    ) : viewAs === "customer" ? (
+                                        "You"
+                                    ) : (
+                                        chat.customer.name
+                                    )}{" "}
+                                    · {formatChatTime(m.created_at)}
+                                </span>
+                            </li>
+                        );
+                    })}
                     <div ref={bottomRef} />
                 </ol>
             </div>

@@ -12,6 +12,8 @@ export type StoreChat = {
   store: { id: string; name: string; slug?: string };
   /** Super admin / admin looking at a chat that belongs to another store (or to support). */
   oversight?: boolean;
+  /** Which side the signed-in user is on: store team (default) or the shopper side of a support chat. */
+  viewAs?: ChatSide;
   customer: { id: string; name: string; avatar: { id: string; path: string } | null; avatar_preset?: string | null };
   preview: string | null;
   unread: number;
@@ -35,7 +37,21 @@ export type ChatMessage = {
   /** Empty when the message is only a product card. */
   body: string;
   product?: ChatMessageProduct | null;
+  /** Written by website support (moderator / admin / super admin), not by the store. */
+  staff?: boolean;
   created_at: string;
+};
+
+/** A shopper or store owner that website support can message directly. */
+export type DirectTarget = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  avatar: { id: string; path: string } | null;
+  avatar_preset: string | null;
+  store_name: string | null;
 };
 
 export type ChatEvent =

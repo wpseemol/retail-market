@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Pencil, Search, Shield, UserPlus, UserRound, Users } from "lucide-react";
+import { MessageSquarePlus, Pencil, Search, Shield, UserPlus, UserRound, Users } from "lucide-react";
 import {
     ApiError,
     apiFetch,
@@ -14,6 +14,10 @@ import { useAuthStore } from "@/store/auth";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion";
 import { PageHeader } from "@/components/dashboard/page-shell";
 import { CreateUserDialog } from "@/components/users/CreateUserDialog";
+import {
+    DirectMessageDialog,
+    type DirectMessageTarget,
+} from "@/components/chats/DirectMessageDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +55,10 @@ function initials(user: ManagedUser) {
 
 export function UsersPage() {
     const token = useAuthStore((s) => s.token);
+    const me = useAuthStore((s) => s.user);
+    const canMessage = me?.role === "super_admin" || me?.role === "admin";
+    const [messageTarget, setMessageTarget] =
+        useState<DirectMessageTarget | null>(null);
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
     const [createOpen, setCreateOpen] = useState(false);
@@ -313,7 +321,29 @@ export function UsersPage() {
                         ) : (
                             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                 {users.map((user) => (
-                                    <li key={user.id}>
+                                    <li key={user.id} className="relative">
+                                        {canMessage &&
+                                        (user.role === "customer" ||
+                                            user.role === "vendor") &&
+                                        user.status === "active" &&
+                                        user.id !== me?.id ? (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="absolute right-3 top-3 z-10 h-7 gap-1 px-2 text-xs"
+                                                onClick={() =>
+                                                    setMessageTarget({
+                                                        id: user.id,
+                                                        name: `${user.first_name} ${user.last_name}`.trim(),
+                                                        hint: user.email,
+                                                    })
+                                                }
+                                            >
+                                                <MessageSquarePlus className="size-3" />
+                                                Message
+                                            </Button>
+                                        ) : null}
                                         <Link
                                             to={`/users/${user.id}`}
                                             className="group flex h-full flex-col gap-3 rounded-2xl border border-border/80 bg-linear-to-br from-background to-muted/20 p-4 transition-all hover:border-brand-primary/30 hover:shadow-md"
@@ -332,7 +362,7 @@ export function UsersPage() {
                                                         initials(user)
                                                     )}
                                                 </span>
-                                                <div className="min-w-0 flex-1">
+                                                <div className="min-w-0 flex-1 pr-20">
                                                     <p className="truncate text-sm font-semibold tracking-tight">
                                                         {user.first_name}{" "}
                                                         {user.last_name}
@@ -420,6 +450,14 @@ export function UsersPage() {
                     </div>
                 </section>
             </FadeIn>
+
+            <DirectMessageDialog
+                open={messageTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) setMessageTarget(null);
+                }}
+                target={messageTarget}
+            />
         </div>
     );
 }

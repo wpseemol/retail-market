@@ -5,6 +5,10 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { STORE_EDIT_ROLES, STORE_MANAGE_ROLES } from "@/lib/rbac";
 import type { Shop } from "@/lib/shops";
 import { StoreCard, type StoreView } from "@/components/stores/StoreCard";
+import {
+    DirectMessageDialog,
+    type DirectMessageTarget,
+} from "@/components/chats/DirectMessageDialog";
 import { useAuthStore } from "@/store/auth";
 import { PageHeader } from "@/components/dashboard/page-shell";
 import { Button } from "@/components/ui/button";
@@ -24,6 +28,9 @@ export function StoresPage() {
     const canManage = Boolean(user && STORE_MANAGE_ROLES.includes(user.role));
     const canEditStore = Boolean(user && STORE_EDIT_ROLES.includes(user.role));
     const seesAll = isSuper || isAdmin || isModerator;
+    const canMessageOwner = isSuper || isAdmin;
+    const [messageTarget, setMessageTarget] =
+        useState<DirectMessageTarget | null>(null);
 
     const [stores, setStores] = useState<Shop[]>([]);
     const [total, setTotal] = useState(0);
@@ -105,6 +112,18 @@ export function StoresPage() {
                 view={view}
                 canEdit={canEditStore}
                 showOwner={seesAll}
+                onMessage={
+                    canMessageOwner && !mine
+                        ? (target) =>
+                              setMessageTarget({
+                                  id: target.user_id,
+                                  name: target.user
+                                      ? `${target.user.first_name} ${target.user.last_name}`.trim()
+                                      : target.shop_name,
+                                  hint: `Owner of ${target.shop_name}`,
+                              })
+                        : undefined
+                }
             />
         );
     }
@@ -356,6 +375,14 @@ export function StoresPage() {
                     )}
                 </div>
             </section>
+
+            <DirectMessageDialog
+                open={messageTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) setMessageTarget(null);
+                }}
+                target={messageTarget}
+            />
         </div>
     );
 }

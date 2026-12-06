@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Chats: "Website support" messages and direct messages
+
+- `src/pages/chats/StoreChatsPage.tsx`: messages from website support get an indigo bubble and a **Website support** badge (store owners see them as incoming; staff as their own). Super admin / admin get a **New message** button. Store owners also see their website-support chats in the list (shopper side, `as=customer`, `viewAs`) and can reply. Typing indicator and banner text updated.
+- `src/components/chats/DirectMessageDialog.tsx` (new): shadcn Form + Zod dialog — search a shopper / store owner (or use a person chosen elsewhere), write the message, send as website support, then open the conversation. `src/lib/validators/storeChat.ts`: `directMessageSchema`; `src/lib/storeChat.ts`: `ChatMessage.staff`, `DirectTarget`, `StoreChat.viewAs`.
+- `src/pages/access/UsersPage.tsx`: **Message** button on active shopper / store-owner cards (super admin / admin). `src/pages/stores/StoresPage.tsx` + `components/stores/StoreCard.tsx`: **Message** button to write to a store's owner.
+
 ### Customer chats: product cards in the thread
 
 - `src/pages/chats/StoreChatsPage.tsx`: messages with a product show a card (photo, name, ৳ price, Open product link to the storefront) instead of link text. `src/lib/storeChat.ts`: `ChatMessageProduct`, `ChatMessage.product`.

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Palette, Pencil, Store } from "lucide-react";
+import { MessageSquarePlus, Palette, Pencil, Store } from "lucide-react";
 import type { Shop, ShopStatus } from "@/lib/shops";
 import { shopStatusLabel } from "@/lib/shops";
 import { Button } from "@/components/ui/button";
@@ -87,19 +87,36 @@ type StoreCardProps = {
     view: StoreView;
     canEdit: boolean;
     showOwner: boolean;
+    /** Super admin / admin: write first to the store owner as Niyenin support. */
+    onMessage?: (store: Shop) => void;
 };
 
 function StoreActions({
     store,
     canEdit,
     compact,
+    onMessage,
 }: {
     store: Shop;
     canEdit: boolean;
     compact?: boolean;
+    onMessage?: (store: Shop) => void;
 }) {
     return (
         <div className="flex shrink-0 items-center gap-1.5">
+            {onMessage ? (
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className={compact ? "h-8 flex-1" : "h-8"}
+                    onClick={() => onMessage(store)}
+                    title="Message the store owner as Niyenin support"
+                >
+                    <MessageSquarePlus className="size-3" />
+                    Message
+                </Button>
+            ) : null}
             {canEdit ? (
                 <Button asChild size="sm" variant="outline" className={compact ? "h-8 flex-1" : "h-8"}>
                     <Link to={`/stores/${store.slug}`}>
@@ -124,7 +141,7 @@ function StoreActions({
 }
 
 /** Compact store tile (grid) or one-line row (list). */
-export function StoreCard({ store, mine, view, canEdit, showOwner }: StoreCardProps) {
+export function StoreCard({ store, mine, view, canEdit, showOwner, onMessage }: StoreCardProps) {
     const href = canEdit ? `/stores/${store.slug}` : `/stores/${store.slug}/design`;
     const owner = showOwner ? ownerLabel(store, mine) : null;
     const theme = store.storefront_theme ? THEME_LABEL[store.storefront_theme] : null;
@@ -178,7 +195,7 @@ export function StoreCard({ store, mine, view, canEdit, showOwner }: StoreCardPr
                     <span className="md:hidden">
                         <StatusPill status={store.status} />
                     </span>
-                    <StoreActions store={store} canEdit={canEdit} />
+                    <StoreActions store={store} canEdit={canEdit} onMessage={onMessage} />
                 </span>
             </li>
         );
@@ -244,7 +261,7 @@ export function StoreCard({ store, mine, view, canEdit, showOwner }: StoreCardPr
                         </dl>
                     ) : null}
                     <div className="mt-auto">
-                        <StoreActions store={store} canEdit={canEdit} compact />
+                        <StoreActions store={store} canEdit={canEdit} compact onMessage={onMessage} />
                     </div>
                 </div>
             </div>

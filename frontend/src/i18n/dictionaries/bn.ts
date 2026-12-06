@@ -632,9 +632,9 @@ const bn: Dictionary = {
         buttonLogin: "চ্যাট করতে লগইন করুন",
         loginRequired: "এই স্টোরের সাথে চ্যাট করতে আপনাকে লগইন করতে হবে।",
         ownStore: "এটি আপনার নিজের স্টোর।",
-        supportName: "সাপোর্ট টিম",
-        supportBadge: "ওয়েবসাইট সাপোর্ট",
-        supportBadgeHint: "এটি ওয়েবসাইটের সাপোর্ট টিম পাঠিয়েছে, স্টোর নয়।",
+        supportName: "নিয়েনিন সাপোর্ট",
+        supportBadge: "নিয়েনিন সাপোর্ট",
+        supportBadgeHint: "এটি নিয়েনিন সাপোর্ট পাঠিয়েছে, স্টোর নয়।",
         buttonProduct: "এই পণ্য নিয়ে চ্যাট করুন",
         newChat: "নতুন চ্যাট",
         start: {
