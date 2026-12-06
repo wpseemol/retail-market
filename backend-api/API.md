@@ -1136,7 +1136,7 @@ Auth: Bearer **`super_admin`** only. Drives the main website title, SEO, Open Gr
 | POST | `/favicon` | Multipart field **`image`** · max **1 MB** · always resized |
 | POST | `/login-logo` | Multipart field **`image`** · max **1 MB** · always resized |
 | POST | `/login-image` | Multipart field **`image`** · max **1 MB** · always resized · left side of the storefront login and register pages |
-| PATCH | `/chrome` | Header/footer contact + social URL fields, plus `social_order` (array of `facebook\|twitter\|youtube\|linkedin\|instagram`, no duplicates) — storefront icon order. Public `GET /api/site-settings` returns `chrome.social_order` (always the full list). Clears the public settings cache |
+| PATCH | `/chrome` | Header/footer contact + social URL fields, `social_*` must be an `http(s)` URL (`""` / `null` removes the icon; invalid → `400`), plus `social_order` (array of `facebook\|twitter\|youtube\|linkedin\|instagram`, no duplicates) — storefront icon order. Public `GET /api/site-settings` returns `chrome.social_order` (always the full list). Clears the public settings cache |
 | POST | `/nav` | Create menu item (`header`\|`footer_find`\|`footer_care`\|`footer_sell`) |
 | PATCH | `/nav/:id` | Update label/href/enabled |
 | DELETE | `/nav/:id` | Delete menu item |

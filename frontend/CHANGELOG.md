@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Social icons hide when their link is removed
+
+- No code change needed: `Footer.tsx` / `TopBar.tsx` already skip any network whose URL is empty, which is what the new dashboard "Remove" does.
+
 ### Footer: payment methods image + super-admin social icon order
 
 - `components/home/Footer.tsx`: the five coloured text badges (Master / AMEX / VISA / Discover / PayPal) are replaced by the supplied `public/images/payment-methods.png` (alt text `footer.paymentMethods`, en + bn). Social icons now follow the order chosen in the dashboard and still hide networks without a URL.

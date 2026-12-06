@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Footer settings: add / edit / remove social links
+
+- `components/settings/SocialLinksEditor.tsx` replaces `SocialOrderEditor`: per-network URL field (shadcn Form + Zod via `lib/validators/socialLinks.ts`), "Add a social link" buttons for networks not shown, remove with a confirm modal (clears the link so the icon disappears from the storefront), drag & up/down reorder. Reorder / remove save instantly; URL edits use "Save links". A listed row with an empty URL is rejected on save.
+- `components/settings/HeaderSettingsPanel.tsx`: social URL fields removed (now only in Footer settings); no longer sends `social_*`.
+
 ### Footer settings: drag & drop order for social icons
 
 - `components/settings/SocialOrderEditor.tsx` (new, shown in Footer settings, super admin): drag handle + up/down buttons, saved instantly with `PATCH /api/dashboard/site-settings/chrome { social_order }`, reverts on error. Shows each network's URL (or "hidden — no URL"). Icons copied to `public/social/`.

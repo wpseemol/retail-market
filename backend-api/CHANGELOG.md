@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Social links: URL validation
+
+- `validators/siteSettings.ts`: `social_facebook|twitter|youtube|linkedin|instagram` now must be a safe `http(s)` URL (empty / null still clears it and hides the icon). Documented in `API.md`.
+
 ### Sortable social icons
 
 - `prisma/schema.prisma` + migration `20261206180000_social_order`: `site_settings.social_order` (CSV of social keys). Applied with `migrate deploy`.
