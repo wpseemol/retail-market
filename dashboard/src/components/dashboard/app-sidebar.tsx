@@ -2,6 +2,8 @@ import type { ComponentProps, ReactNode } from "react";
 import {
   CircleHelp,
   ClipboardList,
+  Headset,
+  LifeBuoy,
   FolderTree,
   LayoutDashboard,
   LayoutTemplate,
@@ -19,6 +21,7 @@ import {
   Users,
   UserRoundPlus,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { NavUser } from "@/components/dashboard/nav-user";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion";
@@ -31,6 +34,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -38,7 +42,7 @@ import {
   SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import type { StaffRole } from "@/lib/api";
+import { apiFetch, type StaffRole } from "@/lib/api";
 import {
   CONTENT_PAGE_ROLES,
   HOME_CONTENT_ROLES,
@@ -46,6 +50,9 @@ import {
   SELLER_APPLICATION_ROLES,
   SEO_ROLES,
   STORE_ROLES,
+  SUPPORT_INBOX_ROLES,
+  SUPPORT_REQUEST_ROLES,
+  SUPPORT_SETTINGS_ROLES,
   SYSTEM_SETTINGS_ROLES,
 } from "@/lib/rbac";
 import { useAuthStore } from "@/store/auth";
@@ -65,6 +72,8 @@ type NavItem = {
   roles: readonly StaffRole[];
   end?: boolean;
   only?: boolean;
+  /** Which unread counter (if any) to show next to the label. */
+  badge?: "support";
 };
 
 const workspaceLinks: NavItem[] = [
@@ -172,6 +181,29 @@ const vendorShortcuts: NavItem[] = [
 
 const supportLinks: NavItem[] = [
   {
+    to: "/support/inbox",
+    label: "Support inbox",
+    icon: Headset,
+    roles: SUPPORT_INBOX_ROLES,
+    only: true,
+    badge: "support",
+  },
+  {
+    to: "/support/tickets",
+    label: "Help & support",
+    icon: LifeBuoy,
+    roles: SUPPORT_REQUEST_ROLES,
+    only: true,
+    badge: "support",
+  },
+  {
+    to: "/support/settings",
+    label: "Support channels",
+    icon: Settings2,
+    roles: SUPPORT_SETTINGS_ROLES,
+    only: true,
+  },
+  {
     to: "/support/reviews",
     label: "Product reviews",
     icon: MessageSquareText,
@@ -257,14 +289,44 @@ function NavGroup({
   );
 }
 
+/** Unread support conversations: staff inbox for moderators/admins, own tickets for vendors. */
+function useSupportUnread(role: StaffRole | undefined) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!role) return;
+    const path = SUPPORT_INBOX_ROLES.includes(role)
+      ? "/api/dashboard/support/unread-count"
+      : SUPPORT_REQUEST_ROLES.includes(role)
+        ? "/api/support/unread-count"
+        : null;
+    if (!path) return;
+    let cancelled = false;
+    const load = () => {
+      if (document.hidden) return;
+      apiFetch<{ unread_count: number }>(path, { method: "GET" })
+        .then((data) => !cancelled && setCount(data.unread_count))
+        .catch(() => undefined);
+    };
+    load();
+    const timer = window.setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [role]);
+  return count;
+}
+
 function SimpleLink({
   link,
   pathname,
   search,
+  badge = 0,
 }: {
   link: NavItem;
   pathname: string;
   search: string;
+  badge?: number;
 }) {
   const active = isActivePath(pathname, search, link.to, link.end);
   return (
@@ -283,6 +345,7 @@ function SimpleLink({
           <span>{link.label}</span>
         </NavLink>
       </SidebarMenuButton>
+      {badge > 0 ? <SidebarMenuBadge>{badge > 99 ? "99+" : badge}</SidebarMenuBadge> : null}
     </SidebarMenuItem>
   );
 }
@@ -292,6 +355,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const { pathname, search } = useLocation();
   const logoHref = user ? ROLE_HOME[user.role] : "/";
   const role = user?.role;
+  const supportUnread = useSupportUnread(role);
 
   const workspace = filterLinks(workspaceLinks, role);
   const catalog = filterLinks(catalogLinks, role);
@@ -443,6 +507,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                       link={link}
                       pathname={pathname}
                       search={search}
+                      badge={link.badge === "support" ? supportUnread : 0}
                     />
                   ))}
                 </NavGroup>

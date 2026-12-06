@@ -91,6 +91,14 @@ export const REVIEW_FLAG_ROLES: readonly StaffRole[] = ["super_admin", "admin", 
 export const REVIEW_REPLY_ROLES: readonly StaffRole[] = ["super_admin", "admin", "vendor"];
 export const REVIEW_DELETE_ROLES: readonly StaffRole[] = ["super_admin", "admin"];
 
+/**
+ * Support. Vendors raise tickets / live chat (`/support/tickets`); moderator (tier 1), admin
+ * (tier 2) and super_admin (tier 3, final appeal) answer from the inbox. Channels are admin-managed.
+ */
+export const SUPPORT_REQUEST_ROLES: readonly StaffRole[] = ["vendor"];
+export const SUPPORT_INBOX_ROLES: readonly StaffRole[] = ["super_admin", "admin", "moderator"];
+export const SUPPORT_SETTINGS_ROLES: readonly StaffRole[] = ["super_admin", "admin"];
+
 /** Become-a-seller application queue — admin + super_admin only. */
 export const SELLER_APPLICATION_ROLES: readonly StaffRole[] = ["super_admin", "admin"];
 

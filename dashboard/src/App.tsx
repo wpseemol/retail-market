@@ -19,7 +19,15 @@ import {
 } from "./pages/catalog";
 import { StoreCreatePage, StoreDesignPage, StoreEditPage, StoresPage } from "./pages/stores";
 import { UserEditPage, UsersPage } from "./pages/access";
-import { ReviewsModerationPage, SellerApplicationsPage } from "./pages/support";
+import {
+  ReviewsModerationPage,
+  SellerApplicationsPage,
+  SupportInboxPage,
+  SupportInboxTicketPage,
+  SupportSettingsPage,
+  SupportTicketPage,
+  SupportTicketsPage,
+} from "./pages/support";
 import { HomeContentPage, SeoSettingsPage } from "./pages/marketing";
 import { FaqPageEditor, PrivacyPageEditor, TermsPageEditor } from "./pages/content";
 import {
@@ -60,6 +68,9 @@ import {
   STORE_MANAGE_ROLES,
   STORE_EDIT_ROLES,
   STORE_ROLES,
+  SUPPORT_INBOX_ROLES,
+  SUPPORT_REQUEST_ROLES,
+  SUPPORT_SETTINGS_ROLES,
   SYSTEM_SETTINGS_ROLES,
   TAXONOMY_MANAGE_ROLES,
   TAXONOMY_VIEW_ROLES,
@@ -110,6 +121,20 @@ export default function App() {
           <Route element={<ProtectedRoute roles={REVIEW_ROLES} />}>
             <Route path="support/reviews" element={<ReviewsModerationPage />} />
             <Route path="reviews" element={<Navigate to="/support/reviews" replace />} />
+          </Route>
+
+          <Route element={<ProtectedRoute roles={SUPPORT_REQUEST_ROLES} />}>
+            <Route path="support/tickets" element={<SupportTicketsPage />} />
+            <Route path="support/tickets/:id" element={<SupportTicketPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute roles={SUPPORT_INBOX_ROLES} />}>
+            <Route path="support/inbox" element={<SupportInboxPage />} />
+            <Route path="support/inbox/:id" element={<SupportInboxTicketPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute roles={SUPPORT_SETTINGS_ROLES} />}>
+            <Route path="support/settings" element={<SupportSettingsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute roles={SELLER_APPLICATION_ROLES} />}>
