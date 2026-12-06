@@ -17,6 +17,8 @@ export interface ShopProduct {
     reviewCount: number;
     priceMin: number;
     priceMax: number;
+    /** Original price before an offer; only set when higher than `priceMin`. */
+    comparePrice?: number | null;
     available: number;
     isNew?: boolean;
     category: string;

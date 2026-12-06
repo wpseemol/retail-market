@@ -17,6 +17,12 @@ export function formatPrice(value: number): string {
   });
 }
 
+/** Whole-percent saving of `price` against `comparePrice` (0 when there is no offer). */
+export function discountPercent(price: number, comparePrice?: number | null): number {
+  if (!comparePrice || comparePrice <= price || comparePrice <= 0) return 0;
+  return Math.round((1 - price / comparePrice) * 100);
+}
+
 export function formatPriceRange(min: number, max: number): string {
   if (max > min) return `${formatPrice(min)} - ${formatPrice(max)}`;
   return formatPrice(min);

@@ -442,7 +442,7 @@ export default function LatestProductsSection(_props: {
                                                 <span className="text-brand-primary">
                                                     {formatPrice(product.currentPrice)}
                                                 </span>
-                                                <span className="text-text-secondary line-through font-normal">
+                                                <span className="text-[11px] text-text-secondary/80 line-through font-normal">
                                                     {formatPrice(product.originalPrice)}
                                                 </span>
                                             </div>

@@ -5,6 +5,18 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Product card NEW badge: corner ribbon + hide on hover
+
+- `components/shop/ShopProductCard.tsx`: new `corner` badge (diagonal ribbon across the top-left corner of the photo) is now the Classic theme badge. Every badge style (`corner`, `tag`, `pill`, `block`) slides up-left and fades out in 300 ms while the card is hovered or focused, so it no longer covers the photo; touch screens keep it visible and `prefers-reduced-motion` skips the movement.
+- `lib/productCardThemes.ts`: badge style `ribbon` replaced by `corner`.
+
+### Clear prices + selectable product card themes
+
+- `components/shop/ProductPrice.tsx` (new): single price layout. Selling price keeps the bold green style; an offer shows the original price **smaller, struck through**, plus a `-x%` chip; no offer shows only the price. Used by `ShopProductCard` (grid + list), `ProductPageContent` (title price + related list), `QuickViewModal`, `WishlistPageContent`; `ShowcaseProductCard` and the home product lists got the same smaller struck price.
+- `lib/products.ts`, `components/shop/types.ts`, `lib/money.ts`: `ShopProduct.comparePrice` (set only when above the price) and `discountPercent()`. `priceMax` is now just the price — the old “BDT 119,880 - BDT 131,880” looked like a range but was price vs original price. Quick view / related items no longer strike through the price when there is no offer.
+- `lib/productCardThemes.ts`, `components/providers/ProductCardThemeProvider.tsx` (new), `app/layout.tsx`, `lib/siteSettings.ts`: 5 card themes (`classic` = today, `minimal`, `elevated`, `soft`, `bold`) chosen by the super admin (`shop.card_theme`). `ShopProductCard` reads the tokens: surface, radius, image well, text alignment, button shape and the NEW badge style (ribbon / tag / pill / block).
+- `i18n/dictionaries/{en,bn}.ts`: `productPrice` (screen-reader labels “Price”, “Original price”, “{percent}% off”).
+
 ### Footer: Google Play + App Store badge SVGs
 
 - `components/home/StoreBadges.tsx` (new): `GooglePlayBadgeIcon` and `AppStoreBadgeIcon` (supplied white-on-black SVG artwork incl. lettering; unique gradient / clip ids).

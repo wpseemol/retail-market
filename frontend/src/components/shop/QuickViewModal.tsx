@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatPrice } from "@/lib/money";
+import ProductPrice from "./ProductPrice";
 import { SHOP_BRANDS, SHOP_CATEGORIES } from "./data";
 import type { ShopProduct } from "./types";
 import { useAppDispatch } from "@/store/hooks";
@@ -256,14 +256,12 @@ export default function QuickViewModal({
                             reviewCount={product.reviewCount}
                         />
 
-                        <div className="flex items-baseline gap-2.5">
-                            <span className="text-5.5 font-bold text-brand-primary">
-                                {formatPrice(product.priceMin)}
-                            </span>
-                            <span className="text-[15px] text-text-secondary line-through">
-                                {formatPrice(product.priceMax)}
-                            </span>
-                        </div>
+                        <ProductPrice
+                            price={product.priceMin}
+                            comparePrice={product.comparePrice}
+                            size="lg"
+                            priceClassName="sm:text-5.5"
+                        />
 
                         <p className="text-[13px] text-text-secondary m-0">
                             Product Id:{" "}

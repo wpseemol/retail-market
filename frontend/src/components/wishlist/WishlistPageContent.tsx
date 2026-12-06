@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ApiError, apiFetch } from "@/lib/api";
-import { formatPrice } from "@/lib/money";
+import ProductPrice from "@/components/shop/ProductPrice";
 import { toShopProduct, type ApiProduct } from "@/lib/products";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -233,16 +233,12 @@ export default function WishlistPageContent() {
                                                 {product.name}
                                             </Link>
                                         </h2>
-                                        <p className="m-0 flex items-baseline gap-2">
-                                            <span className="text-base font-semibold text-brand-primary">
-                                                {formatPrice(product.priceMin)}
-                                            </span>
-                                            {comparePrice ? (
-                                                <span className="text-[13px] text-text-secondary line-through">
-                                                    {formatPrice(comparePrice)}
-                                                </span>
-                                            ) : null}
-                                        </p>
+                                        <ProductPrice
+                                            price={product.priceMin}
+                                            comparePrice={comparePrice}
+                                            size="md"
+                                            priceClassName="text-base sm:text-base"
+                                        />
                                         <p className={`m-0 text-xs font-medium ${inStock ? "text-brand-primary" : "text-error"}`}>
                                             {inStock ? `In stock (${product.available})` : "Out of stock"}
                                         </p>

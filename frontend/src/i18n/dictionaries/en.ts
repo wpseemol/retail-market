@@ -498,6 +498,11 @@ const en = {
         faq: "FAQ",
         review: "Review",
     },
+    productPrice: {
+        salePrice: "Price",
+        originalPrice: "Original price",
+        off: "{percent}% off",
+    },
     connection: {
         offline:
             "You're offline. Pages you already opened stay available. Your cart and wishlist stay on this device and sync when you're back online.",

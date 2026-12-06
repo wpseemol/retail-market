@@ -569,7 +569,7 @@ export default function BestSellerSection(_props: {
                                                     <span className="text-brand-primary">
                                                         ${product.currentPrice}
                                                     </span>
-                                                    <span className="font-normal text-text-secondary line-through">
+                                                    <span className="text-[11px] font-normal text-text-secondary/80 line-through">
                                                         ${product.originalPrice}
                                                     </span>
                                                 </div>

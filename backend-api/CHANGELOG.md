@@ -5,6 +5,13 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Product card theme setting
+
+- `prisma/schema.prisma` + migration `20261206150000_shop_card_theme`: `site_settings.shop_card_theme` (`VARCHAR(24)`, default `classic`). **Run `pnpm db:migrate` / `prisma migrate deploy`.**
+- `validators/siteSettings.ts`: `shop_card_theme` enum (`classic`|`minimal`|`elevated`|`soft`|`bold`) on the PATCH body.
+- `routes/publicSiteSettings.ts`: `normalizeCardTheme()`, public `shop.card_theme`. `routes/dashboardSiteSettings.ts`: returned + saved + recorded in settings history.
+- `API.md`: documented `shop.card_theme` / `shop_card_theme`.
+
 ### Support system: live chat, tickets, contact channels
 
 - `prisma/schema.prisma` + migration `20261206120000_support_system`: `SupportTicket` (channel `live_chat`|`ticket`, category, priority, status, `tier` 1–3, requester role, optional store + order, assignee, unread flags), `SupportMessage` (public, `system` event or staff-only `is_internal`), singleton `SupportSettings` (which channels are on + email / phone / WhatsApp contact + hours text). **Run `pnpm db:migrate` / `prisma migrate deploy`.**

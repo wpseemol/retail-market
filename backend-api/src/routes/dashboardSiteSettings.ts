@@ -39,6 +39,7 @@ import {
 } from "../lib/siteChrome.js";
 import {
   ensureSiteSettings,
+  normalizeCardTheme,
   siteSettingsMediaInclude,
   toPublicSiteSettings,
 } from "./publicSiteSettings.js";
@@ -107,6 +108,7 @@ async function toDashboardSettings(
     shop_brands_visible: row.shop_brands_visible,
     shop_see_all_label: row.shop_see_all_label,
     shop_show_less_label: row.shop_show_less_label,
+    shop_card_theme: normalizeCardTheme(row.shop_card_theme),
     topbar_email: row.topbar_email,
     topbar_phone: row.topbar_phone,
     footer_blurb: row.footer_blurb,
@@ -530,6 +532,14 @@ dashboardSiteSettingsRouter.patch("/", async (req, res) => {
       data.shop_show_less_label,
     );
   }
+  if (data.shop_card_theme !== undefined) {
+    trackChange(
+      changes,
+      "shop_card_theme",
+      before.shop_card_theme,
+      data.shop_card_theme,
+    );
+  }
 
   const row = await prisma.siteSettings.update({
     where: { id: 1 },
@@ -581,6 +591,9 @@ dashboardSiteSettingsRouter.patch("/", async (req, res) => {
         : {}),
       ...(data.shop_show_less_label !== undefined
         ? { shop_show_less_label: data.shop_show_less_label }
+        : {}),
+      ...(data.shop_card_theme !== undefined
+        ? { shop_card_theme: data.shop_card_theme }
         : {}),
     },
     include: siteSettingsMediaInclude,

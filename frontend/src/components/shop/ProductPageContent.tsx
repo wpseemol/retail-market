@@ -18,7 +18,7 @@ import { addCartItem, buyNow, cartSnapshot } from "@/store/cartSlice";
 import WishlistToggleButton from "./WishlistToggleButton";
 import { ProductImageZoom } from "./ProductImageZoom";
 import ProductShare from "./ProductShare";
-import { formatPrice, formatPriceRange } from "@/lib/money";
+import ProductPrice from "./ProductPrice";
 import { EMPTY_REVIEWS, type ReviewsPayload } from "@/lib/reviews";
 import ProductReviews from "@/components/reviews/ProductReviews";
 import { StarIcon } from "@/components/reviews/ReviewStars";
@@ -427,13 +427,12 @@ export default function ProductPageContent({
                                 reviewCount={product.reviewCount}
                             />
 
-                            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 m-0">
-                                <data
-                                    value={product.priceMin}
-                                    className="text-5.5 sm:text-2xl font-bold text-brand-primary"
-                                >
-                                    {formatPriceRange(product.priceMin, product.priceMax)}
-                                </data>
+                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 m-0">
+                                <ProductPrice
+                                    price={product.priceMin}
+                                    comparePrice={product.comparePrice}
+                                    size="lg"
+                                />
                                 <span
                                     className={`text-[13px] font-medium ${
                                         inStock ? "text-brand-primary" : "text-error"
@@ -441,7 +440,7 @@ export default function ProductPageContent({
                                 >
                                     {inStock ? "In stock" : "Out of stock"}
                                 </span>
-                            </p>
+                            </div>
                         </header>
 
                         <p className="text-sm text-text-secondary leading-relaxed m-0 max-w-2xl">
@@ -809,18 +808,11 @@ export default function ProductPageContent({
                                                 <span className="text-[13px] text-text-primary leading-snug line-clamp-2 group-hover:text-brand-primary transition-colors">
                                                     {item.name}
                                                 </span>
-                                                <span className="flex items-baseline gap-2">
-                                                    <span className="text-sm font-semibold text-brand-primary">
-                                                        {formatPrice(
-                                                            item.priceMin,
-                                                        )}
-                                                    </span>
-                                                    <span className="text-xs text-text-secondary line-through">
-                                                        {formatPrice(
-                                                            item.priceMax,
-                                                        )}
-                                                    </span>
-                                                </span>
+                                                <ProductPrice
+                                                    price={item.priceMin}
+                                                    comparePrice={item.comparePrice}
+                                                    size="sm"
+                                                />
                                             </div>
                                         </Link>
                                     </li>

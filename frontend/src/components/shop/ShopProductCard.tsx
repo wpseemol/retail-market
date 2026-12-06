@@ -7,7 +7,13 @@ import { useRouter } from "next/navigation";
 import type { ShopProduct, ShopViewMode } from "./types";
 import { useAppDispatch } from "@/store/hooks";
 import { addCartItem, buyNow, cartSnapshot } from "@/store/cartSlice";
-import { formatPriceRange } from "@/lib/money";
+import ProductPrice from "./ProductPrice";
+import { useProductCardTheme } from "@/components/providers/ProductCardThemeProvider";
+import {
+    PRODUCT_CARD_TOKENS,
+    type CardBadgeStyle,
+    type CardButtonShape,
+} from "@/lib/productCardThemes";
 import { useWishlist } from "@/hooks/useWishlist";
 
 /** Product photos stay centered in a square well (white so studio shots align in dark mode). */
@@ -49,15 +55,17 @@ function StarRating({
     reviewCount,
     size = 14,
     compact = false,
+    centered = false,
 }: {
     rating: number;
     reviewCount: number;
     size?: number;
     compact?: boolean;
+    centered?: boolean;
 }) {
     return (
         <div
-            className="flex min-w-0 items-center gap-1.5"
+            className={`flex min-w-0 items-center gap-1.5 ${centered ? "justify-center" : ""}`}
             aria-label={`Rating: ${rating} out of 5 stars, ${reviewCount} reviews`}
         >
             <div className="flex shrink-0 items-center gap-0.5">
@@ -276,13 +284,56 @@ function BoltIcon({ size = 14 }: { size?: number }) {
     );
 }
 
-function NewBadge() {
+/** Slides away and fades out while the card is hovered / focused (touch screens keep it). */
+const BADGE_HIDE =
+    "pointer-events-none transition-[opacity,translate] duration-300 ease-out [@media(hover:hover)]:group-hover:-translate-x-3 [@media(hover:hover)]:group-hover:-translate-y-3 [@media(hover:hover)]:group-hover:opacity-0 [@media(hover:hover)]:group-focus-within:-translate-x-3 [@media(hover:hover)]:group-focus-within:-translate-y-3 [@media(hover:hover)]:group-focus-within:opacity-0 motion-reduce:transition-none";
+
+/** The NEW badge changes shape with the selected card theme and hides on card hover. */
+function NewBadge({ style = "corner" }: { style?: CardBadgeStyle }) {
+    if (style === "tag") {
+        return (
+            <span
+                className={`absolute top-2 left-2 z-10 rounded-sm border border-brand-primary bg-bg-surface/90 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-primary sm:top-3 sm:left-3 ${BADGE_HIDE}`}
+            >
+                NEW
+            </span>
+        );
+    }
+    if (style === "pill") {
+        return (
+            <span
+                className={`absolute top-2 left-2 z-10 rounded-full bg-brand-primary px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm sm:top-3 sm:left-3 ${BADGE_HIDE}`}
+            >
+                NEW
+            </span>
+        );
+    }
+    if (style === "block") {
+        return (
+            <span
+                className={`absolute top-1 left-0 z-10 bg-text-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-bg-surface ${BADGE_HIDE}`}
+            >
+                NEW
+            </span>
+        );
+    }
+    // corner: diagonal ribbon across the top-left corner of the photo
     return (
-        <span className="absolute top-2 left-2 z-10 rounded-md bg-brand-primary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm sm:top-3 sm:left-0 sm:rounded-none sm:-skew-x-12 sm:px-2.5 sm:py-1 sm:text-2.5 sm:tracking-wider">
-            <span className="inline-block sm:skew-x-12">NEW</span>
+        <span
+            className={`absolute top-0 left-0 z-10 size-16 overflow-hidden sm:size-20 ${BADGE_HIDE}`}
+        >
+            <span className="absolute top-3 -left-8 w-28 -rotate-45 bg-brand-primary py-0.5 text-center text-[10px] font-bold uppercase tracking-wider text-white shadow-sm sm:top-4 sm:-left-7 sm:py-1 sm:text-[11px]">
+                NEW
+            </span>
         </span>
     );
 }
+
+const BUTTON_SHAPE: Record<CardButtonShape, string> = {
+    rounded: "rounded-xl sm:rounded-lg",
+    pill: "rounded-full",
+    square: "rounded-none",
+};
 
 function PurchaseButtons({
     added,
@@ -290,16 +341,18 @@ function PurchaseButtons({
     onBuyNow,
     compact = false,
     className = "",
+    shape = "rounded",
 }: {
     added: boolean;
     onAddToCart: () => void;
     onBuyNow: () => void;
     compact?: boolean;
     className?: string;
+    shape?: CardButtonShape;
 }) {
     // Phone: equal-width twins with short labels. Larger screens: keep denser compact/desktop sizing.
     const base =
-        "group/btn relative inline-flex min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl font-semibold whitespace-nowrap cursor-pointer transition-all duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface h-10 px-2 text-[12px] sm:h-9 sm:rounded-lg sm:px-2.5 sm:text-[11.5px] md:gap-1.5";
+        `group/btn relative inline-flex min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden ${BUTTON_SHAPE[shape]} font-semibold whitespace-nowrap cursor-pointer transition-all duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface h-10 px-2 text-[12px] sm:h-9 sm:px-2.5 sm:text-[11.5px] md:gap-1.5`;
 
     return (
         <div className={`grid grid-cols-2 gap-1.5 sm:flex sm:gap-2 ${className}`}>
@@ -373,6 +426,7 @@ export default function ShopProductCard({
 }: ShopProductCardProps) {
     const router = useRouter();
     const dispatch = useAppDispatch();
+    const tk = PRODUCT_CARD_TOKENS[useProductCardTheme()];
     const wishlist = useWishlist();
     const saved = wishlist.isWishlisted(product.id);
     const savingWishlist = wishlist.isPending(product.id);
@@ -409,9 +463,12 @@ export default function ShopProductCard({
 
     if (viewMode === "list") {
         return (
-            <article className="group relative flex flex-row gap-3 p-3 sm:gap-6 sm:p-5 bg-bg-surface border border-border-default rounded-lg transition-all duration-200 hover:border-brand-primary hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
-                <div className="relative w-28 shrink-0 aspect-square sm:aspect-auto sm:h-52 sm:w-52 md:w-60 rounded-md overflow-hidden bg-white dark:bg-bg-subtle">
-                    {product.isNew ? <NewBadge /> : null}
+            <article className={`group relative flex flex-row gap-3 p-3 sm:gap-6 sm:p-5 transition-all duration-200 hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.35)] ${tk.surface} ${tk.radius.card}`}>
+                {tk.accentBar ? (
+                    <span aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-brand-primary" />
+                ) : null}
+                <div className={`relative w-28 shrink-0 aspect-square sm:aspect-auto sm:h-52 sm:w-52 md:w-60 overflow-hidden ${tk.radius.well} ${tk.image}`}>
+                    {product.isNew ? <NewBadge style={tk.badge} /> : null}
                     <Link
                         href={`/shop/${product.slug}`}
                         className="absolute inset-0"
@@ -442,9 +499,12 @@ export default function ShopProductCard({
                         </Link>
                     </h3>
 
-                    <p className="m-0 text-sm font-bold text-brand-primary sm:text-base">
-                        {formatPriceRange(product.priceMin, product.priceMax)}
-                    </p>
+                    <ProductPrice
+                        price={product.priceMin}
+                        comparePrice={product.comparePrice}
+                        size="md"
+                        priceClassName="text-sm font-bold sm:text-base"
+                    />
 
                     <p className="m-0 hidden max-w-2xl text-[13px] leading-relaxed text-text-secondary line-clamp-2 sm:block">
                         {productDescription(product)}
@@ -489,6 +549,7 @@ export default function ShopProductCard({
                             onAddToCart={handleAddToCart}
                             onBuyNow={handleBuyNow}
                             compact
+                            shape={tk.button}
                             className="w-full sm:ml-1 sm:max-w-xs"
                         />
                     </div>
@@ -502,25 +563,28 @@ export default function ShopProductCard({
 
     return (
         <article
-            className={`group relative flex h-full flex-col bg-bg-surface border border-border-default rounded-lg hover:border-brand-primary ${
+            className={`group relative flex h-full flex-col ${tk.surface} ${tk.radius.card} ${
                 isWide
                     ? "transition-[border-color,box-shadow] duration-300 sm:flex-row sm:items-stretch hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
                     : "[transition:border-color_200ms,box-shadow_200ms,transform_200ms_cubic-bezier(0.22,1,0.36,1),border-bottom-left-radius_0s_200ms,border-bottom-right-radius_0s_200ms,z-index_0s_200ms] [@media(hover:hover)]:hover:[transition:border-color_200ms,box-shadow_200ms,transform_200ms_cubic-bezier(0.22,1,0.36,1),border-bottom-left-radius_0s,border-bottom-right-radius_0s,z-index_0s] [@media(hover:hover)]:focus-within:[transition:border-color_200ms,box-shadow_200ms,transform_200ms_cubic-bezier(0.22,1,0.36,1),border-bottom-left-radius_0s,border-bottom-right-radius_0s,z-index_0s] after:pointer-events-auto after:absolute after:inset-x-0 after:top-full after:hidden after:h-2 after:content-[''] [@media(hover:hover)]:hover:after:block [@media(hover:hover)]:hover:z-30 [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:rounded-b-none [@media(hover:hover)]:hover:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-12px_rgba(0,0,0,0.22)] dark:[@media(hover:hover)]:hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_12px_28px_-12px_rgba(0,0,0,0.7)] [@media(hover:hover)]:focus-within:z-30 [@media(hover:hover)]:focus-within:-translate-y-1 [@media(hover:hover)]:focus-within:rounded-b-none [@media(hover:hover)]:focus-within:border-brand-primary motion-reduce:hover:translate-y-0"
             }`}
         >
+            {tk.accentBar ? (
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-brand-primary" />
+            ) : null}
             <div
                 className={`relative ${
                     isWide ? "w-full sm:w-[46%] shrink-0" : "w-full"
                 }`}
             >
                 <div
-                    className={`relative overflow-hidden bg-white dark:bg-bg-subtle ${
+                    className={`relative overflow-hidden ${tk.image} ${
                         isWide
-                            ? "aspect-4/3 sm:aspect-auto sm:min-h-56 rounded-t-lg sm:rounded-l-lg sm:rounded-tr-none sm:h-full"
-                            : "w-full aspect-square rounded-t-lg"
+                            ? `aspect-4/3 sm:aspect-auto sm:min-h-56 sm:h-full ${tk.radius.wideImage}`
+                            : `w-full aspect-square ${tk.radius.top}`
                     }`}
                 >
-                    {product.isNew ? <NewBadge /> : null}
+                    {product.isNew ? <NewBadge style={tk.badge} /> : null}
 
                     <Link
                         href={`/shop/${product.slug}`}
@@ -601,17 +665,18 @@ export default function ShopProductCard({
                         : isCompact
                           ? "px-2.5 pt-2 pb-3 gap-1 sm:px-3 sm:pt-2.5 sm:pb-4"
                           : "px-3 pt-2.5 pb-3 gap-1 sm:px-4 sm:pt-3 sm:pb-5 sm:gap-1.5"
-                }`}
+                } ${tk.center ? "items-center text-center" : ""}`}
             >
                 <StarRating
                     rating={product.rating}
                     reviewCount={product.reviewCount}
                     size={isCompact ? 11 : 13}
                     compact
+                    centered={tk.center}
                 />
 
                 <h3
-                    className={`font-medium text-text-primary leading-snug line-clamp-2 m-0 ${
+                    className={`${tk.title} text-text-primary leading-snug line-clamp-2 m-0 ${
                         isWide
                             ? "text-[15px] sm:text-[17px]"
                             : isCompact
@@ -641,17 +706,14 @@ export default function ShopProductCard({
                     Available: {product.available}
                 </p>
 
-                <p
-                    className={`mt-auto font-semibold text-brand-primary m-0 tabular-nums ${
-                        isWide
-                            ? "text-base mt-1 sm:text-[17px]"
-                            : isCompact
-                              ? "text-xs mt-1 sm:text-[13px]"
-                              : "text-[13px] mt-1 sm:text-[15px]"
-                    }`}
-                >
-                    {formatPriceRange(product.priceMin, product.priceMax)}
-                </p>
+                <ProductPrice
+                    price={product.priceMin}
+                    comparePrice={product.comparePrice}
+                    size={isCompact ? "xs" : "md"}
+                    align={tk.center ? "center" : "start"}
+                    className="mt-auto pt-1"
+                    priceClassName={isWide ? "text-base sm:text-[17px]" : undefined}
+                />
 
                 {isWide && (
                     <PurchaseButtons
@@ -659,13 +721,14 @@ export default function ShopProductCard({
                         onAddToCart={handleAddToCart}
                         onBuyNow={handleBuyNow}
                         compact
+                        shape={tk.button}
                         className="mt-2 w-full max-w-xs"
                     />
                 )}
             </div>
 
             {!isWide && (
-                <div className="absolute -inset-x-px top-full z-40 grid grid-rows-[0fr] invisible pointer-events-none rounded-b-lg border border-t-0 border-border-default bg-bg-surface shadow-[0_16px_28px_-14px_rgba(0,0,0,0.25)] dark:shadow-[0_16px_28px_-14px_rgba(0,0,0,0.7)] transition-[grid-template-rows,visibility,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:grid-rows-[1fr] [@media(hover:hover)]:group-hover:visible [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:border-brand-primary [@media(hover:hover)]:group-focus-within:grid-rows-[1fr] [@media(hover:hover)]:group-focus-within:visible [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:border-brand-primary [@media(hover:none)]:static [@media(hover:none)]:mt-auto [@media(hover:none)]:grid-rows-[1fr] [@media(hover:none)]:visible [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:border-0 [@media(hover:none)]:shadow-none motion-reduce:transition-none">
+                <div className={`absolute -inset-x-px top-full z-40 grid grid-rows-[0fr] invisible pointer-events-none ${tk.radius.panel} border border-t-0 border-border-default bg-bg-surface shadow-[0_16px_28px_-14px_rgba(0,0,0,0.25)] dark:shadow-[0_16px_28px_-14px_rgba(0,0,0,0.7)] transition-[grid-template-rows,visibility,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:grid-rows-[1fr] [@media(hover:hover)]:group-hover:visible [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:border-brand-primary [@media(hover:hover)]:group-focus-within:grid-rows-[1fr] [@media(hover:hover)]:group-focus-within:visible [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:border-brand-primary [@media(hover:none)]:static [@media(hover:none)]:mt-auto [@media(hover:none)]:grid-rows-[1fr] [@media(hover:none)]:visible [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:border-0 [@media(hover:none)]:shadow-none motion-reduce:transition-none`}>
                     <div className="min-h-0 overflow-hidden">
                         <div
                             className={`translate-y-1.5 opacity-0 transition-all duration-150 ease-out delay-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:duration-200 [@media(hover:hover)]:group-hover:delay-75 [@media(hover:hover)]:group-focus-within:translate-y-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100 motion-reduce:transition-none ${
@@ -683,6 +746,7 @@ export default function ShopProductCard({
                                 onAddToCart={handleAddToCart}
                                 onBuyNow={handleBuyNow}
                                 compact
+                                shape={tk.button}
                             />
                         </div>
                     </div>

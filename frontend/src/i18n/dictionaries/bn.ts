@@ -486,6 +486,11 @@ const bn: Dictionary = {
         faq: "সাধারণ প্রশ্ন",
         review: "রিভিউ",
     },
+    productPrice: {
+        salePrice: "মূল্য",
+        originalPrice: "আগের দাম",
+        off: "{percent}% ছাড়",
+    },
     connection: {
         offline:
             "আপনি অফলাইনে। আগে খোলা পাতাগুলো খুলবে। কার্ট ও উইশলিস্ট এই ডিভাইসে থাকবে এবং অনলাইন হলে সিঙ্ক হবে।",

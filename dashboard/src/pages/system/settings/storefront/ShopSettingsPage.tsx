@@ -1,4 +1,5 @@
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, Palette } from "lucide-react";
+import { ProductCardThemePicker } from "@/components/settings/ProductCardThemePicker";
 import {
     SHOP_FACET_VISIBLE_OPTIONS,
     SHOP_PAGINATION_OPTIONS,
@@ -273,6 +274,39 @@ export function ShopSettingsPage() {
                         description="Shown after the list is expanded."
                     />
                 </div>
+            </SettingsSection>
+
+            <SettingsSection
+                title="Product card theme"
+                description="Pick how product cards look across the storefront (shop grid and list). The choice is saved with the rest of the Shop settings and goes live right after Save."
+                icon={Palette}
+            >
+                <FormField
+                    control={form.control}
+                    name="shop_card_theme"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormControl>
+                                <ProductCardThemePicker
+                                    value={field.value}
+                                    disabled={form.formState.isSubmitting}
+                                    onChange={(next) =>
+                                        form.setValue("shop_card_theme", next, {
+                                            shouldDirty: true,
+                                            shouldTouch: true,
+                                            shouldValidate: true,
+                                        })
+                                    }
+                                />
+                            </FormControl>
+                            <FormDescription>
+                                Offer prices always show the selling price large with the original price
+                                small and struck through, whatever theme you pick.
+                            </FormDescription>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
             </SettingsSection>
         </GeneralSettingsForm>
     );

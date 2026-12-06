@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { formatPrice } from "@/lib/money";
+import { discountPercent, formatPrice } from "@/lib/money";
 import type { StorefrontProduct } from "@/lib/stores";
 
 export function ShowcaseProductCard({
@@ -61,9 +61,14 @@ export function ShowcaseProductCard({
                             {formatPrice(product.price)}
                         </span>
                         {hasCompare ? (
-                            <span className="text-[13px] text-text-secondary line-through">
-                                {formatPrice(product.compare_at_price!)}
-                            </span>
+                            <>
+                                <del className="text-[11px] font-normal text-text-secondary/80">
+                                    {formatPrice(product.compare_at_price!)}
+                                </del>
+                                <span className="rounded-sm bg-error/10 px-1 text-[10px] font-semibold leading-tight text-error">
+                                    -{discountPercent(product.price, product.compare_at_price)}%
+                                </span>
+                            </>
                         ) : null}
                     </div>
                 </div>

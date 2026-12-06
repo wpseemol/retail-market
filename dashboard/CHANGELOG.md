@@ -5,6 +5,17 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Product card theme preview: corner ribbon
+
+- `components/settings/ProductCardThemePicker.tsx`, `lib/productCardThemes.ts`: Classic preview now shows the diagonal NEW corner ribbon used by the storefront.
+
+### Settings → Shop: product card theme picker
+
+- `lib/productCardThemes.ts` (new): the 5 theme ids + names / descriptions (mirrors `frontend/src/lib/productCardThemes.ts` and the API enum).
+- `components/settings/ProductCardThemePicker.tsx` (new): radio grid with a live mini preview of each card (NEW badge, rating, price with struck-through offer price + `-x%`, Add to Cart / Buy Now) and a “Selected” marker.
+- `pages/system/settings/storefront/ShopSettingsPage.tsx`: new “Product card theme” section inside the same shadcn Form (saves with the single Save settings button).
+- `lib/validators/siteSettings.ts`, `pages/system/settings/settingsContext.ts`: `shop_card_theme` field (Zod enum, default `classic`).
+
 ### Support: vendor help center + staff inbox + channel settings
 
 - `pages/support/`: `SupportTicketsPage` (vendor: pick live chat / ticket / email / phone-WhatsApp, follow conversations), `SupportTicketPage` (thread, close with confirm), `SupportInboxPage` (staff queue: filters, search, summary, 15 s refresh), `SupportInboxTicketPage` (thread, internal notes, status / priority / assign, escalate dialog), `SupportSettingsPage` (shadcn Form: enable channels, contact details, hours; super_admin + admin).

@@ -28,6 +28,7 @@ import {
     siteConfig,
 } from "@/config/site";
 import { getSiteSettings } from "@/lib/siteSettings";
+import { ProductCardThemeProvider } from "@/components/providers/ProductCardThemeProvider";
 import { getCategories } from "@/lib/categories";
 import { LocaleProvider } from "@/components/providers/LocaleProvider";
 import { getLocale } from "@/i18n/server";
@@ -249,6 +250,9 @@ export default async function RootLayout({
                 <SmoothScroll />
                 <ThemeProvider>
                     <LocaleProvider locale={locale}>
+                        <ProductCardThemeProvider
+                            theme={settings.shop.card_theme}
+                        >
                         <StoreProvider
                             siteChrome={chromePayload}
                             authUser={authUser}
@@ -269,6 +273,7 @@ export default async function RootLayout({
                                 <ScrollToTopButton />
                             </AuthSessionProvider>
                         </StoreProvider>
+                        </ProductCardThemeProvider>
                     </LocaleProvider>
                 </ThemeProvider>
             </body>

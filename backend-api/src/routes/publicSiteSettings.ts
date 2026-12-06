@@ -22,6 +22,14 @@ export const siteSettingsMediaInclude = {
   login_image: true,
 } as const;
 
+export const SHOP_CARD_THEMES = ["classic", "minimal", "elevated", "soft", "bold"] as const;
+export type ShopCardTheme = (typeof SHOP_CARD_THEMES)[number];
+
+/** Unknown / legacy values fall back to the original look. */
+export function normalizeCardTheme(value: unknown): ShopCardTheme {
+  return SHOP_CARD_THEMES.includes(value as ShopCardTheme) ? (value as ShopCardTheme) : "classic";
+}
+
 const DEFAULTS = {
   site_name: "Niyenin",
   site_title: "Niyenin Retail Market | Electronics & Gadgets Online",
@@ -37,6 +45,7 @@ const DEFAULTS = {
   shop_brands_visible: 6,
   shop_see_all_label: "See all",
   shop_show_less_label: "Show less",
+  shop_card_theme: "classic",
   topbar_email: "retailmarket@gmail.com",
   topbar_phone: "+1(213)628-3034",
   footer_blurb:
@@ -122,6 +131,7 @@ export function toPublicSiteSettings(
       brands_visible: row.shop_brands_visible,
       see_all_label: row.shop_see_all_label,
       show_less_label: row.shop_show_less_label,
+      card_theme: normalizeCardTheme(row.shop_card_theme),
     },
     shipping: {
       default_fee: Number(row.shipping_default_fee),

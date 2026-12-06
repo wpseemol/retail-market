@@ -296,7 +296,7 @@ export default function LatestItemsSidebar() {
                                     <span className="text-brand-primary font-bold">
                                         {formatPrice(item.price)}
                                     </span>
-                                    <span className="text-text-secondary line-through font-normal text-xs">
+                                    <span className="text-text-secondary/80 line-through font-normal text-[11px]">
                                         {formatPrice(item.originalPrice)}
                                     </span>
                                 </div>

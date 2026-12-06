@@ -141,6 +141,7 @@ export const updateSiteSettingsSchema = z.object({
   shop_brands_visible: z.coerce.number().int().min(1).max(50).optional(),
   shop_see_all_label: withSafeInput(z.string().trim().min(1).max(40)).optional(),
   shop_show_less_label: withSafeInput(z.string().trim().min(1).max(40)).optional(),
+  shop_card_theme: z.enum(["classic", "minimal", "elevated", "soft", "bold"]).optional(),
 
   topbar_email: z
     .union([withSafeInput(z.string().trim().max(160)), z.literal(""), z.null()])

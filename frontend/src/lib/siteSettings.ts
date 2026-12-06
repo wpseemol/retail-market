@@ -1,6 +1,11 @@
 import { appKeyHeaders, publicApiUrl } from "@/lib/api";
 import { siteConfig } from "@/config/site";
 import { withCatalogCache } from "@/lib/rxdb/withCache";
+import {
+  DEFAULT_PRODUCT_CARD_THEME,
+  normalizeProductCardTheme,
+  type ProductCardTheme,
+} from "@/lib/productCardThemes";
 
 export type TrackerConfig = {
   enabled: boolean;
@@ -71,6 +76,8 @@ export type PublicSiteSettings = {
     brands_visible: number;
     see_all_label: string;
     show_less_label: string;
+    /** Product card look picked by the super admin (Settings → Shop). */
+    card_theme: ProductCardTheme;
   };
   chrome?: {
     topbar_email: string | null;
@@ -137,6 +144,7 @@ const FALLBACK: PublicSiteSettings = {
     brands_visible: 6,
     see_all_label: "See all",
     show_less_label: "Show less",
+    card_theme: DEFAULT_PRODUCT_CARD_THEME,
   },
   analytics: {
     google_analytics: { enabled: false, id: null },
@@ -180,6 +188,7 @@ function normalizeShopSettings(
       typeof shop?.show_less_label === "string" && shop.show_less_label.trim()
         ? shop.show_less_label.trim().slice(0, 40)
         : "Show less",
+    card_theme: normalizeProductCardTheme(shop?.card_theme),
   };
 }
 
