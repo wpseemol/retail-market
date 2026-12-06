@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: no slide transition, animation times, 4 SVG cursors with sizes
+
+- `src/components/home/HeroMainSlider.tsx`: removed the slide-to-slide transition (and its leaving-layer logic, which was the source of the blinking). A change swaps the slide at once; the image and text then enter with their own animation and the dashboard times (`imageMs`, `textMs`), and the background fades/settles in. Entrance animations run in a layout effect so a new slide is never painted un-animated.
+- `src/lib/homeHero.ts`: `heroCursorCss()` builds the CSS cursor from `cursor_style` / `cursor_size` (hotspot computed per style) or the uploaded icon; `resolveHeroSlides` now returns `imageMs`, `textMs`, `cursor`. Times are clamped to 300–2000.
+- `public/cursors/{triangle,arrow,ring,diamond}-{small,medium,big}[-active].svg` (24 files): the built-in pointers; the `-active` solid version shows over buttons/links and while dragging. Replaces `hero-cursor*.svg`. `src/app/globals.css` fallback now uses `triangle-medium`.
+
 ### Hero slider: fix blinking on change, image/text animations and cursor from the dashboard
 
 - **Blink fix (`HeroMainSlider.tsx`):** the old slide's animations were cancelled before React hid it, so for a frame the old slide re-appeared over the new one. They are now released in a layout effect in the same commit that hides it. The old slide's idle float also keeps running until it is hidden (it used to snap back 8 px).

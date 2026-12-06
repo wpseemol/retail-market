@@ -13,14 +13,14 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HeroBg, HeroProduct } from "@/components/home/HeroMedia";
 import type {
-  HeroCursorHotspot,
+  HeroCursorCss,
   HeroImageAnimation,
   HeroSlide,
-  HeroSliderTransition,
   HeroTextAnimation,
 } from "@/lib/homeHero";
 
 const SWIPE_PX = 48;
+const CONTENT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 type Dir = 1 | -1;
 
@@ -30,74 +30,6 @@ function prefersReducedMotion() {
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
-
-/**
- * Keyframes for the slide coming in and the slide going out.
- * `slide` / `slide_vertical` move both slides together as one strip.
- * `fade` / `zoom` fade the old slide out first and then the new one in,
- * so the two slides' text never overlaps.
- */
-function transitionFrames(
-  type: HeroSliderTransition,
-  dir: Dir,
-): { enter: Keyframe[]; leave: Keyframe[]; easing: string } {
-  switch (type) {
-    case "fade":
-      return {
-        enter: [
-          { opacity: 0 },
-          { opacity: 0, offset: 0.5 },
-          { opacity: 1 },
-        ],
-        leave: [
-          { opacity: 1 },
-          { opacity: 0, offset: 0.5 },
-          { opacity: 0 },
-        ],
-        easing: "ease-in-out",
-      };
-    case "zoom":
-      return {
-        enter: [
-          { opacity: 0, transform: "scale(0.92)" },
-          { opacity: 0, transform: "scale(0.92)", offset: 0.5 },
-          { opacity: 1, transform: "scale(1)" },
-        ],
-        leave: [
-          { opacity: 1, transform: "scale(1)" },
-          { opacity: 0, transform: "scale(1.08)", offset: 0.5 },
-          { opacity: 0, transform: "scale(1.08)" },
-        ],
-        easing: "cubic-bezier(0.33, 1, 0.68, 1)",
-      };
-    case "slide_vertical":
-      return {
-        enter: [
-          { transform: `translateY(${dir * 100}%)` },
-          { transform: "translateY(0)" },
-        ],
-        leave: [
-          { transform: "translateY(0)" },
-          { transform: `translateY(${-dir * 100}%)` },
-        ],
-        easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-      };
-    default:
-      return {
-        enter: [
-          { transform: `translateX(${dir * 100}%)` },
-          { transform: "translateX(0)" },
-        ],
-        leave: [
-          { transform: "translateX(0)" },
-          { transform: `translateX(${-dir * 100}%)` },
-        ],
-        easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-      };
-  }
-}
-
-const CONTENT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 /** Entrance of one line of copy. `shift` moves along the slide direction. */
 function textFrames(kind: HeroTextAnimation, shift: (px: number) => string): Keyframe[] {
@@ -144,46 +76,44 @@ function imageFrames(kind: HeroImageAnimation, shift: (px: number) => string): K
 }
 
 /**
- * Main hero card as a standard multi-slide carousel.
- * - Animation (slide, fade, zoom, vertical) and speed come from the dashboard.
- * - Autoplay stops while the pointer is over the card or a control has keyboard focus,
- *   and starts again when the pointer leaves. It also pauses in background tabs.
+ * Main hero card, a simple multi-slide carousel.
+ * - A change swaps the slide at once; the product image and the text then enter with their own
+ *   animation and duration (chosen in the dashboard), and the background settles in.
+ * - The active dot fills green over the autoplay time; its end moves to the next slide.
+ *   Hover, keyboard focus and background tabs pause the fill and the timer together.
  * - Drag with the mouse, swipe on touch, or use the dots and arrows.
+ * - The mouse cursor (built-in SVG or an uploaded icon) is set in the dashboard.
  * Slides are edited in Dashboard → Content → Home content → Hero slider.
  */
 export default function HeroMainSlider({
   slides,
   autoplayMs,
-  transition = "slide",
-  transitionMs = 700,
   imageAnimation = "slide",
+  imageMs = 820,
   textAnimation = "slide",
-  cursorImage = "",
-  cursorHotspot = "top_left",
+  textMs = 620,
+  cursor,
 }: {
   slides: HeroSlide[];
   autoplayMs: number;
-  transition?: HeroSliderTransition;
-  transitionMs?: number;
   imageAnimation?: HeroImageAnimation;
+  imageMs?: number;
   textAnimation?: HeroTextAnimation;
-  /** Uploaded cursor icon path; empty = built-in triangle. */
-  cursorImage?: string;
-  cursorHotspot?: HeroCursorHotspot;
+  textMs?: number;
+  cursor?: HeroCursorCss;
 }) {
   const count = slides.length;
   const [shown, setShown] = useState(0);
-  const [leaving, setLeaving] = useState<number | null>(null);
   const [hovering, setHovering] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
-  // Bumped on every change so autoplay always waits a full interval after one.
+  // Bumped on every change so the progress fill restarts.
   const [tick, setTick] = useState(0);
 
   const shownRef = useRef(0);
   const dirRef = useRef<Dir>(1);
+  const animatedFor = useRef(0);
   const layers = useRef<(HTMLDivElement | null)[]>([]);
-  const running = useRef<Animation[]>([]);
   const partAnims = useRef<Animation[]>([]);
   const drag = useRef<number | null>(null);
   const suppressClick = useRef(false);
@@ -195,55 +125,34 @@ export default function HeroMainSlider({
       const target = ((index % count) + count) % count;
       const from = shownRef.current;
       if (target === from) return;
-      // Finish any animation still running before starting the next one.
-      for (const a of running.current) a.cancel();
       for (const a of partAnims.current) a.cancel();
-      running.current = [];
       partAnims.current = [];
       dirRef.current = dir ?? (target > from ? 1 : -1);
       shownRef.current = target;
-      setLeaving(prefersReducedMotion() ? null : from);
       setShown(target);
       setTick((t) => t + 1);
     },
     [count],
   );
 
-  // Play the transition between the leaving slide and the new one.
+  // Run the entrance of the new slide before it is painted, so it never shows un-animated.
   useLayoutEffect(() => {
-    if (leaving === null) return;
+    if (animatedFor.current === tick) return;
+    animatedFor.current = tick;
+    if (tick === 0 || prefersReducedMotion()) return;
     const enterEl = layers.current[shown];
-    const leaveEl = layers.current[leaving];
-    if (!enterEl || !leaveEl) return;
+    if (!enterEl) return;
 
-    const frames = transitionFrames(transition, dirRef.current);
-    const options: KeyframeAnimationOptions = {
-      duration: transitionMs,
-      easing: frames.easing,
-      fill: "both",
-    };
-    const enterAnim = enterEl.animate(frames.enter, options);
-    const leaveAnim = leaveEl.animate(frames.leave, options);
-    running.current = [enterAnim, leaveAnim];
-
-    // Inside the new slide the copy, the product and the background each move on their own,
-    // starting once the slide itself is mostly in place.
     const dir = dirRef.current;
-    const vertical = transition === "slide_vertical";
-    const lead =
-      transition === "fade" || transition === "zoom"
-        ? transitionMs * 0.5
-        : transitionMs * 0.2;
-    const shift = (px: number) =>
-      vertical ? `translate3d(0, ${dir * px}px, 0)` : `translate3d(${dir * px}px, 0, 0)`;
+    const shift = (px: number) => `translate3d(${dir * px}px, 0, 0)`;
     const parts: Animation[] = [];
     enterEl
       .querySelectorAll<HTMLElement>("[data-hero-part]")
       .forEach((el, i) => {
         parts.push(
           el.animate(textFrames(textAnimation, shift), {
-            duration: 620,
-            delay: lead + i * 90,
+            duration: textMs,
+            delay: 80 + i * 90,
             easing: CONTENT_EASE,
             fill: "backwards",
           }),
@@ -253,8 +162,7 @@ export default function HeroMainSlider({
     if (productEl) {
       parts.push(
         productEl.animate(imageFrames(imageAnimation, shift), {
-          duration: 820,
-          delay: lead + 120,
+          duration: imageMs,
           easing: CONTENT_EASE,
           fill: "backwards",
         }),
@@ -264,45 +172,22 @@ export default function HeroMainSlider({
     if (bgEl) {
       parts.push(
         bgEl.animate(
-          [{ transform: "scale(1.14)" }, { transform: "scale(1)" }],
-          { duration: transitionMs + 1100, easing: "ease-out", fill: "backwards" },
+          [
+            { opacity: 0, transform: "scale(1.1)" },
+            { opacity: 1, transform: "scale(1)" },
+          ],
+          { duration: 900, easing: "ease-out", fill: "backwards" },
         ),
       );
     }
     partAnims.current = parts;
     // Never leave copy hidden if animations stall in a throttled tab.
-    setTimeout(
-      () => {
-        for (const a of parts) a.cancel();
-      },
-      lead + transitionMs + 1600,
-    );
-
-    let alive = true;
-    const done = () => {
-      if (!alive) return;
-      alive = false;
-      // Keep the finished animations applied; they are released in the layout effect below,
-      // in the same commit that hides the old slide, so it can never flash back for a frame.
-      setLeaving(null);
-    };
-    Promise.all([enterAnim.finished, leaveAnim.finished])
-      .then(done)
-      .catch(() => undefined);
-    // Throttled or background tabs can stall animations; always clear the old slide.
-    const fallback = setTimeout(done, transitionMs + 200);
-    return () => {
-      alive = false;
-      clearTimeout(fallback);
-    };
-  }, [shown, leaving, transition, transitionMs, textAnimation, imageAnimation]);
-
-  // The old slide is now hidden by React; release the finished slide animations.
-  useLayoutEffect(() => {
-    if (leaving !== null) return;
-    for (const a of running.current) a.cancel();
-    running.current = [];
-  }, [leaving]);
+    const longest = Math.max(textMs + 80 + 5 * 90, imageMs, 900);
+    const timer = setTimeout(() => {
+      for (const a of parts) a.cancel();
+    }, longest + 1500);
+    return () => clearTimeout(timer);
+  }, [tick, shown, textAnimation, textMs, imageAnimation, imageMs]);
 
   useEffect(() => {
     const onVisibility = () =>
@@ -313,8 +198,7 @@ export default function HeroMainSlider({
 
   const paused = hovering || focused || tabHidden;
 
-  // Gentle idle float on the visible product. The old slide's float keeps running until it is
-  // hidden, so its product never jumps while it slides out.
+  // Gentle idle float on the visible product only.
   const floats = useRef<Map<number, Animation>>(new Map());
   useEffect(() => {
     if (prefersReducedMotion()) return;
@@ -338,12 +222,12 @@ export default function HeroMainSlider({
       }
     }
     for (const [i, anim] of map) {
-      if (i !== current && i !== leaving) {
+      if (i !== current) {
         anim.cancel();
         map.delete(i);
       }
     }
-  }, [current, leaving]);
+  }, [current]);
   useEffect(() => {
     const map = floats.current;
     return () => {
@@ -353,11 +237,10 @@ export default function HeroMainSlider({
   }, []);
 
   const multi = count > 1;
-  // A custom icon replaces the built-in triangle everywhere on the card.
-  const cursorStyle = cursorImage
+  const cursorStyle = cursor
     ? ({
-        "--hero-cursor": `url("${cursorImage}") ${cursorHotspot === "center" ? "24 24" : "0 0"}, auto`,
-        "--hero-cursor-active": `url("${cursorImage}") ${cursorHotspot === "center" ? "24 24" : "0 0"}, pointer`,
+        "--hero-cursor": cursor.normal,
+        "--hero-cursor-active": cursor.active,
       } as React.CSSProperties)
     : undefined;
 
@@ -425,7 +308,6 @@ export default function HeroMainSlider({
       >
         {slides.map((slide, i) => {
           const isShown = i === current;
-          const isLeaving = i === leaving;
           return (
             <div
               key={`slide-${i}`}
@@ -438,7 +320,7 @@ export default function HeroMainSlider({
               aria-hidden={!isShown}
               inert={!isShown}
               style={{
-                visibility: isShown || isLeaving ? "visible" : "hidden",
+                visibility: isShown ? "visible" : "hidden",
                 zIndex: isShown ? 2 : 1,
               }}
               className={`relative col-start-1 row-start-1 flex items-center p-6 sm:p-12 lg:p-14 ${

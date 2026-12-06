@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider editor: one motion section, animation times, cursor styles + sizes
+
+- `src/components/settings/HeroSliderEditor.tsx`: "Slider settings" and "Slide motion" merged into **Slider & motion** (autoplay; Image animation + time; Text animation + time; "Reset animations to default" with a confirm). The slide-to-slide Animation / Animation speed fields are gone. **Mouse cursor** card: pick one of 4 built-in SVG styles (previewed) or "Upload my own", plus Small / Medium / Big size for the built-in ones; the upload + click point only appear for "Upload my own". Older content with an uploaded icon opens as "Upload my own".
+- `src/lib/validators/homeBlocks.ts`: removed the transition constants; added `image_animation_ms` / `text_animation_ms`, `cursor_style`, `cursor_size`, their option lists and `HERO_MOTION_DEFAULTS`.
+
 ### Hero slider: image + text animation pickers and cursor icon upload
 
 - `src/lib/validators/homeBlocks.ts`: `HERO_SLIDER_IMAGE_ANIMATIONS` / `_TEXT_ANIMATIONS` / `_CURSOR_HOTSPOTS` with option lists, and `image_animation`, `text_animation`, `cursor_image`, `cursor_hotspot` in `heroSliderFormSchema`.

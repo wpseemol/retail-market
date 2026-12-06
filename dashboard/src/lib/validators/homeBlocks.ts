@@ -142,21 +142,6 @@ export const heroSlideSchema = z.object({
   product_image_alt: safe(1, 120, "Image alt"),
 });
 
-/** Animations the storefront hero slider can play. Keep in sync with the API + storefront. */
-export const HERO_SLIDER_TRANSITIONS = ["slide", "fade", "zoom", "slide_vertical"] as const;
-export type HeroSliderTransition = (typeof HERO_SLIDER_TRANSITIONS)[number];
-
-export const HERO_SLIDER_TRANSITION_OPTIONS: ReadonlyArray<{
-  value: HeroSliderTransition;
-  label: string;
-  description: string;
-}> = [
-  { value: "slide", label: "Slide", description: "Slides sideways, like a classic carousel." },
-  { value: "fade", label: "Fade", description: "The old slide fades out, then the next one fades in." },
-  { value: "zoom", label: "Zoom", description: "A soft zoom with a fade between slides." },
-  { value: "slide_vertical", label: "Slide up / down", description: "Slides vertically." },
-];
-
 /** Product image entrance (4 styles) and copy entrance (3 styles). Keep in sync with API + storefront. */
 export const HERO_SLIDER_IMAGE_ANIMATIONS = ["slide", "zoom", "rise", "fade"] as const;
 export type HeroImageAnimation = (typeof HERO_SLIDER_IMAGE_ANIMATIONS)[number];
@@ -186,6 +171,40 @@ export const HERO_SLIDER_TEXT_ANIMATION_OPTIONS: ReadonlyArray<{
   { value: "fade", label: "Fade", description: "Lines fade in one after another." },
 ];
 
+export const HERO_SLIDER_CURSOR_STYLES = ["triangle", "arrow", "ring", "diamond", "custom"] as const;
+export type HeroCursorStyle = (typeof HERO_SLIDER_CURSOR_STYLES)[number];
+export const HERO_SLIDER_CURSOR_SIZES = ["small", "medium", "big"] as const;
+export type HeroCursorSize = (typeof HERO_SLIDER_CURSOR_SIZES)[number];
+
+/** Built-in SVG cursors are served by the storefront from `/cursors/{style}-{size}.svg`. */
+export const HERO_SLIDER_CURSOR_STYLE_OPTIONS: ReadonlyArray<{
+  value: HeroCursorStyle;
+  label: string;
+}> = [
+  { value: "triangle", label: "Triangle" },
+  { value: "arrow", label: "Arrow" },
+  { value: "ring", label: "Ring" },
+  { value: "diamond", label: "Diamond" },
+  { value: "custom", label: "Upload my own" },
+];
+
+export const HERO_SLIDER_CURSOR_SIZE_OPTIONS: ReadonlyArray<{
+  value: HeroCursorSize;
+  label: string;
+}> = [
+  { value: "small", label: "Small (24 px)" },
+  { value: "medium", label: "Medium (32 px)" },
+  { value: "big", label: "Big (48 px)" },
+];
+
+/** Defaults for the slide-motion settings (also what "Reset motion" restores). */
+export const HERO_MOTION_DEFAULTS = {
+  image_animation: "slide",
+  image_animation_ms: 820,
+  text_animation: "slide",
+  text_animation_ms: 620,
+} as const;
+
 export const HERO_SLIDER_CURSOR_HOTSPOT_OPTIONS: ReadonlyArray<{
   value: HeroCursorHotspot;
   label: string;
@@ -209,10 +228,12 @@ const cursorImage = z
 
 export const heroSliderFormSchema = z.object({
   autoplay_ms: z.number().int().min(2000).max(20000),
-  transition: z.enum(HERO_SLIDER_TRANSITIONS),
-  transition_ms: z.number().int().min(300).max(1500),
   image_animation: z.enum(HERO_SLIDER_IMAGE_ANIMATIONS),
+  image_animation_ms: z.number().int().min(300).max(2000),
   text_animation: z.enum(HERO_SLIDER_TEXT_ANIMATIONS),
+  text_animation_ms: z.number().int().min(300).max(2000),
+  cursor_style: z.enum(HERO_SLIDER_CURSOR_STYLES),
+  cursor_size: z.enum(HERO_SLIDER_CURSOR_SIZES),
   cursor_image: cursorImage,
   cursor_hotspot: z.enum(HERO_SLIDER_CURSOR_HOTSPOTS),
   slides: z.array(heroSlideSchema).min(1).max(8),

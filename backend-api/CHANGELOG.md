@@ -5,6 +5,12 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Hero slider: animation times, 4 SVG cursors + sizes, slide transition removed
+
+- `src/lib/homeBlocks.ts`, `src/validators/homeBlocks.ts`: `hero_slider` drops `transition` / `transition_ms` (removed `HERO_SLIDER_TRANSITIONS`); adds `image_animation_ms` / `text_animation_ms` (300–2000), `cursor_style` (`triangle` | `arrow` | `ring` | `diamond` | `custom`) and `cursor_size` (`small` | `medium` | `big`). Defaults keep older content valid; old keys are stripped on the next save.
+- `src/routes/publicHomeBlocks.ts`: first-run seed matches the new shape.
+- `API.md`: updated the `hero_slider` block docs.
+
 ### Hero slider: image + text animations and cursor icon
 
 - `src/lib/homeBlocks.ts`: `HERO_SLIDER_IMAGE_ANIMATIONS` (4), `HERO_SLIDER_TEXT_ANIMATIONS` (3), `HERO_SLIDER_CURSOR_HOTSPOTS`; the default `hero_slider` gets `image_animation`, `text_animation`, `cursor_image` (empty), `cursor_hotspot`.

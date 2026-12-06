@@ -1,16 +1,19 @@
 import { useCallback } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import {
+  HERO_MOTION_DEFAULTS,
   HERO_SLIDER_CURSOR_HOTSPOT_OPTIONS,
   HERO_SLIDER_CURSOR_HOTSPOTS,
+  HERO_SLIDER_CURSOR_SIZE_OPTIONS,
+  HERO_SLIDER_CURSOR_SIZES,
+  HERO_SLIDER_CURSOR_STYLE_OPTIONS,
+  HERO_SLIDER_CURSOR_STYLES,
   HERO_SLIDER_IMAGE_ANIMATIONS,
   HERO_SLIDER_IMAGE_ANIMATION_OPTIONS,
   HERO_SLIDER_TEXT_ANIMATIONS,
   HERO_SLIDER_TEXT_ANIMATION_OPTIONS,
-  HERO_SLIDER_TRANSITIONS,
-  HERO_SLIDER_TRANSITION_OPTIONS,
   heroSliderFormSchema,
   type HeroSliderFormValues,
 } from "@/lib/validators/homeBlocks";
@@ -25,6 +28,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -37,7 +41,10 @@ import {
   StickyEditorActions,
   WhereItShows,
 } from "@/components/settings/home/HomeEditorChrome";
-import { HomeImageField } from "@/components/settings/home/HomeImageField";
+import {
+  HomeImageField,
+  resolveHomeImagePreview,
+} from "@/components/settings/home/HomeImageField";
 import { PromoProductLinkField } from "@/components/settings/home/PromoProductLinkField";
 import { useBlockFormLifecycle } from "@/components/settings/home/blockApi";
 import { useConfirm } from "@/components/providers/ConfirmProvider";
@@ -51,7 +58,6 @@ type Props = {
 const BLOCK_KEY = "hero_slider";
 const MAX_SLIDES = 8;
 const DEFAULT_AUTOPLAY_MS = 5000;
-const DEFAULT_TRANSITION_MS = 700;
 
 type HeroSlideValues = HeroSliderFormValues["slides"][number];
 
@@ -106,10 +112,9 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
     resolver: zodResolver(heroSliderFormSchema),
     defaultValues: {
       autoplay_ms: DEFAULT_AUTOPLAY_MS,
-      transition: "slide",
-      transition_ms: DEFAULT_TRANSITION_MS,
-      image_animation: "slide",
-      text_animation: "slide",
+      ...HERO_MOTION_DEFAULTS,
+      cursor_style: "triangle",
+      cursor_size: "medium",
       cursor_image: "",
       cursor_hotspot: "top_left",
       slides: [],
@@ -124,22 +129,31 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
     (content: Record<string, unknown>) => {
       form.reset({
         autoplay_ms: Number(content.autoplay_ms) || DEFAULT_AUTOPLAY_MS,
-        transition: HERO_SLIDER_TRANSITIONS.includes(
-          content.transition as (typeof HERO_SLIDER_TRANSITIONS)[number],
-        )
-          ? (content.transition as (typeof HERO_SLIDER_TRANSITIONS)[number])
-          : "slide",
-        transition_ms: Number(content.transition_ms) || DEFAULT_TRANSITION_MS,
         image_animation: pick(
           HERO_SLIDER_IMAGE_ANIMATIONS,
           content.image_animation,
           "slide",
         ),
+        image_animation_ms:
+          Number(content.image_animation_ms) ||
+          HERO_MOTION_DEFAULTS.image_animation_ms,
         text_animation: pick(
           HERO_SLIDER_TEXT_ANIMATIONS,
           content.text_animation,
           "slide",
         ),
+        text_animation_ms:
+          Number(content.text_animation_ms) ||
+          HERO_MOTION_DEFAULTS.text_animation_ms,
+        cursor_style: pick(
+          HERO_SLIDER_CURSOR_STYLES,
+          content.cursor_style,
+          // Content saved with an uploaded icon before styles existed keeps using it.
+          typeof content.cursor_image === "string" && content.cursor_image
+            ? "custom"
+            : "triangle",
+        ),
+        cursor_size: pick(HERO_SLIDER_CURSOR_SIZES, content.cursor_size, "medium"),
         cursor_image:
           typeof content.cursor_image === "string" ? content.cursor_image : "",
         cursor_hotspot: pick(
@@ -180,16 +194,21 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
     remove(index);
   }
 
-  async function onUseDefaultCursor() {
+  async function onResetMotion() {
     const ok = await confirm({
-      title: "Use the default cursor?",
+      title: "Reset slide animations?",
       description:
-        "The custom cursor icon is removed from the form. The storefront switches back to the green triangle once you save.",
-      confirmLabel: "Use default",
+        "Image animation, text animation and their times go back to the defaults in the form. Nothing changes on the storefront until you save.",
+      confirmLabel: "Reset animations",
       tone: "warning",
     });
     if (!ok) return;
-    form.setValue("cursor_image", "", { shouldDirty: true, shouldValidate: true });
+    for (const [name, value] of Object.entries(HERO_MOTION_DEFAULTS)) {
+      form.setValue(name as keyof typeof HERO_MOTION_DEFAULTS, value as never, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
   }
 
   async function onResetSlides() {
@@ -208,6 +227,7 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
   }
 
   const submitting = form.formState.isSubmitting;
+  const cursorStyle = form.watch("cursor_style");
 
   return (
     <div className="space-y-4">
@@ -223,78 +243,15 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
           noValidate
         >
           <EditorCard
-            title="Slider settings"
-            hint="One slide shows no controls. Two or more get dots, arrows, drag/swipe and autoplay. Autoplay stops while the mouse is over the slider and starts again when it leaves."
+            title="Slider & motion"
+            hint="One slide shows no controls. Two or more get dots, arrows, drag/swipe and autoplay (the active dot fills green; hovering pauses it). A change swaps the slide, then the image and the text enter with their own animation."
           >
-            <div className="grid gap-3 sm:grid-cols-3">
-              <FormField
-                control={form.control}
-                name="transition"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Animation</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={submitting}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Choose animation" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {HERO_SLIDER_TRANSITION_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      {HERO_SLIDER_TRANSITION_OPTIONS.find(
-                        (o) => o.value === field.value,
-                      )?.description}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="transition_ms"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Animation speed (ms)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        min={300}
-                        max={1500}
-                        step={50}
-                        value={field.value}
-                        onChange={(e) =>
-                          field.onChange(
-                            Number(e.target.value) || DEFAULT_TRANSITION_MS,
-                          )
-                        }
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      300–1500. Lower is faster; 600–800 feels smooth.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <div className="space-y-4">
               <FormField
                 control={form.control}
                 name="autoplay_ms"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="max-w-xs">
                     <FormLabel>Autoplay (ms)</FormLabel>
                     <FormControl>
                       <Input
@@ -319,158 +276,315 @@ export function HeroSliderEditor({ token, onError, onSuccess }: Props) {
                   </FormItem>
                 )}
               />
-            </div>
-          </EditorCard>
 
-          <EditorCard
-            title="Slide motion"
-            hint="Each slide's product image and its text enter with their own animation, after the slide itself moves in."
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="image_animation"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Image animation</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={submitting}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Choose animation" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {HERO_SLIDER_IMAGE_ANIMATION_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      {HERO_SLIDER_IMAGE_ANIMATION_OPTIONS.find(
-                        (o) => o.value === field.value,
-                      )?.description}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="text_animation"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Text animation</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={submitting}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Choose animation" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {HERO_SLIDER_TEXT_ANIMATION_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      {HERO_SLIDER_TEXT_ANIMATION_OPTIONS.find(
-                        (o) => o.value === field.value,
-                      )?.description}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-3 rounded-lg border border-border p-3">
+                  <p className="text-sm font-semibold">Image</p>
+                  <FormField
+                    control={form.control}
+                    name="image_animation"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Animation</FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={submitting}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Choose animation" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {HERO_SLIDER_IMAGE_ANIMATION_OPTIONS.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>
+                          {HERO_SLIDER_IMAGE_ANIMATION_OPTIONS.find(
+                            (o) => o.value === field.value,
+                          )?.description}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="image_animation_ms"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Time (ms)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={300}
+                            max={2000}
+                            step={50}
+                            value={field.value}
+                            onChange={(e) =>
+                              field.onChange(
+                                Number(e.target.value) ||
+                                  HERO_MOTION_DEFAULTS.image_animation_ms,
+                              )
+                            }
+                            onBlur={field.onBlur}
+                            name={field.name}
+                            ref={field.ref}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          300–2000. Lower is faster; 600–1000 feels smooth.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-3 rounded-lg border border-border p-3">
+                  <p className="text-sm font-semibold">Text</p>
+                  <FormField
+                    control={form.control}
+                    name="text_animation"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Animation</FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={submitting}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Choose animation" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {HERO_SLIDER_TEXT_ANIMATION_OPTIONS.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>
+                          {HERO_SLIDER_TEXT_ANIMATION_OPTIONS.find(
+                            (o) => o.value === field.value,
+                          )?.description}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="text_animation_ms"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Time per line (ms)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={300}
+                            max={2000}
+                            step={50}
+                            value={field.value}
+                            onChange={(e) =>
+                              field.onChange(
+                                Number(e.target.value) ||
+                                  HERO_MOTION_DEFAULTS.text_animation_ms,
+                              )
+                            }
+                            onBlur={field.onBlur}
+                            name={field.name}
+                            ref={field.ref}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          300–2000. Lines start 90 ms apart.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={submitting}
+                onClick={() => void onResetMotion()}
+              >
+                <RotateCcw className="size-3.5" />
+                Reset animations to default
+              </Button>
             </div>
           </EditorCard>
 
           <EditorCard
             title="Mouse cursor"
-            hint="The icon shown while the mouse is over the slider. Leave it empty to keep the built-in green triangle."
+            hint="The pointer shown while the mouse is over the slider: pick one of four built-in styles and a size, or upload your own icon."
           >
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="space-y-4">
               <FormField
                 control={form.control}
-                name="cursor_image"
-                render={({ field: f }) => (
-                  <FormItem>
-                    <FormControl>
-                      <HomeImageField
-                        label="Cursor icon"
-                        description="Small transparent PNG, square · shown at 48 × 48 px"
-                        value={f.value}
-                        blockKey={BLOCK_KEY}
-                        fieldPath="cursor_image"
-                        token={token}
-                        allowEmpty
-                        disabled={submitting}
-                        onUploaded={(path) =>
-                          form.setValue("cursor_image", path, {
-                            shouldDirty: true,
-                            shouldValidate: true,
-                          })
-                        }
-                        onSuccess={onSuccess}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                    {f.value ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={submitting}
-                        onClick={() => void onUseDefaultCursor()}
-                      >
-                        Use the default triangle
-                      </Button>
-                    ) : null}
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="cursor_hotspot"
+                name="cursor_style"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Click point</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={submitting}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Choose click point" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {HERO_SLIDER_CURSOR_HOTSPOT_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      Which point of your icon is the exact mouse position.
-                    </FormDescription>
+                    <FormLabel>Style</FormLabel>
+                    <FormControl>
+                      <div
+                        role="radiogroup"
+                        aria-label="Cursor style"
+                        className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+                      >
+                        {HERO_SLIDER_CURSOR_STYLE_OPTIONS.map((option) => {
+                          const selected = field.value === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              disabled={submitting}
+                              onClick={() => field.onChange(option.value)}
+                              className={cn(
+                                "flex flex-col items-center gap-2 rounded-lg border p-3 text-xs font-medium transition-colors",
+                                selected
+                                  ? "border-brand-primary bg-brand-primary/10 text-foreground"
+                                  : "border-border text-muted-foreground hover:border-foreground/30",
+                              )}
+                            >
+                              <span className="flex size-12 items-center justify-center rounded-md bg-muted/60">
+                                {option.value === "custom" ? (
+                                  <Upload className="size-5 opacity-60" />
+                                ) : (
+                                  <img
+                                    src={resolveHomeImagePreview(
+                                      `/cursors/${option.value}-big.svg`,
+                                    )}
+                                    alt=""
+                                    className="size-9"
+                                  />
+                                )}
+                              </span>
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
+              {cursorStyle !== "custom" ? (
+                <FormField
+                  control={form.control}
+                  name="cursor_size"
+                  render={({ field }) => (
+                    <FormItem className="max-w-xs">
+                      <FormLabel>Size</FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={submitting}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Choose size" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {HERO_SLIDER_CURSOR_SIZE_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        The pointer turns solid over buttons, links and while dragging.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="cursor_image"
+                    render={({ field: f }) => (
+                      <FormItem>
+                        <FormControl>
+                          <HomeImageField
+                            label="Cursor icon"
+                            description="Small transparent PNG, square · always shown at 48 × 48 px"
+                            value={f.value}
+                            blockKey={BLOCK_KEY}
+                            fieldPath="cursor_image"
+                            token={token}
+                            allowEmpty
+                            disabled={submitting}
+                            onUploaded={(path) =>
+                              form.setValue("cursor_image", path, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              })
+                            }
+                            onSuccess={onSuccess}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Until an icon is uploaded, the storefront shows the
+                          Triangle.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="cursor_hotspot"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Click point</FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={submitting}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Choose click point" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {HERO_SLIDER_CURSOR_HOTSPOT_OPTIONS.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>
+                          Which point of your icon is the exact mouse position.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              )}
             </div>
           </EditorCard>
 
