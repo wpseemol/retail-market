@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Shop price range slider: modern style
+
+- `components/shop/ShopSidebar.tsx`: slimmer gradient track whose fill now lines up exactly with the thumbs, value bubbles above the thumbs on hover / drag, and the MIN / MAX field labels fixed (the `text-2.5` class did not exist, so they rendered oversized; now `text-[10px]`).
+- `app/globals.css` (`.shop-range`): 22 px white thumbs with a brand ring, centre dot, soft shadow and hover halo; only the thumbs take pointer events so the two overlaid sliders never block each other.
+
 ### Chat: pick a product or talk to support
 
 - `components/chat/StartChatDialog.tsx` (new): start-chat dialog with an optional product search (header-search endpoint). A selected product routes the chat to the store that sells it; none routes it to the support moderators (with an online badge). Explains who will answer.
