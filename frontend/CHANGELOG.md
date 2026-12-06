@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Platform messages labelled with the brand name
+
+- `src/i18n/dictionaries/{en,bn}.ts`: the "Website support" badge and the support chat header now read "Niyenin support" / "নিয়েনিন সাপোর্ট" (the hint text follows). Replaces the generic wording.
+
 ### Messages: "Website support" badge
 
 - `src/components/chat/StoreChatThread.tsx`: replies written by website support (`message.staff`) get a highlighted bubble and a **Website support** badge instead of the store name, so shoppers can tell them apart from the store. Also applies to messages website support sends first. `src/lib/chat.ts`: `ChatMessage.staff`; `src/i18n/dictionaries/{en,bn}.ts`: `storeChat.supportBadge`, `supportBadgeHint`.

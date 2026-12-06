@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Platform messages labelled with the brand name
+
+- `src/routes/storeChat.ts`: the sender name for direct messages and the store-owner bell notification title now say "Niyenin support". `API.md` and `AGENTS.md` label names updated.
+
 ### Chats: website-support messages and direct messages
 
 - Migration `20261207000000_chat_message_staff` (applied locally): `store_chat_messages.staff` (boolean, default false) with a backfill for old replies in support chats and for admin / moderator replies in store chats.
