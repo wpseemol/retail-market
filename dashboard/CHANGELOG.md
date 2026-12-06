@@ -9,6 +9,10 @@ Format: date heading, then one bullet per change with the files touched.
 - New **Price format** section in `src/pages/system/settings/storefront/ShopSettingsPage.tsx`: super admin picks one of four looks (`BDT 82,990`, `Tk 10,800`, `24,999৳`, `৳24,999`) for **product cards** and separately for the **single product page**, with live tiles (`src/components/settings/PriceFormatPicker.tsx`).
 - `src/lib/priceFormats.ts` (ids, `formatPriceAs`), `src/lib/validators/siteSettings.ts` (`shop_card_price_format`, `shop_page_price_format`), `settingsContext.ts` defaults. The Product card theme previews now show prices in the chosen card format.
 
+### Price format picker: same amount on every tile
+- `src/lib/priceFormats.ts`: replaced per-option `sample` values with one shared `PREVIEW_AMOUNT = 25999`, so each tile shows the same number and only the format changes.
+- `src/components/settings/PriceFormatPicker.tsx`: uses `PREVIEW_AMOUNT` for the sale price and the +15% struck-through price.
+
 ### Security audit: real logout, gateway hardening, vendor order view
 - `src/lib/api.ts` `signOutStaff()` + `src/components/dashboard/nav-user.tsx`: **Log out** now calls `POST /api/dashboard/auth/logout` (revokes the server session) before clearing local tokens (DB-02).
 - `api/gateway.js`: forwards the staff IP (`X-Real-Client-Ip` + `X-Client-Ip-Secret`, only when `PROXY_IP_SECRET` is set on the dashboard host) and `User-Agent`, so login limits and the sessions list see the real person instead of Vercel; rejects `.` / `..` / `\` in proxied paths.
