@@ -28,6 +28,7 @@ import {
   shippingQuoteLimiter,
 } from "../lib/rateLimit.js";
 import { normalizePhone } from "../lib/phone.js";
+import { OutOfStockError, reserveStock } from "../lib/orderStock.js";
 import {
   bulkOrderSchema,
   couponCheckSchema,
@@ -325,9 +326,16 @@ async function placeStorefrontOrder(
       number = orderNumber();
     }
 
-    const order = await prisma.$transaction(async (tx) => {
+    let order;
+    try {
+    order = await prisma.$transaction(async (tx) => {
+      await reserveStock(
+        tx,
+        lineItems.map((l) => ({ product_id: l.product_id, quantity: l.quantity })),
+      );
       const created = await tx.order.create({
         data: {
+          stock_reserved: true,
           user_id: userId,
           customer_email: contactEmail,
           customer_phone: contactPhone,
@@ -419,6 +427,17 @@ async function placeStorefrontOrder(
 
       return created;
     });
+    } catch (err) {
+      if (!(err instanceof OutOfStockError)) throw err;
+      const product = productMap.get(err.productId.toString());
+      return res.status(409).json({
+        message: "Some items in your order are unavailable. Update your cart and try again.",
+        code: "ITEM_UNAVAILABLE",
+        errors: {
+          [err.productId.toString()]: `${product?.name ?? "This product"} just sold out or has fewer units left.`,
+        },
+      });
+    }
 
     const vendorUserIds = lineItems
       .map((l) => l.vendor_user_id)

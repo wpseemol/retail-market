@@ -17,9 +17,13 @@ import {
   getPublicCaptchaConfig,
   requireCaptchaIfEnabled,
 } from "../lib/recaptcha.js";
-import { hashPassword, verifyPassword } from "../lib/password.js";
+import { hashPassword, verifyPassword, verifyPasswordDummy } from "../lib/password.js";
 import { verifyRefreshToken } from "../lib/token.js";
-import { createUserSession, rotateUserSession } from "../lib/userSession.js";
+import {
+  createUserSession,
+  revokeUserSessions,
+  rotateUserSession,
+} from "../lib/userSession.js";
 import {
   toPublicUser,
   userWithAvatarInclude,
@@ -220,6 +224,7 @@ export async function login(req: Request, res: Response) {
   });
 
   if (!user) {
+    await verifyPasswordDummy(parsed.data.password);
     return res.status(401).json({ message: "Invalid email or password" });
   }
 
@@ -705,6 +710,7 @@ export async function setPassword(req: Request, res: Response) {
     data: { password: await hashPassword(new_password) },
     include: userWithAvatarInclude,
   });
+  await revokeUserSessions(user.id, req.auth!.sessionId);
 
   return res.json({
     message: hasPassword

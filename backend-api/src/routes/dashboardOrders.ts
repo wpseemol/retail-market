@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import type { OrderStatus, Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { releaseOrderStock } from "../lib/orderStock.js";
 import { toPublicMedia } from "../lib/user.js";
 import { requireAuth, requireRoles, STAFF_ROLES } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -312,6 +313,28 @@ function parseOrderId(req: Request) {
   return parseBigIntId(req.params.id);
 }
 
+class OrderChangedError extends Error {}
+
+/** Give reserved stock back and delete, all-or-nothing (a concurrent change rolls the restock back). */
+async function deleteOrderReleasingStock(
+  id: bigint,
+  order: { status: OrderStatus; payment_status: Prisma.OrderWhereInput["payment_status"] },
+) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await releaseOrderStock(tx, id);
+      const removed = await tx.order.deleteMany({
+        where: { id, status: order.status, payment_status: order.payment_status },
+      });
+      if (removed.count === 0) throw new OrderChangedError();
+      return removed;
+    });
+  } catch (err) {
+    if (err instanceof OrderChangedError) return { count: 0 };
+    throw err;
+  }
+}
+
 class StatusChangeError extends Error {
   constructor(public code: string, message: string) {
     super(message);
@@ -491,7 +514,11 @@ dashboardOrdersRouter.post(
       try {
         const data = statusChangeData(order, next);
         // Guard on the old status so a concurrent change isn't overwritten.
-        const result = await prisma.order.updateMany({ where: { id, status: order.status }, data });
+        const result = await prisma.$transaction(async (tx) => {
+          const changed = await tx.order.updateMany({ where: { id, status: order.status }, data });
+          if (changed.count === 1 && next === "cancelled") await releaseOrderStock(tx, id);
+          return changed;
+        });
         if (result.count === 1) updated.push(id.toString());
         else skipped.push({ id: id.toString(), order_number: order.order_number, reason: "Changed by someone else — reload and retry" });
       } catch (err) {
@@ -537,9 +564,7 @@ dashboardOrdersRouter.post(
         skipped.push({ id: id.toString(), order_number: order.order_number, reason });
         continue;
       }
-      const result = await prisma.order.deleteMany({
-        where: { id, status: order.status, payment_status: order.payment_status },
-      });
+      const result = await deleteOrderReleasingStock(id, order);
       if (result.count === 1) deleted.push(id.toString());
       else skipped.push({ id: id.toString(), order_number: order.order_number, reason: "Changed by someone else — reload and retry" });
     }
@@ -571,9 +596,7 @@ dashboardOrdersRouter.delete(
     const reason = deleteBlockReason(order);
     if (reason) return res.status(409).json({ message: reason, code: "ORDER_NOT_DELETABLE" });
 
-    const result = await prisma.order.deleteMany({
-      where: { id, status: order.status, payment_status: order.payment_status },
-    });
+    const result = await deleteOrderReleasingStock(id, order);
     if (result.count === 0) {
       return res.status(409).json({
         message: "This order was changed by someone else. Reload and try again.",
@@ -639,9 +662,10 @@ dashboardOrdersRouter.patch(
 
     try {
       const data = statusChangeData(order, parsed.data.status, parsed.data);
-      const result = await prisma.order.updateMany({
-        where: { id, status: order.status },
-        data,
+      const result = await prisma.$transaction(async (tx) => {
+        const changed = await tx.order.updateMany({ where: { id, status: order.status }, data });
+        if (changed.count === 1 && parsed.data.status === "cancelled") await releaseOrderStock(tx, id);
+        return changed;
       });
       if (result.count === 0) {
         return res.status(409).json({

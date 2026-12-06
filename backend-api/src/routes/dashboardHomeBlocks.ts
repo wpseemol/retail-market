@@ -156,6 +156,9 @@ dashboardHomeBlocksRouter.post("/:key/reset", async (req, res) => {
   });
 });
 
+/** Keys that would walk into Object.prototype instead of the block content. */
+const FORBIDDEN_PATH_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
 const imageFieldSchema = z
   .string()
   .trim()
@@ -163,6 +166,10 @@ const imageFieldSchema = z
   .max(120)
   .regex(
     /^[a-z][a-z0-9_]*(\.[a-z0-9_]+|\.\d+\.[a-z0-9_]+)*$/i,
+    "Invalid image field path",
+  )
+  .refine(
+    (path) => !path.split(".").some((part) => FORBIDDEN_PATH_KEYS.has(part.toLowerCase())),
     "Invalid image field path",
   );
 
@@ -188,6 +195,8 @@ function setByPath(
         return false;
       }
       const obj = cursor as Record<string, unknown>;
+      if (FORBIDDEN_PATH_KEYS.has(key.toLowerCase())) return false;
+      if (obj[key] != null && !Object.hasOwn(obj, key)) return false;
       if (obj[key] == null || typeof obj[key] !== "object") {
         obj[key] = /^\d+$/.test(nextKey) ? [] : {};
       }
@@ -200,6 +209,7 @@ function setByPath(
     return true;
   }
   if (cursor && typeof cursor === "object" && !Array.isArray(cursor)) {
+    if (FORBIDDEN_PATH_KEYS.has(last.toLowerCase())) return false;
     (cursor as Record<string, unknown>)[last] = value;
     return true;
   }

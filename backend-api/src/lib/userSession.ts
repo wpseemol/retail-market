@@ -1,10 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import { z } from "zod";
 import type { DeviceType, UserRole } from "@prisma/client";
 import { countryFromIp } from "./geo.js";
 import { prisma } from "./prisma.js";
 import { clientAddress } from "./rateLimit.js";
-import { issueAuthTokens, tokenTtlsForRole } from "./token.js";
+import {
+  issueAuthTokens,
+  tokenTtlsForRole,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from "./token.js";
 
 /** Mirrors Prisma `LoginMethod` enum. */
 type LoginMethod = "password" | "google" | "facebook" | "apple" | "refresh";
@@ -207,6 +213,83 @@ export async function rotateUserSession(input: {
   });
 
   return { sessionId: existing.id, tokens };
+}
+
+/** Sign out one session (logout). Only touches rows owned by `userId`. */
+export async function revokeSession(sessionId: string, userId: bigint): Promise<void> {
+  await prisma.userSession.updateMany({
+    where: { id: sessionId, user_id: userId, is_revoked: false },
+    data: { is_revoked: true, revoked_at: new Date() },
+  });
+}
+
+/**
+ * Sign out every session of a user, optionally keeping the caller's own.
+ * Used after a password or authenticator change so a stolen session dies.
+ */
+export async function revokeUserSessions(
+  userId: bigint,
+  exceptSessionId?: string,
+): Promise<number> {
+  const result = await prisma.userSession.updateMany({
+    where: {
+      user_id: userId,
+      is_revoked: false,
+      ...(exceptSessionId ? { NOT: { id: exceptSessionId } } : {}),
+    },
+    data: { is_revoked: true, revoked_at: new Date() },
+  });
+  return result.count;
+}
+
+/** Logout by refresh token — works even when the access token has expired. */
+export async function revokeSessionByRefreshToken(refreshToken: string): Promise<boolean> {
+  let payload;
+  try {
+    payload = verifyRefreshToken(refreshToken);
+  } catch {
+    return false;
+  }
+  if (!payload.sid) return false;
+  const result = await prisma.userSession.updateMany({
+    where: {
+      id: payload.sid,
+      user_id: BigInt(payload.sub),
+      token_hash: hashToken(refreshToken),
+      is_revoked: false,
+    },
+    data: { is_revoked: true, revoked_at: new Date() },
+  });
+  return result.count > 0;
+}
+
+const logoutBodySchema = z.object({
+  refreshToken: z.string().trim().min(20).max(4000).optional(),
+});
+
+/**
+ * `POST …/logout` — revokes the session named by the refresh token and/or the
+ * Bearer access token. Always answers 200 so a stale client can still clear itself.
+ */
+export async function handleLogout(req: Request, res: Response) {
+  const parsed = logoutBodySchema.safeParse(req.body ?? {});
+  let revoked = false;
+  if (parsed.success && parsed.data.refreshToken) {
+    revoked = await revokeSessionByRefreshToken(parsed.data.refreshToken);
+  }
+  const header = req.headers.authorization;
+  if (!revoked && header?.startsWith("Bearer ")) {
+    try {
+      const payload = verifyAccessToken(header.slice("Bearer ".length).trim());
+      if (payload.sid) {
+        await revokeSession(payload.sid, BigInt(payload.sub));
+        revoked = true;
+      }
+    } catch {
+      /* expired or invalid — nothing to revoke */
+    }
+  }
+  return res.json({ message: "Signed out", revoked });
 }
 
 function reqUserAgent(req: Request): string | undefined {

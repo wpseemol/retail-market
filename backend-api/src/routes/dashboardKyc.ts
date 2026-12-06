@@ -147,9 +147,9 @@ dashboardKycRouter.post(
         errors: parsed.error.flatten().fieldErrors,
       });
     }
-    const ok = await confirmActorPassword(req.auth!.userId, parsed.data.password);
-    if (!ok) {
-      return res.status(403).json({ message: "Password incorrect", code: "BAD_PASSWORD" });
+    const guard = await confirmActorPassword(req.auth!.userId, parsed.data.password);
+    if (!guard.ok) {
+      return res.status(guard.status).json(guard.body);
     }
     const row = await ensureKycSettings();
     return res.json({

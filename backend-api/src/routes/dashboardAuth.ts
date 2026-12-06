@@ -7,9 +7,11 @@ import { AVATAR_MAX_BYTES } from "../lib/avatarImage.js";
 import { isAvatarPresetId } from "../lib/avatarPresets.js";
 import { env } from "../lib/env.js";
 import { prisma } from "../lib/prisma.js";
-import { hashPassword, verifyPassword } from "../lib/password.js";
+import { hashPassword, verifyPassword, verifyPasswordDummy } from "../lib/password.js";
 import {
   createUserSession,
+  handleLogout,
+  revokeUserSessions,
   rotateUserSession,
 } from "../lib/userSession.js";
 import { toPublicUser, userWithAvatarInclude } from "../lib/user.js";
@@ -38,8 +40,11 @@ import {
 import { avatarUpload } from "../middleware/upload.js";
 import { findUnsafeInputReason, refreshSchema } from "../validators/customerAuth.js";
 import {
-  loginAccountLimiter,
+  clientAddress,
+  credentialCheckLimiter,
+  staffLoginAccountLimiter,
   loginIpLimiter,
+  rateLimit,
   refreshLimiter,
 } from "../lib/rateLimit.js";
 import { requireCsrf } from "../middleware/csrf.js";
@@ -73,7 +78,7 @@ dashboardAuthRouter.post(
   "/login",
   requireCsrf,
   loginIpLimiter,
-  loginAccountLimiter,
+  staffLoginAccountLimiter,
   async (req, res) => {
   // Accept `identifier`, or legacy `email` / `phone` / `username`.
   const body = {
@@ -123,7 +128,10 @@ dashboardAuthRouter.post(
     include: userWithAvatarInclude,
   });
 
-  if (!user?.password || !(await verifyPassword(password, user.password))) {
+  const passwordOk = user?.password
+    ? await verifyPassword(password, user.password)
+    : await verifyPasswordDummy(password);
+  if (!user || !passwordOk) {
     return res.status(401).json({
       message: "Invalid username, email, phone, or password",
     });
@@ -222,9 +230,33 @@ const challengeLoginSchema = twoFactorCodeSchema.extend({
   challengeToken: z.string().trim().min(20).max(2000),
 });
 
+/** Per-account cap on authenticator guesses, keyed by the verified token's user. */
+function twoFactorTokenLimiter(name: string, purpose: "2fa_challenge" | "2fa_setup") {
+  return rateLimit({
+    name,
+    max: 6,
+    windowMs: 15 * 60 * 1000,
+    message: "Too many authenticator attempts. Sign in again in a few minutes.",
+    key: (req) => {
+      const token =
+        typeof req.body?.challengeToken === "string"
+          ? req.body.challengeToken
+          : typeof req.body?.setupToken === "string"
+            ? req.body.setupToken
+            : "";
+      try {
+        return `user:${verifyTwoFactorToken(token, purpose).sub}`;
+      } catch {
+        return `ip:${clientAddress(req)}`;
+      }
+    },
+  });
+}
+
 dashboardAuthRouter.post(
   "/login/2fa",
   loginIpLimiter,
+  twoFactorTokenLimiter("TWO_FACTOR_LOGIN", "2fa_challenge"),
   asyncHandler(async (req, res) => {
     const parsed = challengeLoginSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -417,6 +449,7 @@ const confirmSetupSchema = z.object({
 dashboardAuthRouter.post(
   "/2fa/confirm",
   optionalStaffOrSetup,
+  twoFactorTokenLimiter("TWO_FACTOR_CONFIRM", "2fa_setup"),
   asyncHandler(async (req, res) => {
     const parsed = confirmSetupSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -481,6 +514,7 @@ dashboardAuthRouter.post(
     });
 
     if (req.auth) {
+      await revokeUserSessions(updated.id, req.auth.sessionId);
       return res.json({
         message: "Authenticator enabled",
         recovery_codes: plain,
@@ -543,6 +577,7 @@ dashboardAuthRouter.post(
   "/2fa/disable",
   requireAuth,
   requireRoles(...STAFF_ROLES),
+  credentialCheckLimiter,
   asyncHandler(async (req, res) => {
     const parsed = disableTwoFactorSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -604,6 +639,7 @@ dashboardAuthRouter.post(
       },
       include: userWithAvatarInclude,
     });
+    await revokeUserSessions(user.id, req.auth!.sessionId);
 
     return res.json({
       message: "Authenticator disabled",
@@ -620,6 +656,7 @@ dashboardAuthRouter.post(
   "/2fa/recovery-codes",
   requireAuth,
   requireRoles(...STAFF_ROLES),
+  credentialCheckLimiter,
   asyncHandler(async (req, res) => {
     const parsed = regenerateRecoverySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -664,6 +701,8 @@ dashboardAuthRouter.post(
  * Exchange a staff refreshToken for a new access + refresh pair.
  * Called by the dashboard when the access token expires (401).
  */
+dashboardAuthRouter.post("/logout", refreshLimiter, asyncHandler(handleLogout));
+
 dashboardAuthRouter.post("/refresh", refreshLimiter, async (req, res) => {
   const parsed = refreshSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -900,6 +939,7 @@ dashboardAuthRouter.post(
   "/change-password",
   requireAuth,
   requireRoles(...STAFF_ROLES),
+  credentialCheckLimiter,
   async (req, res) => {
     const parsed = changePasswordSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -929,8 +969,14 @@ dashboardAuthRouter.post(
       where: { id: user.id },
       data: { password: await hashPassword(new_password) },
     });
+    const signedOut = await revokeUserSessions(user.id, req.auth!.sessionId);
 
-    return res.json({ message: "Password updated successfully" });
+    return res.json({
+      message:
+        signedOut > 0
+          ? "Password updated — other devices were signed out"
+          : "Password updated successfully",
+    });
   },
 );
 

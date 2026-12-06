@@ -30,7 +30,8 @@ import { validateBody } from "../middleware/validate.js";
 import { avatarUpload } from "../middleware/upload.js";
 import { AVATAR_MAX_BYTES } from "../lib/avatarImage.js";
 import {
-  loginAccountLimiter,
+  credentialCheckLimiter,
+  customerLoginAccountLimiter,
   loginIpLimiter,
   rateLimit,
   refreshLimiter,
@@ -39,6 +40,7 @@ import {
   socialLoginLimiter,
 } from "../lib/rateLimit.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { handleLogout } from "../lib/userSession.js";
 import { requireCsrf } from "../middleware/csrf.js";
 import {
   appleAuthSchema,
@@ -103,7 +105,7 @@ customerAuthRouter.post(
   "/login",
   requireCsrf,
   loginIpLimiter,
-  loginAccountLimiter,
+  customerLoginAccountLimiter,
   validateBody(loginSchema),
   asyncHandler(login),
 );
@@ -133,6 +135,7 @@ customerAuthRouter.post(
   validateBody(refreshSchema),
   asyncHandler(refresh),
 );
+customerAuthRouter.post("/logout", refreshLimiter, asyncHandler(handleLogout));
 
 /**
  * Meta App Review — User data deletion callback.
@@ -204,6 +207,7 @@ customerAuthRouter.post(
   "/me/password",
   requireAuth,
   requireRoles("customer"),
+  credentialCheckLimiter,
   validateBody(setPasswordSchema),
   asyncHandler(setPassword),
 );

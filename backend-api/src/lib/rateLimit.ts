@@ -77,17 +77,35 @@ export const loginIpLimiter = rateLimit({
   message: "Too many sign-in attempts from this network. Try again in a few minutes.",
 });
 
-export const loginAccountLimiter = rateLimit({
-  name: "LOGIN_ACCOUNT",
-  max: 8,
-  windowMs: 15 * 60 * 1000,
-  message: "Too many sign-in attempts for this account. Try again in a few minutes.",
-  key: (req) => {
-    const id =
-      bodyField(req, "email") || bodyField(req, "identifier") || bodyField(req, "username");
-    return id ? `acct:${id}` : `ip:${clientAddress(req)}`;
-  },
-});
+/**
+ * Each login route keys on the same field its handler reads, so extra body fields
+ * cannot move an attacker into a fresh bucket. Both share one `LOGIN_ACCOUNT` store.
+ */
+function loginAccountLimiterFor(fields: readonly string[]) {
+  return rateLimit({
+    name: "LOGIN_ACCOUNT",
+    max: 8,
+    windowMs: 15 * 60 * 1000,
+    message: "Too many sign-in attempts for this account. Try again in a few minutes.",
+    key: (req) => {
+      const body = req.body as Record<string, unknown> | undefined;
+      const field = fields.find((f) => typeof body?.[f] === "string");
+      const id = field ? bodyField(req, field) : "";
+      return id ? `acct:${id}` : `ip:${clientAddress(req)}`;
+    },
+  });
+}
+
+/** Storefront login reads `email` only. */
+export const customerLoginAccountLimiter = loginAccountLimiterFor(["email"]);
+
+/** Dashboard login reads `identifier`, then legacy `email` / `phone` / `username`. */
+export const staffLoginAccountLimiter = loginAccountLimiterFor([
+  "identifier",
+  "email",
+  "phone",
+  "username",
+]);
 
 export const registerIpLimiter = rateLimit({
   name: "REGISTER_IP",
@@ -119,6 +137,19 @@ export const socialLoginLimiter = rateLimit({
   max: 20,
   windowMs: 15 * 60 * 1000,
   message: "Too many social sign-in attempts. Try again shortly.",
+});
+
+/**
+ * Password / authenticator re-checks for a signed-in user (change password,
+ * disable 2FA, new recovery codes). Mount after `requireAuth`.
+ */
+export const credentialCheckLimiter = rateLimit({
+  name: "CREDENTIAL_CHECK",
+  max: 10,
+  windowMs: 15 * 60 * 1000,
+  message: "Too many password or code attempts. Try again in a few minutes.",
+  key: (req) =>
+    req.auth ? `user:${req.auth.userId.toString()}` : `ip:${clientAddress(req)}`,
 });
 
 /** Whole `/api` surface — skips health and SSLCOMMERZ gateway callbacks. */

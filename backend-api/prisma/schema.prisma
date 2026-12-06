@@ -776,6 +776,8 @@ model Order {
   /// Set when a guest order is attached to an account after verification.
   claimed_at      DateTime?
   order_number    String        @unique @db.VarChar(40)
+  /// Stock was taken for this order's items (given back once on cancel / delete).
+  stock_reserved  Boolean       @default(false)
   kind            OrderKind     @default(retail)
   status          OrderStatus   @default(pending)
   payment_status  PaymentStatus @default(pending)

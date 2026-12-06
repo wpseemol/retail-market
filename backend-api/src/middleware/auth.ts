@@ -13,6 +13,8 @@ declare global {
         userId: bigint;
         role: UserRole;
         user: AuthUser;
+        /** `user_sessions.id` from the access token, when present. */
+        sessionId?: string;
       };
     }
   }
@@ -33,13 +35,28 @@ export async function requireAuth(
     const payload = verifyAccessToken(token);
     const userId = BigInt(payload.sub);
 
-    const user = await prisma.user.findFirst({
-      where: { id: userId, deleted_at: null },
-      include: userWithAvatarInclude,
-    });
+    const [user, session] = await Promise.all([
+      prisma.user.findFirst({
+        where: { id: userId, deleted_at: null },
+        include: userWithAvatarInclude,
+      }),
+      payload.sid
+        ? prisma.userSession.findUnique({
+            where: { id: payload.sid },
+            select: { user_id: true, is_revoked: true },
+          })
+        : Promise.resolve(null),
+    ]);
 
     if (!user) {
       return res.status(401).json({ message: "User not found" });
+    }
+
+    if (payload.sid && (!session || session.is_revoked || session.user_id !== user.id)) {
+      return res.status(401).json({
+        message: "Session revoked or expired — please log in again",
+        code: "SESSION_REVOKED",
+      });
     }
 
     if (user.status !== "active") {
@@ -50,6 +67,7 @@ export async function requireAuth(
       userId: user.id,
       role: user.role,
       user: toPublicUser(user),
+      sessionId: payload.sid,
     };
 
     return next();
