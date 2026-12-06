@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Footer: Google Play + App Store badge SVGs
+
+- `components/home/StoreBadges.tsx` (new): `GooglePlayBadgeIcon` and `AppStoreBadgeIcon` (supplied white-on-black SVG artwork incl. lettering; unique gradient / clip ids).
+- `components/home/Footer.tsx`: replaced the hand-built icon + text buttons with the badges inside the same black buttons; `aria-label` still comes from `footer.getItOn` / `footer.downloadOn`.
+
 ### Customer support: Account → Help & support
 
 - `app/account/support/page.tsx` + `[id]/page.tsx`, `components/support/`: channel picker (live chat, ticket, email, phone / WhatsApp from `GET /api/support/channels`), conversation list with status tabs + unread dot, new request dialog (shadcn Form + Zod, topic / subject / optional own order / message), thread with 4 s (chat) / 20 s (ticket) polling, composer, close with a confirm dialog.
