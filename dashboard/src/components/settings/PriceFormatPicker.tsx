@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import {
+    PREVIEW_AMOUNT,
     PRICE_FORMAT_OPTIONS,
     formatPriceAs,
     type PriceFormat,
@@ -67,10 +68,10 @@ export function PriceFormatPicker({
                                     large ? "text-xl" : "text-sm",
                                 )}
                             >
-                                {formatPriceAs(option.sample, option.value)}
+                                {formatPriceAs(PREVIEW_AMOUNT, option.value)}
                             </span>
                             <del className="text-[11px] text-muted-foreground">
-                                {formatPriceAs(Math.round(option.sample * 1.15), option.value)}
+                                {formatPriceAs(Math.round(PREVIEW_AMOUNT * 1.15), option.value)}
                             </del>
                         </span>
                     </button>

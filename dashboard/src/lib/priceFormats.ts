@@ -31,14 +31,15 @@ export function formatPriceAs(value: number, format: PriceFormat): string {
     }
 }
 
+/** Same amount on every tile, so only the format changes between options. */
+export const PREVIEW_AMOUNT = 25999;
+
 export const PRICE_FORMAT_OPTIONS: ReadonlyArray<{
     value: PriceFormat;
     label: string;
-    /** Sample amount so each tile shows a different number, like the storefront examples. */
-    sample: number;
 }> = [
-    { value: "code", label: "Currency code", sample: 82990 },
-    { value: "tk", label: "Tk prefix", sample: 10800 },
-    { value: "symbol_after", label: "Taka sign after", sample: 24999 },
-    { value: "symbol_before", label: "Taka sign before", sample: 24999 },
+    { value: "code", label: "Currency code" },
+    { value: "tk", label: "Tk prefix" },
+    { value: "symbol_after", label: "Taka sign after" },
+    { value: "symbol_before", label: "Taka sign before" },
 ];
