@@ -163,6 +163,8 @@ export type StaffListResponse = {
   counts: SupportCounts;
   summary: { unread: number; open_live_chats: number; unassigned: number };
   tier: number;
+  /** Super admin: the list covers every tier; only tickets in his own tier need him. */
+  all_tiers?: boolean;
   pagination: SupportPagination;
 };
 
@@ -171,6 +173,10 @@ export type SupportPermissions = {
   can_reply: boolean;
   can_escalate: boolean;
   next_tier: number | null;
+  /** The ticket sits in the viewer's own tier. */
+  own_tier?: boolean;
+  /** Super admin on a lower tier's ticket: he may act, but only after choosing to step in. */
+  stepping_in?: boolean;
 };
 
 export type SupportDetailResponse = {

@@ -5,6 +5,11 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Support tickets: super admin sees every tier, replies only if he steps in
+
+- `src/lib/support.ts`: `staffTicketScope` returns every ticket for `super_admin` (moderators / admins keep their own tier); new `staffOwnTierScope`; `staffCanActOn` lets the super admin act on any tier.
+- `src/routes/dashboardSupport.ts`: the list adds `all_tiers`; his unread badge and `summary.unread` count only tier 3; opening a lower tier's ticket no longer clears its unread flag; `permissions` gains `own_tier` / `stepping_in` and only the holding tier can escalate. His first reply on a lower tier leaves an internal "stepped in" note and does not take over the assignment or clear that tier's unread flag. `API.md` / `AGENTS.md` updated. Moderator and admin behaviour is unchanged.
+
 ### Chats: deleted chats go to admins only, auto-removed after the delete
 
 - Migration `20261207010000_chat_closed` (applied locally): `store_chats.closed` (+ index) with a backfill for chats already deleted. Set on delete, cleared by the next message (`postChatMessage`).

@@ -6,8 +6,9 @@ import { findStaffUserIds, notifyUsers } from "./notifications.js";
 
 /**
  * Staff tiers: 1 moderator (first line), 2 admin (escalation), 3 super_admin (final appeal).
- * Each role works **only its own tier**: a requester starts with a moderator; an admin only sees a
- * ticket after a moderator escalates it, and the super admin only after an admin escalates it.
+ * Moderators and admins work **only their own tier**: a requester starts with a moderator; an admin only
+ * sees a ticket after a moderator escalates it. The super admin can *see* every ticket of every tier
+ * (reading changes nothing) and replies to a lower tier's ticket only when he chooses to step in.
  */
 export const SUPPORT_MAX_TIER = 3;
 const TIER_BY_ROLE: Partial<Record<UserRole, number>> = {
@@ -33,14 +34,22 @@ export function staffTier(role: UserRole): number {
   return TIER_BY_ROLE[role] ?? 0;
 }
 
-/** Tickets a staff role can see in the inbox. */
+/** Tickets a staff role can see in the inbox (the super admin sees every tier). */
 export function staffTicketScope(role: UserRole): Prisma.SupportTicketWhereInput {
+  return role === "super_admin" ? {} : { tier: staffTier(role) };
+}
+
+/** Tickets that are the role's own work (unread badge, "needs attention"): only its own tier. */
+export function staffOwnTierScope(role: UserRole): Prisma.SupportTicketWhereInput {
   return { tier: staffTier(role) };
 }
 
-/** A role may reply to / change a ticket only while it sits in that role's own tier. */
+/**
+ * Moderators / admins may reply to or change a ticket only while it sits in their own tier. The super
+ * admin may act on any tier (the UI makes him choose to step in on a lower tier's ticket).
+ */
 export function staffCanActOn(role: UserRole, ticketTier: number): boolean {
-  return ticketTier === staffTier(role);
+  return role === "super_admin" || ticketTier === staffTier(role);
 }
 
 export const OPEN_STATUSES = ["open", "in_progress", "waiting_requester"] as const;

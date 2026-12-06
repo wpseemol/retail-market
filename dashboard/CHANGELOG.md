@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Support inbox: super admin watches every tier
+
+- `src/pages/support/SupportInboxPage.tsx`: for the super admin the list covers all tiers, with a Tier filter and updated header / stat hints ("needs attention" = tier 3). `src/pages/support/SupportInboxTicketPage.tsx`: on a lower tier's ticket the composer and controls are replaced by a "You are watching this conversation" panel with a **Reply as super admin** button; status, priority and assignment unlock after he steps in. `src/lib/support.ts`: `all_tiers`, `own_tier`, `stepping_in`. `AGENTS.md` updated.
+
 ### Chats: deleted chats for admins only, vendors can delete, admin backup
 
 - `src/pages/chats/StoreChatsPage.tsx`: **Delete chat** (confirm popup) on a store owner's website-support conversation; when a shopper deletes a chat the store team's open thread closes with a toast, and admins keep the closed view (reworded banner). **Retention & backup** button now also for admins.

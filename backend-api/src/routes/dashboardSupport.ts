@@ -11,6 +11,7 @@ import {
   previewOf,
   requesterTicketLink,
   staffCanActOn,
+  staffOwnTierScope,
   staffTicketScope,
   staffTier,
   SUPPORT_MAX_TIER,
@@ -64,12 +65,18 @@ function validationError(
 /** What the signed-in role may do with this ticket (the UI reads this instead of guessing). */
 function ticketPermissions(role: UserRole, ticket: { tier: number; status: SupportTicketStatus }) {
   const canAct = staffCanActOn(role, ticket.tier);
+  const ownTier = staffTier(role) === ticket.tier;
   const nextTier = ticket.tier + 1;
   return {
     can_act: canAct,
     can_reply: canAct && ticket.status !== "closed",
-    can_escalate: canAct && ticket.status !== "closed" && nextTier <= SUPPORT_MAX_TIER,
+    // Only the tier that holds the ticket escalates it (the super admin has nobody above).
+    can_escalate: ownTier && ticket.status !== "closed" && nextTier <= SUPPORT_MAX_TIER,
     next_tier: nextTier <= SUPPORT_MAX_TIER ? nextTier : null,
+    /** The ticket sits in the viewer's own tier. */
+    own_tier: ownTier,
+    /** The super admin looking at a lower tier's ticket: allowed to act, but only if he chooses to step in. */
+    stepping_in: canAct && !ownTier,
   };
 }
 
@@ -123,7 +130,7 @@ dashboardSupportRouter.get(
     const unread_count = await prisma.supportTicket.count({
       where: {
         AND: [
-          staffTicketScope(req.auth!.role),
+          staffOwnTierScope(req.auth!.role),
           { staff_unread: true },
           { status: { in: ["open", "in_progress", "waiting_requester"] } },
         ],
@@ -142,6 +149,7 @@ dashboardSupportRouter.get(
     const { userId, role } = req.auth!;
 
     const scope = staffTicketScope(role);
+    const ownScope = staffOwnTierScope(role);
     const filters: Prisma.SupportTicketWhereInput[] = [scope];
     if (q.status === "active") filters.push({ status: { in: [...ACTIVE_STATUSES] } });
     else if (q.status !== "all") filters.push({ status: q.status });
@@ -181,7 +189,7 @@ dashboardSupportRouter.get(
       }),
       prisma.supportTicket.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
       prisma.supportTicket.count({
-        where: { AND: [scope, { staff_unread: true }, { status: { in: ["open", "in_progress", "waiting_requester"] } }] },
+        where: { AND: [ownScope, { staff_unread: true }, { status: { in: ["open", "in_progress", "waiting_requester"] } }] },
       }),
       prisma.supportTicket.count({
         where: { AND: [scope, { channel: "live_chat" }, { status: { in: ["open", "in_progress", "waiting_requester"] } }] },
@@ -213,6 +221,8 @@ dashboardSupportRouter.get(
       counts,
       summary: { unread, open_live_chats: openChats, unassigned },
       tier: staffTier(role),
+      /** The super admin sees every tier; only his own tier's tickets need him. */
+      all_tiers: role === "super_admin",
       pagination: { page: q.page, limit: q.limit, total, total_pages: Math.max(1, Math.ceil(total / q.limit)) },
     });
   }),
@@ -286,7 +296,8 @@ dashboardSupportRouter.get(
       include: messageInclude,
     });
 
-    if (ticket.staff_unread) {
+    // Reading never changes anything for another tier: only the tier that holds the ticket clears its unread flag.
+    if (ticket.staff_unread && staffTier(req.auth!.role) === ticket.tier) {
       await prisma.supportTicket.updateMany({
         where: { id: ticket.id, staff_unread: true },
         data: { staff_unread: false },
@@ -324,6 +335,23 @@ dashboardSupportRouter.post(
       return res.status(409).json({ message: "This conversation reached its message limit.", code: "SUPPORT_TICKET_FULL" });
     }
 
+    // The super admin stepping in on a lower tier's ticket: leave a note for that tier and do not take
+    // over its assignment or clear its unread flag.
+    const steppingIn = staffTier(req.auth!.role) !== ticket.tier;
+    if (steppingIn) {
+      const earlier = await prisma.supportMessage.count({
+        where: { ticket_id: ticket.id, author_id: req.auth!.userId },
+      });
+      if (earlier === 0) {
+        await systemNote(
+          ticket.id,
+          req,
+          `${req.auth!.user.first_name} (super admin) stepped in on this tier ${ticket.tier} ticket.`,
+          true,
+        );
+      }
+    }
+
     if (!internal) {
       const nextStatus: SupportTicketStatus =
         ticket.status === "open" || ticket.status === "in_progress" || ticket.status === "waiting_requester"
@@ -335,8 +363,8 @@ dashboardSupportRouter.post(
         where: { id: ticket.id, tier: ticket.tier, status: { not: "closed" } },
         data: {
           status: nextStatus,
-          assigned_to_id: ticket.assigned_to_id ?? req.auth!.userId,
-          staff_unread: false,
+          assigned_to_id: steppingIn ? ticket.assigned_to_id : (ticket.assigned_to_id ?? req.auth!.userId),
+          ...(steppingIn ? {} : { staff_unread: false }),
           requester_unread: true,
           last_message_at: new Date(),
         },

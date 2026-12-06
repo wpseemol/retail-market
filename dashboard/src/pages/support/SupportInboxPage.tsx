@@ -26,6 +26,7 @@ type Filters = {
   priority: string;
   assigned: string;
   requester: string;
+  tier: string;
 };
 
 const DEFAULT_FILTERS: Filters = {
@@ -35,6 +36,7 @@ const DEFAULT_FILTERS: Filters = {
   priority: "all",
   assigned: "all",
   requester: "all",
+  tier: "all",
 };
 
 function FilterSelect({
@@ -78,8 +80,9 @@ function Stat({ icon, label, value, hint }: { icon: React.ReactNode; label: stri
 }
 
 /**
- * Staff support inbox — every role sees only its own tier: moderators take new requests, admins only
- * what a moderator escalates, the super admin only what an admin escalates.
+ * Staff support inbox — moderators and admins see only their own tier (moderators take new requests,
+ * admins only what a moderator escalates). The super admin sees every ticket of every tier, read-only
+ * until he chooses to step in; only tier 3 (escalated by an admin) actually needs him.
  */
 export default function SupportInboxPage() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -111,6 +114,7 @@ export default function SupportInboxPage() {
     if (filters.category !== "all") params.set("category", filters.category);
     if (filters.priority !== "all") params.set("priority", filters.priority);
     if (filters.requester !== "all") params.set("requester", filters.requester);
+    if (filters.tier !== "all") params.set("tier", filters.tier);
     if (query) params.set("q", query);
     try {
       setData(await apiFetch<StaffListResponse>(`/api/dashboard/support?${params.toString()}`, { method: "GET" }));
@@ -144,7 +148,11 @@ export default function SupportInboxPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Support inbox"
-        description="Live chats and tickets from customers and vendors. Reply, escalate to the next role if you need help, or resolve."
+        description={
+          data?.all_tiers
+            ? "Every live chat and ticket from customers and vendors, from all tiers. Moderators and admins handle them; you can read anything and step in to reply only when you choose."
+            : "Live chats and tickets from customers and vendors. Reply, escalate to the next role if you need help, or resolve."
+        }
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="gap-1.5">
             <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} /> Refresh
@@ -153,7 +161,12 @@ export default function SupportInboxPage() {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={<Inbox className="size-4" />} label="Needs attention" value={data?.summary.unread ?? "—"} hint="New messages to read" />
+        <Stat
+          icon={<Inbox className="size-4" />}
+          label="Needs attention"
+          value={data?.summary.unread ?? "—"}
+          hint={data?.all_tiers ? "Escalated to you (tier 3)" : "New messages to read"}
+        />
         <Stat icon={<MessagesSquare className="size-4" />} label="Open live chats" value={data?.summary.open_live_chats ?? "—"} />
         <Stat icon={<UserX className="size-4" />} label="Unassigned" value={data?.summary.unassigned ?? "—"} />
         <Stat
@@ -162,7 +175,9 @@ export default function SupportInboxPage() {
           value={data ? (SUPPORT_TIER_LABEL[data.tier]?.split(" · ")[1] ?? `Tier ${data.tier}`) : "—"}
           hint={
             data
-              ? data.tier === 1
+              ? data.all_tiers
+                ? "You see every tier; reply only if you step in"
+                : data.tier === 1
                 ? "Takes every new request"
                 : data.tier === 2
                   ? "Only tickets a moderator escalates"
@@ -205,6 +220,17 @@ export default function SupportInboxPage() {
             { value: "ticket", label: "Tickets" },
           ]}
         />
+        {data?.all_tiers ? (
+          <FilterSelect
+            label="Tier"
+            value={filters.tier}
+            onChange={(v) => setFilter("tier", v)}
+            options={[
+              { value: "all", label: "All tiers" },
+              ...[1, 2, 3].map((t) => ({ value: String(t), label: SUPPORT_TIER_LABEL[t] ?? `Tier ${t}` })),
+            ]}
+          />
+        ) : null}
         <FilterSelect
           label="From"
           value={filters.requester}

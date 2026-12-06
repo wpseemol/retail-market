@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowUpRight, Loader2, UserCheck, UserMinus } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Eye, Loader2, Reply, UserCheck, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/providers/ConfirmProvider";
 import { useSupportThread } from "@/hooks/use-support-thread";
@@ -138,6 +138,11 @@ export default function SupportInboxTicketPage() {
   );
   const [busy, setBusy] = useState(false);
   const [escalateOpen, setEscalateOpen] = useState(false);
+  // The super admin only watches a lower tier's ticket until he chooses to step in.
+  const [steppedIn, setSteppedIn] = useState(false);
+  useEffect(() => {
+    setSteppedIn(false);
+  }, [id]);
 
   function apply(data: SupportDetailResponse | { ticket: SupportTicket; permissions?: SupportDetailResponse["permissions"] }) {
     setTicket(data.ticket);
@@ -211,7 +216,8 @@ export default function SupportInboxTicketPage() {
     );
   }
 
-  const canAct = permissions?.can_act ?? false;
+  const watching = Boolean(permissions?.stepping_in) && !steppedIn;
+  const canAct = (permissions?.can_act ?? false) && !watching;
   const mine = ticket.assignee?.id === me?.id;
 
   return (
@@ -246,16 +252,33 @@ export default function SupportInboxTicketPage() {
               <SupportMessageList messages={messages} perspective="staff" />
             </div>
           </PagePanel>
-          <SupportComposer
-            postPath={`/api/dashboard/support/${ticket.id}/messages`}
-            allowInternal
-            disabled={!canAct}
-            disabledReason="This ticket is no longer in your support tier, so you cannot reply."
-            onSent={(m) => {
-              append(m);
-              if (!m.internal) void reload();
-            }}
-          />
+          {watching ? (
+            <PagePanel className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="m-0 flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <Eye className="size-4 text-amber-600" aria-hidden /> You are watching this conversation
+                </p>
+                <p className="m-0 mt-1 text-xs text-muted-foreground">
+                  It is in {(ticket.tier ? SUPPORT_TIER_LABEL[ticket.tier] : undefined) ?? `tier ${ticket.tier}`}, handled by that team. Reading changes
+                  nothing for them. Step in only if you want to reply or change it — they will see a note that you joined.
+                </p>
+              </div>
+              <Button size="sm" onClick={() => setSteppedIn(true)} className="gap-1.5">
+                <Reply className="size-4" /> Reply as super admin
+              </Button>
+            </PagePanel>
+          ) : (
+            <SupportComposer
+              postPath={`/api/dashboard/support/${ticket.id}/messages`}
+              allowInternal
+              disabled={!canAct}
+              disabledReason="This ticket is no longer in your support tier, so you cannot reply."
+              onSent={(m) => {
+                append(m);
+                if (!m.internal) void reload();
+              }}
+            />
+          )}
           {ticket.status === "closed" && canAct ? (
             <p className="text-xs text-muted-foreground">
               Closed — requesters can&apos;t reply. Internal notes are still allowed; reopen from the status menu to reply publicly.
