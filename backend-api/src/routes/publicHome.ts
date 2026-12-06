@@ -20,7 +20,7 @@ const HERO_DEFAULTS = {
   main_headline: "DIGITAL SLR CAMERA HIGH DEFINITION",
   main_subtext: "Sumptuous, filling, and temptingly",
   main_discount_percent: 70,
-  main_price_label: "$ 180.99",
+  main_price_label: "৳18,099",
   main_cta_label: "SHOP NOW",
   main_cta_href: "/shop",
   side_badge_label: "New",

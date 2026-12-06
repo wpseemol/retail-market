@@ -39,7 +39,7 @@ export const DEFAULT_HOME_HERO: HomeHeroBanner = {
     headline: "DIGITAL SLR CAMERA HIGH DEFINITION",
     subtext: "Sumptuous, filling, and temptingly",
     discount_percent: 70,
-    price_label: "$ 180.99",
+    price_label: "৳18,099",
     cta_label: "SHOP NOW",
     cta_href: "/shop",
     product_image: null,

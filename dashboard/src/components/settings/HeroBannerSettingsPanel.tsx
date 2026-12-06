@@ -557,7 +557,7 @@ export function HeroBannerSettingsPanel({
                   <FormItem>
                     <FormLabel>Price label</FormLabel>
                     <FormControl>
-                      <Input placeholder="$ 180.99" {...field} />
+                      <Input placeholder="৳18,099" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

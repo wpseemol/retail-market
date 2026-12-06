@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isForeignCurrency, TAKA_ONLY_MESSAGE } from "./homeBlocks";
 import { findUnsafeInputReason, validateSafeImageFile, withSafeInput } from "./safeInput";
 
 export const HOME_HERO_IMAGE_MAX_BYTES = 1 * 1024 * 1024;
@@ -36,7 +37,9 @@ export const homeHeroFormSchema = z.object({
   ),
   main_subtext: optionalSafe(300),
   main_discount_percent: optionalPercent,
-  main_price_label: optionalSafe(40),
+  main_price_label: optionalSafe(40).refine((v) => !isForeignCurrency(v), {
+    message: TAKA_ONLY_MESSAGE,
+  }),
   main_cta_label: withSafeInput(
     z.string().trim().min(1, "CTA label is required").max(40),
   ),

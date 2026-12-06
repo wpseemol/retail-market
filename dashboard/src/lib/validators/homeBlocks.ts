@@ -19,6 +19,12 @@ const safe = (min: number, max: number, label: string) =>
 const safeOpt = (max: number) =>
   withSafeInput(z.string().trim().max(max));
 
+/** Storefront is Bangladesh-only: price labels must use Taka (৳, Tk, BDT), never $ / USD. */
+const FOREIGN_CURRENCY = /[$€£¥]|\b(usd|eur|gbp|dollars?)\b/i;
+export const TAKA_ONLY_MESSAGE =
+  "Use Taka (৳, Tk or BDT). Dollar and other currencies are not allowed.";
+export const isForeignCurrency = (value: string) => FOREIGN_CURRENCY.test(value);
+
 const percent = z.number().int().min(0).max(100);
 const path = safe(1, 500, "Image path");
 
@@ -100,7 +106,9 @@ export const topBrandsFormSchema = z.object({
 });
 
 export const promoSlideSchema = z.object({
-  price: safe(1, 40, "Price"),
+  price: safe(1, 40, "Price").refine((v) => !isForeignCurrency(v), {
+    message: TAKA_ONLY_MESSAGE,
+  }),
   tagline: safe(1, 60, "Tagline"),
   highlight_text: safe(1, 40, "Highlight"),
   sub_highlight: safe(1, 40, "Sub highlight"),

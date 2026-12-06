@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { HOME_BLOCK_KEYS } from "../lib/homeBlocks.js";
 import { withSafeInput } from "./customerAuth.js";
+import { isForeignCurrency, TAKA_ONLY_MESSAGE } from "./homeHero.js";
 import { updateWelcomeModalSchema } from "./welcomeModal.js";
 
 /** CMS home-block path param (`:key`). */
@@ -85,7 +86,9 @@ export const homeBlockContentSchemas = {
     slides: z
       .array(
         z.object({
-          price: safe(1, 40),
+          price: safe(1, 40).refine((v) => !isForeignCurrency(v), {
+            message: TAKA_ONLY_MESSAGE,
+          }),
           tagline: safe(1, 60),
           highlight_text: safe(1, 40),
           sub_highlight: safe(1, 40),

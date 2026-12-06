@@ -14,6 +14,12 @@ const optionalSafe = (max: number) =>
     .optional()
     .transform(emptyToNull);
 
+/** Storefront is Bangladesh-only: labels must use Taka (৳, Tk, BDT), never $ / USD. */
+const FOREIGN_CURRENCY = /[$€£¥]|\b(usd|eur|gbp|dollars?)\b/i;
+export const TAKA_ONLY_MESSAGE =
+  "Use Taka (৳, Tk or BDT). Dollar and other currencies are not allowed.";
+export const isForeignCurrency = (value: string) => FOREIGN_CURRENCY.test(value);
+
 const optionalPercent = z
   .union([z.coerce.number().int().min(0).max(100), z.null()])
   .optional();
@@ -23,7 +29,10 @@ export const updateHomeHeroSchema = z.object({
   main_headline: withSafeInput(z.string().trim().min(2).max(200)).optional(),
   main_subtext: optionalSafe(300),
   main_discount_percent: optionalPercent,
-  main_price_label: optionalSafe(40),
+  main_price_label: optionalSafe(40).refine(
+    (v) => v == null || !isForeignCurrency(v),
+    { message: TAKA_ONLY_MESSAGE },
+  ),
   main_cta_label: withSafeInput(z.string().trim().min(1).max(40)).optional(),
   main_cta_href: withSafeInput(z.string().trim().min(1).max(300)).optional(),
 
