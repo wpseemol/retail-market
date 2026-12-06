@@ -5,6 +5,10 @@ Format: date heading, then one bullet per change with the files touched.
 
 ## 2026-12-06
 
+### Account pages: back inside the site container
+
+- `app/account/layout.tsx`: removed `max-w-full` from the wrapper. It overrode the `container` max-width, so `/account`, `/account/orders`, `/account/addresses` and `/account/support/*` stretched edge to edge on wide screens instead of lining up with the header, footer and other pages (`container mx-auto px-4 sm:px-6`).
+
 ### Product card NEW badge: corner ribbon + hide on hover
 
 - `components/shop/ShopProductCard.tsx`: new `corner` badge (diagonal ribbon across the top-left corner of the photo) is now the Classic theme badge. Every badge style (`corner`, `tag`, `pill`, `block`) slides up-left and fades out in 300 ms while the card is hovered or focused, so it no longer covers the photo; touch screens keep it visible and `prefers-reduced-motion` skips the movement.
